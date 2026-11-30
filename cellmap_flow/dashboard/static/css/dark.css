@@ -1178,3 +1178,8 @@ details.more > .more-body {
   width: auto;
   flex: 0 0 auto;
 }
+
+.brush-tools input[type="number"] {
+  width: 4.5rem;
+  flex: 0 0 auto;
+}

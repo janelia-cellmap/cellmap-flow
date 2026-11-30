@@ -124,13 +124,16 @@
       <input type="range" class="form-range" id="brushSize" min="1" max="40" step="1" value="3"
              title="The brush's radius, in voxels of the paint layer.">
       <span id="brushSizeValue" class="text-muted">3</span>
+      <label for="brushValue" class="mb-0" title="The id the brush paints: 1 is background, 2 and up are objects, an id each; 0 erases.">Id</label>
+      <input type="number" class="form-control form-control-sm" id="brushValue" min="0" step="1" value="2" inputmode="numeric"
+             title="The id the brush paints: 1 is background, 2 and up are objects, an id each; 0 erases. Object, Background and New object set it; type one to go back to an object painted before.">
+    </div>
+    <div class="brush-tools mt-2">
       <select class="form-select form-select-sm" id="brushShape" aria-label="Brush shape"
               title="Disk paints in the slice on screen alone; sphere paints through the slices around it too.">
         <option value="disk">Disk</option>
         <option value="sphere">Sphere</option>
       </select>
-    </div>
-    <div class="d-flex gap-2 mt-2">
       <button type="button" class="btn btn-outline-secondary btn-sm" id="brushUndoBtn" title="Take back the last stroke or fill.">Undo</button>
       <button type="button" class="btn btn-outline-secondary btn-sm" id="brushRedoBtn" title="Put back what Undo took back.">Redo</button>
     </div>

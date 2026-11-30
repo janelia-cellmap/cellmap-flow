@@ -92,6 +92,7 @@ export function initBrush({ log }) {
   const size = document.getElementById("brushSize");
   const sizeValue = document.getElementById("brushSizeValue");
   const shape = document.getElementById("brushShape");
+  const id = document.getElementById("brushValue");
 
   // The brush as the viewer has it now, which may have been set there.
   function showBrush(answer) {
@@ -108,16 +109,17 @@ export function initBrush({ log }) {
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
     for (const [name, button] of Object.entries(tools)) button.classList.toggle("active", armed && name === tool);
     if (value >= nextObject) nextObject = value + 1;
+    id.value = String(value);
     const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : value === 0 ? "nothing (0 erases)" : `object ${value}`;
     status.textContent = armed
       ? (tool === "fill" ? `Ctrl+click fills with ${what}.` : `The brush paints ${what}.`)
       : `Paint value: ${what}. Click a button to paint.`;
   }
 
-  // kind: "object", "background", "new" (the next id), or "same" (what it
-  // paints now, for a change of tool alone).
+  // kind: "object", "background", "new" (the next id), "same" (what it
+  // paints now, for a change of tool alone), or an id typed.
   async function paint(kind) {
-    const value = kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : kind === "new" ? nextObject : undefined;
+    const value = kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : kind === "new" ? nextObject : kind === "same" ? undefined : kind;
     const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], confirm: true });
     if (answer.ok) {
       show(Number(answer.value), true);
@@ -144,6 +146,10 @@ export function initBrush({ log }) {
     if (answer.ok) showBrush(answer);
     else log.add(`Brush: ${answer.error}`);
   }
+  id.addEventListener("change", () => {
+    const typed = Number(id.value);
+    if (Number.isInteger(typed) && typed >= 0) paint(typed);
+  });
   size.addEventListener("input", () => {
     sizeValue.textContent = size.value;
   });
