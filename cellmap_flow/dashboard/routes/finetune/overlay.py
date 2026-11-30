@@ -51,45 +51,15 @@ _last_annotated_regions = None
 # Keys pre-bound on every annotation layer we add, so the tools are reachable
 # without hunting for them in the tool palette first.
 #
-# Tool ids come from the voxel_annotation module added by the open upstream PR
-# google/neuroglancer#858 (src/voxel_annotation/base.ts), which is the branch
-# this deployment runs. The keys must be a single capital letter -- anything
-# else is rejected, see TOOL_KEY_PATTERN in src/ui/tool.ts.
+# Tool ids are neuroglancer's voxel-editing tools (src/voxel_editing/base.ts,
+# merged upstream as google/neuroglancer#858; its python side registers them,
+# PaintBrushTool and FloodFillTool in viewer_state.py). The keys must be a
+# single capital letter -- anything else is rejected, see TOOL_KEY_PATTERN in
+# src/ui/tool.ts.
 ANNOTATION_TOOL_BINDINGS = {
-    "A": "vox-brush",
-    "F": "vox-flood-fill",
+    "A": "paintBrush",
+    "F": "floodFill",
 }
-
-
-def _register_voxel_annotation_tools():
-    """Teach the python bindings about the fork's voxel-painting tools.
-
-    neuroglancer validates tool names against a registry built by
-    @export_tool, and only the tools merged into mainline are in it --
-    assigning an unregistered name raises KeyError. The voxel_annotation
-    tools live in PR #858's frontend, which has no python side yet.
-
-    Registering them here is additive: on a neuroglancer whose frontend does
-    not have these tools the binding is simply inert, which is the same
-    outcome as not setting it.
-    """
-    try:
-        from neuroglancer.viewer_state import Tool, tool_types
-    except Exception as e:  # pragma: no cover - neuroglancer always present
-        logger.debug(f"Could not register voxel annotation tools: {e}")
-        return
-
-    for tool_id in ANNOTATION_TOOL_BINDINGS.values():
-        if tool_id in tool_types:
-            continue
-        tool_types[tool_id] = type(
-            f"_{tool_id.replace('-', '_')}_Tool",
-            (Tool,),
-            {"__slots__": (), "TOOL_TYPE": tool_id},
-        )
-
-
-_register_voxel_annotation_tools()
 
 
 def add_annotation_layer(viewer, layer_name, annotation_url, *, keep_existing=False):
@@ -117,8 +87,9 @@ def add_annotation_layer(viewer, layer_name, annotation_url, *, keep_existing=Fa
         try:
             layer.tool_bindings = dict(ANNOTATION_TOOL_BINDINGS)
         except Exception as e:
-            # An older neuroglancer without tool_bindings should still get
-            # its layer; the keys just will not be pre-bound.
+            # A neuroglancer without the voxel-editing tools (a release from
+            # before they were merged) should still get its layer; the keys
+            # just will not be pre-bound.
             logger.warning(f"Could not pre-bind annotation tools: {e}")
         # The tab's id in the neuroglancer build that has the voxel tools.
         layer.tab = "Draw"

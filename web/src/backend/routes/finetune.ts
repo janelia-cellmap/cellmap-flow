@@ -635,7 +635,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
 /** The volume's URLs as the Python answers them: `minio_url` names the
  * volume's zarr as the viewer reaches it, `neuroglancer_url` its
  * `annotation` group, which the paint layer reads and writes. Here both are
- * the paint route's, in the fork's `s3+http(s)://` scheme (paintLayerUrl),
+ * the paint route's, in Neuroglancer's `s3+http(s)://` scheme (paintLayerUrl),
  * which add-to-viewer takes back as it is. */
 function volumeUrls(id: string): { minio_url: string; neuroglancer_url: string } {
   const neuroglancer = paintLayerUrl(id, pageBase());
@@ -650,7 +650,7 @@ function volumeIdOf(value: unknown): string | null {
   return id && !id.includes("/") ? id : null;
 }
 
-/** `url` in the fork's s3+ scheme, as add_annotation_layer prefixes the
+/** `url` in Neuroglancer's s3+ scheme, as add_annotation_layer prefixes the
  * MinIO URL; one already in it (the paint route's) is kept. */
 function s3Url(url: string): string {
   return url.startsWith("s3+") ? url : `s3+${url}`;

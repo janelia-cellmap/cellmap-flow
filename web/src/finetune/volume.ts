@@ -180,7 +180,7 @@ export function hasAffinityChannels(entry: ModelEntry): boolean {
 // ---------------------------------------------------------------------------
 
 /** The labels' dtype as zarr v2's `.zarray` spells it: uint8 has no byte
- * order, uint16 is little-endian, which is how the fork's bytes codec writes
+ * order, uint16 is little-endian, which is how Neuroglancer's bytes codec writes
  * a chunk and labelsOf reads one. */
 const ZARR_DTYPE: Record<PaintVolume["dtype"], string> = { uint8: "|u1", uint16: "<u2" };
 
@@ -192,7 +192,7 @@ const ZARR_DTYPE: Record<PaintVolume["dtype"], string> = { uint8: "|u1", uint16:
  * the extent padded to whole chunks, one chunk per model output block, "."
  * between the indices of a chunk's key, 0 for a chunk that is not there.
  *
- * Uncompressed, where the server's volumes are Blosc zstd: the fork encodes
+ * Uncompressed, where the server's volumes are Blosc zstd: Neuroglancer encodes
  * a painted chunk with the array's codecs (the bytes codec alone here) and
  * the trainer decodes nothing; zarr-python reads a downloaded volume as it
  * reads the server's. */

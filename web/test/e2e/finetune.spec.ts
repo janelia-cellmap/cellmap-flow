@@ -1,5 +1,5 @@
 // Finetuning in the browser, end to end: a volume with the 2D mito student
-// running, a new annotation volume, one chunk painted the way the fork's
+// running, a new annotation volume, one chunk painted the way Neuroglancer's
 // brush paints it (a PUT to the worker's paint route), the head trained in
 // the tab, and the finetuned model served in place of the base: a chunk of
 // its layer comes back, the Models tab lists it, the patch on screen is

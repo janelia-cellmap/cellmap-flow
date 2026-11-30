@@ -204,7 +204,7 @@ describe("the paint layer (overlay.add_annotation_layer)", () => {
       type: "segmentation",
       name: "annotation_vol-0badcafe-20261015-130405",
       source: { url, subsources: { default: { writingEnabled: true }, bounds: {} } },
-      toolBindings: { A: "vox-brush", F: "vox-flood-fill" },
+      toolBindings: { A: "paintBrush", F: "floodFill" },
       tab: "Draw",
     });
     // Each layer gets its own bindings object: Neuroglancer may edit it in place.

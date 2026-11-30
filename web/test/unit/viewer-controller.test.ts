@@ -77,7 +77,7 @@ function liveDocument(state: NgState) {
 const live: NgState = {
   dimensions: { z: [8e-9, "m"], y: [8e-9, "m"], x: [8e-9, "m"] },
   position: [10.5, 20.5, 30.5],
-  layers: [{ name: "data", type: "image", source: "zarr://https://example.org/em.zarr" }, { name: "annotation_v", ...paint, paintValue: "3", brushSize: 7 }],
+  layers: [{ name: "data", type: "image", source: "zarr://https://example.org/em.zarr" }, { name: "annotation_v", ...paint, voxelEditing: { paintValue: "3", brushRadius: 7 } }],
   layout: "yz",
 };
 
@@ -196,7 +196,7 @@ describe("a live viewer", () => {
     const layers = state.layers as Record<string, unknown>[];
     expect(layers.map((l) => l.name)).toEqual(["data", "annotation_v"]);
     expect(layers[1]).toEqual({
-      name: "annotation_v", ...paint, paintValue: "3", brushSize: 7,
+      name: "annotation_v", ...paint, voxelEditing: { paintValue: "3", brushRadius: 7 },
       source: { url: "s3+http://localhost/paint/v~1/annotation", subsources: { default: { writingEnabled: true }, bounds: {} } },
     });
     expect(layers[0]).toEqual(live.layers![0 as never]);
