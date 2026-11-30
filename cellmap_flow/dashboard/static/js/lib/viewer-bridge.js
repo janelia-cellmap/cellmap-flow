@@ -21,7 +21,8 @@
 // What it touches in Neuroglancer (src/layer/voxel_editing/index.ts, at the
 // commit web/neuroglancer.lock pins): the layer's `setPaintValue`,
 // `paintValue` and `hasSubsourcesWithWritingEnabled`, its editing contexts'
-// `hasUserConfirmedWriting`, and the viewer's `activateTool` and
+// `hasUserConfirmedWriting`, `undo` and `redo`, its `brushRadius` and
+// `brushShape`, and the viewer's `activateTool` and
 // `globalToolBinder` (`get`, `activeTool_`). A build without
 // one of them fails soft: the command answers `ok: false` with the reason,
 // and painting works as Neuroglancer has it, by its key and its question.
@@ -31,6 +32,9 @@
 /** How long a command waits for the viewer and for the layer's volume to
  * load (the layer is added just before Start painting sends its command). */
 export const BRIDGE_WAIT_MS = 20000;
+
+/** Neuroglancer's BrushShape enum, by value (src/voxel_editing/base.ts). */
+const BRUSH_SHAPES = ["disk", "sphere"];
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -71,13 +75,16 @@ function armTool(viewer, key) {
  * - `confirm`: answer Neuroglancer's "write to this source?" for this layer,
  *   so that the first stroke paints. For a layer the dashboard itself made
  *   for painting, on the user's click;
+ * - `radius`: the brush's radius, in voxels;
+ * - `shape`: the brush's shape, "disk" (in the slice on screen) or "sphere";
+ * - `action`: "undo" or "redo", the layer's last edit taken back or put back;
  * - `wait`: how long to wait for the viewer and the layer, in ms
  *   (BRIDGE_WAIT_MS if left out; 0 to ask only whether one is there now).
  * `getViewer()` gives the page's viewer, or undefined while it is loading.
- * Resolves to `{ok: true, value}` (the layer's paint value now, as a string)
- * or `{ok: false, error}`.
+ * Resolves to `{ok: true, value, radius, shape}` (the layer's paint value
+ * now, as a string, and its brush) or `{ok: false, error}`.
  */
-export async function brush(getViewer, { layer: name, value, arm, confirm, wait = BRIDGE_WAIT_MS }) {
+export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, action, wait = BRIDGE_WAIT_MS }) {
   const deadline = Date.now() + wait;
   let layer;
   while (!(layer = paintLayer(getViewer(), name))) {
@@ -87,8 +94,19 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, wait 
   try {
     if (confirm) for (const context of layer.editingContexts.values()) context.hasUserConfirmedWriting = true;
     if (value !== undefined && value !== null) layer.setPaintValue(value);
+    if (radius !== undefined && radius !== null) layer.brushRadius.value = Math.max(1, Math.round(Number(radius)));
+    if (shape) layer.brushShape.value = BRUSH_SHAPES.indexOf(shape) === -1 ? layer.brushShape.value : BRUSH_SHAPES.indexOf(shape);
     if (arm) armTool(getViewer(), arm);
-    return { ok: true, value: String(layer.paintValue.value) };
+    if (action === "undo" || action === "redo") {
+      // The layer's own Undo and Redo act on its first editing context.
+      await layer.editingContexts.values().next().value[action]();
+    }
+    return {
+      ok: true,
+      value: String(layer.paintValue.value),
+      radius: layer.brushRadius.value,
+      shape: BRUSH_SHAPES[layer.brushShape.value],
+    };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };
   }

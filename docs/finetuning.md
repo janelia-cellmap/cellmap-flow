@@ -95,6 +95,8 @@ What the brush paints is chosen with the three buttons under **Start painting**:
 - **Background**: what is not the structure. The model needs both, and a few strokes of each are enough to start.
 - **New object**: a separate object, with an id of its own. For a model that tells objects apart (affinities, Cellpose), two objects that touch need two ids; any other model reads every object id as the structure.
 
+Under them are the brush's **Size** (its radius in voxels), its shape (**Disk** paints in the slice on screen, **Sphere** through the slices around it too), and **Undo** and **Redo**.
+
 The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 
 Each button sets the layer's paint value and arms Neuroglancer's own brush (or flood fill) by the key it is bound to, as Shift+A and Shift+F do; nothing is bound twice. So so there is no paint value to remember, no key to press, and no "Are you sure you want to write to ...?" to answer. If the brush stops painting, click the button again: the viewer builds its layers anew whenever one is added or changed (a model started, a finetuned model's layer arriving), and that drops the brush.

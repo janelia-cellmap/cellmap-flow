@@ -10,11 +10,13 @@ import { expect, it } from "vitest";
 import { brush } from "../../../cellmap_flow/dashboard/static/js/lib/viewer-bridge.js";
 
 function paintLayer(writable = true) {
-  const context = { hasUserConfirmedWriting: false };
+  const context = { hasUserConfirmedWriting: false, undone: 0, async undo() { this.undone += 1; }, async redo() { this.undone -= 1; } };
   const layer = {
     hasSubsourcesWithWritingEnabled: { value: writable },
     editingContexts: new Map([["source", context]]),
     paintValue: { value: 1n },
+    brushRadius: { value: 3 },
+    brushShape: { value: 0 },
     setPaintValue(value: number) { this.paintValue.value = BigInt(value); },
   };
   return { layer, context };
@@ -42,11 +44,11 @@ it("sets the value, answers the write question and arms the brush, and a second 
   const { layer, context } = paintLayer();
   const viewer = viewerWith({ annotation_v: layer });
 
-  expect(await brush(() => viewer, { layer: "annotation_v", value: 2, arm: "A", confirm: true })).toEqual({ ok: true, value: "2" });
+  expect(await brush(() => viewer, { layer: "annotation_v", value: 2, arm: "A", confirm: true })).toEqual({ ok: true, value: "2", radius: 3, shape: "disk" });
   expect(context.hasUserConfirmedWriting).toBe(true);
   expect(viewer.globalToolBinder.activeTool_).toBeDefined();
 
-  expect(await brush(() => viewer, { value: 1, arm: "A", confirm: true })).toEqual({ ok: true, value: "1" });
+  expect(await brush(() => viewer, { value: 1, arm: "A", confirm: true })).toEqual({ ok: true, value: "1", radius: 3, shape: "disk" });
   expect(viewer.globalToolBinder.activeTool_).toBeDefined();  // not toggled off
   expect(viewer.activations).toBe(1);
 });
@@ -69,4 +71,13 @@ it("answers why not, without throwing: no writable layer, and a key no tool is b
 
   const viewer = viewerWith({ annotation_v: paintLayer().layer });
   expect(await brush(() => viewer, { arm: "Q" })).toEqual({ ok: false, error: "no tool is bound to Q" });
+});
+
+it("sets the brush's size and shape and takes the last edit back, arming nothing", async () => {
+  const { layer, context } = paintLayer();
+  const viewer = viewerWith({ annotation_v: layer });
+
+  expect(await brush(() => viewer, { radius: 7.4, shape: "sphere", wait: 0 })).toEqual({ ok: true, value: "1", radius: 7, shape: "sphere" });
+  await brush(() => viewer, { action: "undo", wait: 0 });
+  expect([context.undone, viewer.activations, context.hasUserConfirmedWriting]).toEqual([1, 0, false]);
 });

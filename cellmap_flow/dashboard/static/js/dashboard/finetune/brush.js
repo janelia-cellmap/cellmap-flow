@@ -89,6 +89,19 @@ export function initBrush({ log }) {
   // What the buttons set last: the tool they arm, and what it paints.
   let tool = "brush";
   
+  const size = document.getElementById("brushSize");
+  const sizeValue = document.getElementById("brushSizeValue");
+  const shape = document.getElementById("brushShape");
+
+  // The brush as the viewer has it now, which may have been set there.
+  function showBrush(answer) {
+    if (Number.isFinite(answer.radius)) {
+      size.value = String(answer.radius);
+      sizeValue.textContent = String(answer.radius);
+    }
+    if (answer.shape) shape.value = answer.shape;
+  }
+
   function show(value, armed) {
     row.hidden = false;
     const kind = value === BACKGROUND ? "background" : value === OBJECT ? "object" : "new";
@@ -108,6 +121,7 @@ export function initBrush({ log }) {
     const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], confirm: true });
     if (answer.ok) {
       show(Number(answer.value), true);
+      showBrush(answer);
     } else {
       row.hidden = false;
       status.textContent = `The brush was not set: ${answer.error}. In the viewer, Shift+A arms the brush, Shift+F the fill, and the layer's Draw tab has the paint value.`;
@@ -124,13 +138,30 @@ export function initBrush({ log }) {
     });
   }
 
+  // Size, shape, Undo and Redo: sent as they are, without arming anything.
+  async function tell(command) {
+    const answer = await sendBrush({ ...command, wait: 0 });
+    if (answer.ok) showBrush(answer);
+    else log.add(`Brush: ${answer.error}`);
+  }
+  size.addEventListener("input", () => {
+    sizeValue.textContent = size.value;
+  });
+  size.addEventListener("change", () => tell({ radius: Number(size.value) }));
+  shape.addEventListener("change", () => tell({ shape: shape.value }));
+  document.getElementById("brushUndoBtn").addEventListener("click", () => tell({ action: "undo" }));
+  document.getElementById("brushRedoBtn").addEventListener("click", () => tell({ action: "redo" }));
+
   // A volume from before this page loaded (a reload, a restored session):
   // the buttons show once the viewer has its layer, whatever it paints now.
   // The viewer may still be loading, so ask a few times.
   (async () => {
     for (let attempt = 0; attempt < 5 && row.hidden; attempt++) {
       const answer = await sendBrush({ wait: 0 });
-      if (answer.ok && row.hidden) show(Number(answer.value), false);
+      if (answer.ok && row.hidden) {
+        show(Number(answer.value), false);
+        showBrush(answer);
+      }
       else await new Promise((resolve) => setTimeout(resolve, 3000));
     }
   })();

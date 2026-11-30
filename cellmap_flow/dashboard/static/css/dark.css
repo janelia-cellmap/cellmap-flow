@@ -1160,3 +1160,21 @@ details.more > .more-body {
   border-color: var(--accent);
   color: #fff;
 }
+
+/* The brush's size and shape on one row: the label, the slider taking what
+   is left, its value, the shape. */
+.brush-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brush-tools .form-range {
+  flex: 1 1 auto;
+  min-width: 60px;
+}
+
+.brush-tools .form-select {
+  width: auto;
+  flex: 0 0 auto;
+}
