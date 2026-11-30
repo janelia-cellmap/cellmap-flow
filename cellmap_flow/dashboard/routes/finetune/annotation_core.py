@@ -33,6 +33,7 @@ from cellmap_flow.dashboard.finetune_utils import (
 from cellmap_flow.dashboard.requests import CreateVolume, parse
 from cellmap_flow.dashboard.routes.finetune.blueprint import finetune_bp
 from cellmap_flow.dashboard.routes.finetune.common import (
+    DEFAULT_OUTPUT_PATH,
     annotation_dtype_for,
     channel_choice,
     current_chain,

@@ -525,3 +525,18 @@ def test_a_long_request_reports_its_progress_as_it_goes(routes, client, start, b
     response = client.get(f"{progress}?load_id=L1")
     assert response.status_code == 200 and response.get_json()["success"]
     assert {k: response.get_json()["progress"][k] for k in ("phase", "done")} == {"phase": phase, "done": False}
+
+
+def test_start_painting_is_offered_a_folder_until_one_is_chosen(client, tmp_path, monkeypatch):
+    """The first click needs no path typed: the prefs answer names a folder
+    under the home directory, and the folder the user then names is kept."""
+    from cellmap_flow.dashboard.routes.finetune import common
+
+    monkeypatch.setattr(common, "USER_PREFS_FILE", str(tmp_path / "user_prefs.json"))
+
+    answer = client.get("/api/finetune/user-prefs").get_json()
+    assert (answer["prefs"], answer["default_output_path"]) == ({}, common.DEFAULT_OUTPUT_PATH)
+
+    client.post("/api/finetune/user-prefs", json={"outputPath": "/somewhere/paint"})
+    answer = client.get("/api/finetune/user-prefs").get_json()
+    assert (answer["prefs"], answer["default_output_path"]) == ({"outputPath": "/somewhere/paint"}, common.DEFAULT_OUTPUT_PATH)
