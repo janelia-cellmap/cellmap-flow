@@ -4,8 +4,11 @@
 // Each module drives one part of the tab; this one wires them together:
 // - training-form.js: the form, kept across reloads, and the GPU queue picker;
 // - models.js: the model picker;
-// - crops.js: New Volume, Load Crops from YAML, annotated regions, Save;
-// - volume-grid.js: New Volume's voxel size when no model is loaded, for a
+// - crops.js: Start painting (a new annotation volume), Load Crops from
+//   YAML, annotated regions, Save;
+// - brush.js: Object, Background and New object, which set what the brush
+//   paints and arm it in the viewer (lib/viewer-bridge.js);
+// - volume-grid.js: Start painting's voxel size when no model is loaded, for a
 //   volume painted on the raw's grid before any model;
 // - sessions.js: Resume Existing Volume;
 // - label-it.js: Seed from Prediction, All Background, Split Objects and
@@ -37,6 +40,7 @@
 // view-labels.ts, ai-annotate.ts, good-regions.ts and rank.ts).
 import { readJSON, writeJSON } from "../../lib/stored.js";
 import { initAiAnnotate } from "./ai-annotate.js";
+import { initBrush } from "./brush.js";
 import { initCrops } from "./crops.js";
 import { initGoodRegionMarks } from "./good-region-marks.js";
 import { initJobMonitor } from "./job-monitor.js";
@@ -49,7 +53,7 @@ import { initVolumeGrid } from "./volume-grid.js";
 
 export function initFinetuneTab() {
   const logArea = document.getElementById("finetuneLog");
-  // The Annotation Crops panel's log, which every part but the job writes
+  // The tab's log, which every part but the job writes
   // to, and Shift+R's restart of the job.
   const log = {
     add(line) {
@@ -62,7 +66,7 @@ export function initFinetuneTab() {
 
   const form = initTrainingForm();
   const picker = initModelPicker({ log, savedModelName: form.saved && form.saved.selectedModelName });
-  const crops = initCrops({ log, picker, form, grid: initVolumeGrid() });
+  const crops = initCrops({ log, picker, form, grid: initVolumeGrid(), brushes: initBrush({ log }) });
   initSessions({ log, addToViewer: crops.addToViewer, volumeReady: crops.volumeReady });
   initLabelIt({ log });
   initGoodRegionMarks({ log });
@@ -74,13 +78,13 @@ export function initFinetuneTab() {
 
 // The patch tools' groups (Label it, AI-assisted annotation, Good regions)
 // open and close from their headings, all three closed at first, so the card
-// is three lines until one is wanted; each stays as the user left it across
-// reloads.
+// is three lines until one is wanted; so do More tools and the Training
+// settings (remember-open). Each stays as the user left it across reloads.
 const OPEN_SECTIONS_KEY = "finetunePatchToolsOpen";
 
 function rememberOpenSections() {
   const saved = readJSON(OPEN_SECTIONS_KEY, {});
-  for (const section of document.querySelectorAll(".patch-tools-section[id]")) {
+  for (const section of document.querySelectorAll(".patch-tools-section[id], .remember-open[id]")) {
     if (typeof saved[section.id] === "boolean") section.open = saved[section.id];
     section.addEventListener("toggle", () => {
       saved[section.id] = section.open;

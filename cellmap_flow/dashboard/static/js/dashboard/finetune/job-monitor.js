@@ -1,4 +1,4 @@
-// The Training panel's job: submitting it, following it (the status poll and
+// The Finetune tab's job: submitting it, following it (the status poll and
 // the log stream), Restart, Stop Early and Cancel, and finding it again after
 // a page reload. What the Training Status card shows is job-card.js's.
 //
@@ -135,7 +135,7 @@ export function initJobMonitor({ picker, form, log }) {
   // as the last answer gave them (keyPressed).
   const keyPresses = new Map();
 
-  // What Shift+R has to say: in the Annotation Crops panel's log, where the
+  // What Shift+R has to say: in the Finetune tab's log, where the
   // patch tools (Shift+G among them) report, and in the Training Logs. The
   // key is pressed over the viewer, with either of the tab's panels showing.
   function say(text) {
@@ -191,9 +191,20 @@ export function initJobMonitor({ picker, form, log }) {
     announce(MODELS_CHANGED_EVENT);
   }
 
-  // Start Finetuning button
+  // Train button
   const startFinetuningBtn = document.getElementById("startFinetuningBtn");
   startFinetuningBtn.addEventListener("click", async function() {
+    // Train again: the job is waiting for a restart, so the button restarts
+    // it on the paint as it is now, as the card's own button and Shift+R do,
+    // without the card button's confirm. A new job from the model as it was
+    // is started by cancelling this one first.
+    if (card.offersRestart()) {
+      setBusy(startFinetuningBtn, true, "Training again...");
+      await restartWithForm({ confirmFirst: false, report: (text) => alert(text) });
+      setBusy(startFinetuningBtn, false);
+      card.trainLabel();
+      return;
+    }
     const selectedModel = picker.selected();
     if (!selectedModel) {
       alert("Please select a model first");
@@ -204,7 +215,7 @@ export function initJobMonitor({ picker, form, log }) {
     // is in the browser's store, so there is none to ask for or send.
     const correctionsPath = browser ? "" : document.getElementById("outputPath").value.trim();
     if (!correctionsPath && !browser) {
-      alert("Please specify the output path where annotation crops are saved");
+      alert("Please name the folder the paint is kept in");
       return;
     }
 
@@ -309,6 +320,7 @@ export function initJobMonitor({ picker, form, log }) {
     } finally {
       clearTimeout(slowLabelTimer);
       setBusy(startFinetuningBtn, false);
+      card.trainLabel();
     }
   });
 
@@ -401,7 +413,7 @@ export function initJobMonitor({ picker, form, log }) {
     if (!confirm(
       "Stop training early after the current epoch?\n\n" +
       "The job stays alive and the inference server will come up on the " +
-      "partially-trained adapter. You can then click Restart Training to " +
+      "partially-trained adapter. You can then click Train again to " +
       "re-run with updated parameters."
     )) {
       return;

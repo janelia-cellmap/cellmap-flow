@@ -770,7 +770,7 @@ describe.skipIf(!python)("a volume painted before any model", () => {
     expect(trained.carried).toBeUndefined();
   });
 
-  it("is carried onto a running model's grid by Start Finetuning, with no ranking first", async () => {
+  it("is carried onto a running model's grid by Train, with no ranking first", async () => {
     // Painted with no model loaded, then a model started: submit refused the
     // volume until the models were ranked and one was used.
     const levels = [{ shape: [1000, 1000, 1000], voxel: [8, 8, 8], origin: [4, 4, 4] }, { shape: [500, 500, 500], voxel: [16, 16, 16], origin: [8, 8, 8] }];

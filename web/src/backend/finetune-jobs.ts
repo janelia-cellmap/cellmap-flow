@@ -1,7 +1,7 @@
 // The finetune jobs of the page: what cellmap_flow/finetune/job_manager
 // (manager.py's FinetuneJobManager, state.py's FinetuneJob and JobStatus) is
 // on the server, for runs that happen in this tab. A job is one submission
-// of the Finetune tab's Start Finetuning: it runs the model's head training,
+// of the Finetune tab's Train: it runs the model's head training,
 // or its whole network's (src/finetune/run.ts and full/run-full.ts, through
 // the `run` seam, as the options' mode says) on the paint of its volume,
 // keeps the result as a finetuned model in the catalog, and, with
@@ -369,7 +369,7 @@ export class FinetuneJobs {
       return {
         ok: false,
         status: 409,
-        error: `Job ${id} trains ${MODE_WORDS[mode]}; switching to ${MODE_WORDS[options.mode]} needs a new job, not a restart (Start Finetuning, with the Training field as it is now)`,
+        error: `Job ${id} trains ${MODE_WORDS[mode]}; switching to ${MODE_WORDS[options.mode]} needs a new job, not a restart (cancel this job, then Train, with the Training field as it is now)`,
       };
     }
     // A 3D model's network lies in the file of the block it trained on
@@ -379,7 +379,7 @@ export class FinetuneJobs {
       return {
         ok: false,
         status: 409,
-        error: `Job ${id} trains ${job.args.entry.name}'s whole network on blocks of ${before.variant.input_size[0]}³, in its ${before.variant.input_size[0]}³ file; a Block Size of ${after.variant.input_size[0]}³ needs a new job, not a restart (Start Finetuning, with the form as it is now)`,
+        error: `Job ${id} trains ${job.args.entry.name}'s whole network on blocks of ${before.variant.input_size[0]}³, in its ${before.variant.input_size[0]}³ file; a Block Size of ${after.variant.input_size[0]}³ needs a new job, not a restart (cancel this job, then Train, with the form as it is now)`,
       };
     }
     job.args = { ...job.args, options, params: { ...job.params, ...params } };

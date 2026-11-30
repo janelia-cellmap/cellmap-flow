@@ -6,7 +6,7 @@ The feature is **off until you turn it on** with a config file (see [Turning it 
 
 ## What it does
 
-With an annotation volume open in the Finetune tab (see [Create or Resume an Annotation Volume](finetuning.md#2-create-or-resume-an-annotation-volume)):
+With an annotation volume open in the Finetune tab (see [Start painting](finetuning.md#2-start-painting)):
 
 1. In the **AI annotate** panel, pick the structure to label (mitochondria, ER, nucleus, ...) and the model. The first time for a dataset, tick the box that acknowledges where the data goes. Untick it at any time to withdraw that: the next run asks again.
 2. Hover over the structure in the viewer and press **Shift+G**, or click **Annotate at view centre** to use the centre of the view instead.

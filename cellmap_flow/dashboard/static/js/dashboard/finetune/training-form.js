@@ -594,9 +594,10 @@ export function initTrainingForm() {
   // copy covers a fresh origin.
   getAnswer("/api/finetune/user-prefs")
     .then(d => {
-      if (d && d.success && d.prefs && d.prefs.outputPath && !outputPathInput.value) {
-        outputPathInput.value = d.prefs.outputPath;
-      }
+      if (!d || !d.success || outputPathInput.value) return;
+      // The folder used last, or the first time the server's suggestion, so
+      // that Start painting works without a path typed.
+      outputPathInput.value = (d.prefs && d.prefs.outputPath) || d.default_output_path || "";
     })
     .catch(() => {});
 

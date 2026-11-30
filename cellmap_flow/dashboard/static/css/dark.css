@@ -204,7 +204,7 @@ small, .text-muted, .form-text {
   color: var(--text-placeholder);
 }
 
-/* The Training Configuration pairs its fields in two columns (col-md-6,
+/* The Training settings pairs its fields in two columns (col-md-6,
    half the row once the window is 768px wide), but the dashboard is a
    column much narrower than the window, and the pairs cut off their
    selects, numbers and help text. Where the card is too narrow for two,
@@ -1085,22 +1085,78 @@ details.more > .more-body {
 
 /* Under them, the open tab's own bars stay too: the Models tab's Submit bar,
    the Processing tab's Apply bar and its Input normalization /
-   Postprocessing tabs, the Finetune tab's Annotation Crops / Training. Each
+   Postprocessing tabs. Each
    stops below the bars above it, whose heights (they wrap with the column's
    width) main.js keeps in --tabs-h and --apply-h. */
 #submitBar,
 #applyBar,
-#processingTabs,
-#finetuneTabs {
+#processingTabs {
   position: sticky;
   z-index: 15;
   background: var(--bg-base);
 }
 #submitBar,
-#applyBar,
-#finetuneTabs {
+#applyBar {
   top: var(--tabs-h, 0px);
 }
 #processingTabs {
   top: calc(var(--tabs-h, 0px) + var(--apply-h, 0px));
+}
+
+/* The Finetune tab's two steps, 1 Paint and 2 Train: a numbered heading
+   each, so the order of the work reads at a glance. */
+.finetune-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 10px;
+  border-bottom: 0;
+}
+
+.finetune-step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+/* What is wanted less often, closed until asked for: More tools and the
+   Training settings. The summary is the whole row. */
+.finetune-more {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.finetune-more > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+.finetune-more-body {
+  padding: 4px 12px 12px;
+}
+
+/* Object / Background / New object: the one the brush paints now is lit. */
+.brush-row .btn-group {
+  display: flex;
+}
+
+.brush-row .btn {
+  flex: 1 1 auto;
+  padding-left: 8px;
+  padding-right: 8px;
+  white-space: nowrap;
+}
+
+.brush-row .btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }

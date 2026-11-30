@@ -225,7 +225,7 @@ def test_a_model_is_scored_on_the_paint(dashboard, painted, monkeypatch, running
         monkeypatch.setattr("cellmap_flow.serving.launch.server_command", lambda config, path, resample: "serve")
         monkeypatch.setattr("cellmap_flow.jobs.launch.start_hosts", start_hosts)
 
-    # The queues the Training tab ticks, where one not running starts.
+    # The queues the Finetune tab ticks, where one not running starts.
     body = dashboard.post("/api/finetune/rank/score", json={
         "name": "model", "entry": {"type": "cellmap", "folder_path": "/m", "name": "model"},
         "queue": ["gpu_a100", "gpu_rtx6000"]}).get_json()

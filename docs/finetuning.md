@@ -53,28 +53,26 @@ cellmap_flow yaml my_yamls/jrc_c-elegans-bw-1_affinities.yaml
 
 This starts the dashboard with your dataset and model loaded into the Neuroglancer viewer.
 
-## 2. Create or Resume an Annotation Volume
-![Annotation Crops tab](screenshots/finetune_annotation_crops.png)
+## 2. Start painting
 
-Navigate to the **Finetune** tab in the dashboard.
+Open the **Finetune** tab. It is one pane, in the order of the work: **1 Paint**, **2 Train**, then what is wanted less often (*More tools*, *Which model to start from*, *Training settings*, the logs).
 
-Under **Annotation Crops**, you will see your model configuration (name, output size, voxel size, crop shape, channels) along with controls for starting a new sparse annotation volume, resuming a previous session, and syncing annotations from MinIO back to disk.
+Click **Start painting**. That is all it takes to begin:
 
-### Start a new volume
+- **Model** is the model to finetune; it is already picked when one is running. *Model details* under it has its sizes.
+- **Keep the paint in** is the folder the paint and the finetuned models go to. It is filled in with the folder you used last, or the first time with `~/cellmap_flow_finetune`; change it to keep them elsewhere. The training job reads it, so it has to be on a file system the cluster sees.
+- The click makes an empty annotation volume over the whole dataset (a sparse zarr, where each chunk maps to one training sample), starts a MinIO server to serve it to Neuroglancer, adds it to the viewer as the layer `annotation_vol-XXXX`, and readies the brush on **Object**.
 
-1. Set the **Output Path for Zarr Files** to a directory where annotation data will be saved. This must be accessible to the MinIO server that the dashboard starts.
-2. Click **New Volume**.
-3. This creates a sparse annotation zarr covering the full dataset extent, where each chunk maps to one training sample. Its labels are uint8 (ids up to 255), or uint16 (up to 65,535) for an instance model (affinities, Cellpose), whose seeds can hold hundreds of objects. A volume made before keeps its type: make a new one if a seed says its objects do not fit.
-4. A MinIO server will start automatically to serve the zarr for editing in Neuroglancer.
+Its labels are uint8 (ids up to 255), or uint16 (up to 65,535) for an instance model (affinities, Cellpose), whose seeds can hold hundreds of objects. A volume made before keeps its type: make a new one if a seed says its objects do not fit.
 
-You can paint before choosing a model. With no model loaded, a **Voxel size (nm)** field appears beside **New Volume**. It offers the raw's pyramid levels, and you can type any other size, as one number or as z, y, x. Left blank, it uses the level the viewer is showing when you click. The volume then lies on the raw's own grid at that size, in chunks of 64 voxels a side, with uint8 labels and no model recorded. **Seed from Prediction** and **Fit to Paint** work on it with the model picked in *Prediction from* (or the only one running). A training job on such a volume is refused, because no model's grid matches it. Instead, open **Which model to start from** under Training, rank the models on your paint (only the running ones start ticked), and click **Use this model** on the one you want to finetune. That copies the paint onto the model's grid in a new volume, and you train on that volume as usual.
+You can paint before choosing a model. With no model loaded, a **Voxel size (nm)** field appears under **Start painting**. It offers the raw's pyramid levels, and you can type any other size, as one number or as z, y, x. Left blank, it uses the level the viewer is showing when you click. The volume then lies on the raw's own grid at that size, in chunks of 64 voxels a side, with uint8 labels and no model recorded. **Seed from Prediction** and **Fit to Paint** work on it with the model picked in *Prediction from* (or the only one running). A training job on such a volume is refused, because no model's grid matches it. Instead, open **Which model to start from**, rank the models on your paint (only the running ones start ticked), and click **Use this model** on the one you want to finetune. That copies the paint onto the model's grid in a new volume, and you train on that volume as usual.
 
 ### Resume an existing volume
 
 If you already have a prior annotation session:
 
-1. Set **Output Path for Zarr Files** to the root directory where you want the resumed session to be created.
-2. Click **Resume Existing Volume**.
+1. Set **Keep the paint in** to the root directory where you want the resumed session to be created.
+2. Open **More tools** and click **Resume Existing Volume**.
 3. In the modal, scan the directory containing existing timestamped finetuning sessions.
 4. Select a session and click **Load Selected**.
 
@@ -82,37 +80,42 @@ This copies the chosen session's volume, the one it trains on, and its good regi
 
 ### Save annotations to disk
 
-While you are painting in Neuroglancer, edits are served through MinIO. Click **Save Annotations to Disk** to explicitly sync those in-progress annotations back to local storage.
+While you are painting in Neuroglancer, edits are served through MinIO. **Save Annotations to Disk**, under *More tools*, syncs those in-progress annotations back to local storage; **Train** does it for you before it starts, so you need it only to have the paint on disk at another time.
 
 Painted regions are also shown in the viewer as bounding boxes through the `annotated_regions` layer.
 
 
-## 3. Set Up Annotation Tools in Neuroglancer
-![Draw tab with bound keys](screenshots/finetune_draw_tab.png)
+## 3. Paint
 
-Once the annotation volume is created or resumed and added to the viewer:
+Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases, and **Ctrl+right-click** fills an enclosed region.
 
-1. The new layer, named `annotation_vol-XXXX`, is **selected with its panel open**, ready to paint. (To come back to it later, right-click it in the layer list.)
-2. Go to its **Draw** tab. **A** is bound to the brush and **F** to flood fill; press **Shift + the letter** to use one.
-3. To bind another tool (e.g. `[D] Seg Picker`), click the small box next to its name and press the letter you want.
+What the brush paints is chosen with the three buttons under **Start painting**:
 
+- **Object**: the structure you want the model to find.
+- **Background**: what is not the structure. The model needs both, and a few strokes of each are enough to start.
+- **New object**: a separate object, with an id of its own. For a model that tells objects apart (affinities, Cellpose), two objects that touch need two ids; any other model reads every object id as the structure.
 
+The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 
-## 4. Annotate
+Each button sets the layer's paint value and arms Neuroglancer's brush, so there is no paint value to remember, no key to press, and no "Are you sure you want to write to ...?" to answer. If the brush stops painting, click the button again: the viewer builds its layers anew whenever one is added or changed (a model started, a finetuned model's layer arriving), and that drops the brush.
 
-When you start drawing, Neuroglancer will ask if you want to write to the file — click **Yes**.
+### In Neuroglancer itself
 
-### Annotation label rules
+The buttons are a shortcut to what the layer's **Draw** tab in the viewer has, and everything there works as before:
 
-- **Paint Value 1** = **background** (this voxel is not the object of interest)
-- **Paint Value 2** = **foreground** (this voxel is the object of interest)
-- For **affinities models** with multiple object IDs, use higher paint values (3, 4, ...) for distinct object instances. The finetuning pipeline will automatically convert these instance IDs into affinity targets using the offsets defined in the model script.
-- For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own value (2, 3, 4, ...), whole within the slice you paint it in, and background with 1. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
-- **Paint Value 0** = **unannotated / ignored** — these voxels are excluded from the loss during training.
+- The layer is selected with its panel open on the Draw tab. (To come back to it later, right-click it in the layer list.)
+- **A** is bound to the brush and **F** to flood fill; **Shift + the letter** arms one. To bind another tool (e.g. the value picker), click the small box next to its name and press the letter you want.
+- **Paint Value** is what the buttons set: **1** is background, **2** and up are objects (an id each), and **0** is unannotated, which is what erasing leaves. Brush size and shape, **Undo** and **Redo** are there too.
+- Armed by its key rather than by a button, the brush asks once whether to write to the volume, and drops the stroke that asked.
 
-You can change the paint value in the Draw tab by editing the **Paint Value** field, or click **Random** next to **New Random Value** to pick a new instance ID.
+### How the labels are read
 
-Annotate as many chunks as you like across the dataset. Only chunks with non-zero annotations will be used for training.
+- A model with one target (a semantic model) reads **1** as background and every id from **2** up as the structure.
+- For **affinities models**, paint each object with its own id (*New object*). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
+- For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own id, whole within the slice you paint it in, and background too. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
+- **0**, unpainted, is excluded from the loss during training.
+
+The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under **More tools**.
 
 ### Label the patch on screen in one click
 
@@ -150,15 +153,15 @@ The browser mode has the same panel ([In the browser](https://janelia-cellmap.gi
 
 The **AI annotate** panel sends one 2D plane around the point under the mouse (**Shift+G**) to a hosted image model, which paints the structure you pick; you review it, then accept it into the volume or reject it, and **Undo** takes it back. It is off until you turn it on, and the plane leaves the cluster: see [AI-assisted annotation](ai_annotate.md) for setup and what is sent where.
 
-## 5. Training
+## 4. Train
 
-Switch to the **Training** tab in the Finetune section.
+Click **Train**, under **2 Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button, and the loss plot and the live log are at the bottom of the tab.
 
-![Training tab](screenshots/finetune_training_tab.png)
+The defaults are a good start. What the job trains with is under **Training settings**, closed until you open it, and described below.
 
 ### Which model to start from
 
-A finetune has least to learn from the model that already gets most of your paint right, and that is not always the one the volume was made for. The Training tab's **Which model to start from** ranks models by how well each one's prediction matches the volume's paint: open the card (it starts closed, and stays as you leave it), tick the models, press **Rank models**, and each is scored in turn and listed best first. The browser app ranks the same way, with the same code (`cellmap_flow/portable/rank.py`). Each row gives:
+A finetune has least to learn from the model that already gets most of your paint right, and that is not always the one the volume was made for. The Finetune tab's **Which model to start from** ranks models by how well each one's prediction matches the volume's paint: open the card (it starts closed, and stays as you leave it), tick the models, press **Rank models**, and each is scored in turn and listed best first. The browser app ranks the same way, with the same code (`cellmap_flow/portable/rank.py`). Each row gives:
 
 - **Match**, which ranks them: the share of painted objects the model calls object and the share of painted background it calls background, multiplied and square-rooted (their geometric mean). Each share is of its own class, so paint that is mostly background does not tilt it, and a model has to get both right: one that calls everything background matches 0%, and one that finds half the objects with the background all right matches 71%. Beside it are the two shares.
 - **Threshold**: each model is scored at the threshold that fits your paint best, not only at its own boundary, probability 0.5. A model that sees the objects but calls a little too much or too little at 0.5 is then ranked as it would be once its threshold is set. The row gives that threshold as a probability, as *Seed from Prediction* takes it, with the match at 0.5 beside it when the two differ.
@@ -190,7 +193,7 @@ Only the running ones and the ones added by hand start ticked, in both modes. On
 | **Anchor Where** | (Advanced) Where the anchor holds — **Unpainted voxels only** or **All voxels** (`distillation_scope`: `unlabeled` or `all`). |
 | **Label Smoothing** | Softens hard `0/1` targets. Useful when annotations are noisy; set to `0` if you want sharp targets. |
 | **Balance fg/bg classes** | Weights foreground and background equally in the loss regardless of how much of each you've annotated. Prevents the model from overpredicting whichever class dominates the scribbles. |
-| **GPU Queues** | At the top of the Training tab: the GPU queues the training job may run on, and the models *Rank* starts for their scores and *Use this model* serves, all ticked at first. It goes to the one with the most free GPUs, and moves to the next one ticked if it has not started in 3 minutes (unless *Move a job that has not started* is off in the Models tab's Server Configuration). |
+| **GPU Queues** | At the top of the Training settings: the GPU queues the training job may run on, and the models *Rank* starts for their scores and *Use this model* serves, all ticked at first. It goes to the one with the most free GPUs, and moves to the next one ticked if it has not started in 3 minutes (unless *Move a job that has not started* is off in the Models tab's Server Configuration). |
 | **Auto-load model after training** | When checked, the finetuned model will automatically start an inference server and be added to the Neuroglancer viewer once training completes. |
 
 ### Which models can be finetuned
@@ -227,24 +230,21 @@ A distance model (one whose name contains `distance`, such as the cellmap `*_dis
 
 The bounds are computed on each training patch, so near its edges they are looser than the paint would allow. Fully labelled crops (imported, with no strokes) still train on the exact distance with BCE.
 
-### Start training
+## 5. Paint more, train again
 
-Click **Start Finetuning** to submit the training job to the GPU cluster. You can monitor training progress via the live log stream in the Training tab.
+After looking at the finetuned model's predictions in Neuroglancer:
 
-## 6. Iterative Refinement
+1. Paint where it is still wrong, or correct what you painted.
+2. Click **Train again**: the Train button reads that once the job is waiting. It retrains on the same GPU on the paint as it is now, without submitting a new job, and without asking first. The Training Status card's own **Train again** does the same after a confirmation that lists the settings.
+3. Change the Training settings (epochs, learning rate, loss, etc.) before the click if you want to.
 
-After reviewing the finetuned model's predictions in Neuroglancer:
+Or, without leaving the viewer, press **Shift+R** over it once the job is waiting for a restart: it does what **Train again** does. The press reaches the dashboard's page at its next status check, so within 3 seconds, and only while the page is open; Neuroglancer's status bar says what it is doing, then how the restart went, and says why not when there is nothing to restart.
 
-1. Add more annotations or correct existing ones in the annotation volume.
-2. Go back to the **Training** tab.
-3. Click **Restart Training** — this retrains on the same GPU using your updated annotations without needing to resubmit a new job.
-4. Updated parameters (epochs, learning rate, loss, etc.) can be changed before restarting.
+To start over from the model as it was, cancel the job (**Cancel** on the Training Status card) and click **Train**.
 
-Or, without leaving the viewer, press **Shift+R** over it once the job is waiting for a restart (the Training Status card offers **Restart Training**): it restarts the job with the Training tab's settings as they are, as the button does but without asking first. The press reaches the dashboard's page at its next status check, so within 3 seconds, and only while the page is open; Neuroglancer's status bar says what it is doing, then how the restart went, and says why not when there is nothing to restart (no job, or one still training or finished). A second press while the restart is on its way is ignored. Shift+R with the focus on the dashboard itself, outside a text field, does the same.
+Repeat this paint, train, look cycle until the model performs well on your data.
 
-Repeat this annotate-train-review cycle until the model performs well on your data.
-
-## 7. Share the Finetuned Model
+## 6. Share the Finetuned Model
 
 Once the finetuned model is served, **Publish to Hugging Face** on the Training Status card puts it in a repository of your own Hugging Face account, where anyone can open it: on any server by the repository's name, `<you>/<repo>`, and, when it fits in a browser, in the browser app with nothing installed (or on a server again) by its folder's ref `<you>/<repo>/<model>`.
 

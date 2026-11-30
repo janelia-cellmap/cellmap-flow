@@ -16,28 +16,21 @@
   <small class="d-block server-only" title="Crops need the model's write_shape, output_voxel_size and so on. A model submitted from the GUI after startup may lack them; restart with a full model configuration.">Needs a model with full metadata.</small>
 </div>
 
-<!-- Tabs for Annotation Crops and Training -->
-<ul class="nav nav-tabs mb-3" id="finetuneTabs" role="tablist">
-  <li class="nav-item" role="presentation">
-    <button class="nav-link active" id="crops-tab" data-bs-toggle="tab" data-bs-target="#crops" type="button" role="tab">
-      Annotation Crops
-    </button>
-  </li>
-  <li class="nav-item" role="presentation">
-    <button class="nav-link" id="training-tab" data-bs-toggle="tab" data-bs-target="#training" type="button" role="tab">
-      Training
-    </button>
-  </li>
-</ul>
-
-<div class="tab-content" id="finetuneTabContent">
-  <!-- Annotation Crops Tab -->
-  <div class="tab-pane fade show active" id="crops" role="tabpanel">
+{# One pane, top to bottom in the order of the work: 1 Paint (the model,
+   where the paint is kept, Start painting, what the brush paints), 2 Train
+   (the button and the job's status), then what is wanted less often: More
+   tools, Which model to start from, the Training settings and the logs.
+   It was two sub-tabs, Annotation Crops and Training; the ids crops and
+   training stay on the two halves, for the styles and scripts that scope by
+   them (the training fields' data-training, web/src/browser.css). #}
+<div id="finetuneTabContent">
+  <div id="crops">
 
 <form id="finetuneForm">
+  <h5 class="finetune-step"><span class="finetune-step-number">1</span> Paint</h5>
   <!-- Model Selection (conditionally shown) -->
   <div id="modelSelectionDiv" class="mb-3">
-    <label for="modelSelect" class="form-label">Select Model</label>
+    <label for="modelSelect" class="form-label">Model</label>
     <div class="d-flex gap-2">
       <select class="form-select" id="modelSelect">
         <!-- Populated by JavaScript -->
@@ -46,7 +39,7 @@
         &#x21bb;
       </button>
     </div>
-    <small class="form-text text-muted">Crops are sized to the model's output.</small>
+    <small class="form-text text-muted">The model to finetune. The paint is laid on its grid.</small>
     {# Browser mode only: what trains here (web/src/finetune), since it is not
        the server's LoRA finetune of the whole network. #}
     {% if mode == "browser" %}
@@ -55,35 +48,27 @@
   </div>
 
   <!-- Model Info Display -->
-  <div id="modelInfo" class="mb-3 p-2 border rounded" style="display: none;">
-    <h6>Model Configuration</h6>
+  <details id="modelInfo" class="mb-3 p-2 border rounded" style="display: none;">
+    <summary>Model details</summary>
     <div id="modelInfoContent"></div>
-  </div>
+  </details>
 
   <!-- Output Path for Zarr Files. server-only: a path on the server's file
        system; the browser keeps the paint in its own store. -->
   <div class="mb-3 server-only">
-    <label for="outputPath" class="form-label">Output Path for Zarr Files</label>
+    <label for="outputPath" class="form-label">Keep the paint in</label>
     <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
-    <small class="form-text text-muted">Where crops are saved; MinIO must be able to read it.</small>
+    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
   </div>
 
   <!-- Primary actions: start or resume an annotation volume -->
   <div class="mb-2">
-    <label class="form-label fw-bold mb-1">Start or resume an annotation volume</label>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-      <button type="button" class="btn btn-primary" id="createVolumeBtn">
-        New Volume
-      </button>
-      <button type="button" class="btn btn-outline-secondary" id="loadExistingVolumeBtn" title="Copy and continue an existing annotation volume from a previous session">
-        Resume Existing Volume
-      </button>
-      {# server-only: the crops are zarrs on the server's disks. #}
-      <button type="button" class="btn btn-outline-secondary server-only" id="openLoadCropsBtn" title="Bulk-load externally annotated zarr crops from a YAML manifest (paste or load from file)">
-        Load Crops from YAML
+    <div class="d-grid">
+      <button type="button" class="btn btn-primary btn-lg" id="createVolumeBtn">
+        Start painting
       </button>
     </div>
-    {# With no model loaded, New Volume paints on the raw's own grid at this
+    {# With no model loaded, Start painting paints on the raw's own grid at this
        voxel size (finetune/volume-grid.js shows the row only then); the
        raw's levels are offered, and any size can be typed. #}
     <div id="volumeVoxelRow" class="mt-2" hidden>
@@ -94,10 +79,257 @@
                title="The voxel size to paint at: one number for all three axes, or z, y, x. The raw's levels are offered; another size covers the raw in voxels of that size. Blank: the level the viewer shows now (the finest, without a viewer).">
         <datalist id="volumeVoxelSizes"></datalist>
       </div>
-      <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Start Finetuning</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Which model to start from</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
+      <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Train</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Which model to start from</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
     </div>
-    <small class="form-text text-muted d-block mt-1">Paint <code>1</code> = background, <code>2</code> and up = foreground, an id per object.</small>
+    <div class="form-text text-muted d-block mt-1">Makes a new, empty layer to paint in and readies the brush. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The layer covers the whole dataset; only what you paint is trained on. To carry on with paint from before, see <em>More tools</em>.</span></details></div>
   </div>
+
+  {# What the brush paints (finetune/brush.js): each button sets the paint
+     layer's value and arms the brush in the viewer, through
+     lib/viewer-bridge.js. Hidden until the viewer has a layer to paint in. #}
+  <div class="brush-row mb-3" id="brushRow" hidden>
+    <div class="btn-group" role="group" aria-label="What the brush paints">
+      <button type="button" class="btn btn-outline-secondary" id="brushObjectBtn"
+              title="Paint the structure you want the model to find (paint value 2).">Object</button>
+      <button type="button" class="btn btn-outline-secondary" id="brushBackgroundBtn"
+              title="Paint what is not the structure (paint value 1). The model needs both.">Background</button>
+      <button type="button" class="btn btn-outline-secondary" id="brushNewObjectBtn"
+              title="Paint a separate object, with an id of its own (3, 4, ...). For a model that tells objects apart (affinities, Cellpose): two objects that touch need two ids. Any other model reads every id from 2 up as the structure.">New object</button>
+    </div>
+    <div class="form-text d-block mt-1" id="brushStatus"></div>
+    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Ctrl+right-click fills an enclosed region. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
+  </div>
+
+  {# 2 Train: the button, and below it the job's card once there is one
+     (moved here from the training half by id; job-monitor.js). #}
+  <h5 class="finetune-step"><span class="finetune-step-number">2</span> Train</h5>
+  <div class="mb-3" id="trainStep">
+    <div class="d-grid gap-2">
+      <button type="button" class="btn btn-primary btn-lg" id="startFinetuningBtn">
+        Train
+      </button>
+    </div>
+    {# job-monitor.js's restartFromKey; the server's routes/finetune/restart_key.py
+       and the browser's web/src/backend/routes/finetune.ts bind the key over the viewer. #}
+    <div class="form-text text-muted d-block mt-2">
+      Trains the model on your paint and shows the result as a new layer.
+      <details class="more"><summary aria-label="More">i</summary><span class="more-body">Then paint where it is still wrong and click <em>Train again</em>, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under <em>Training settings</em>, below; the defaults are a good start.</span></details>
+    </div>
+  </div>
+  <!-- Training Status Card (hidden initially) -->
+<div class="card mb-3" id="trainingStatusCard" style="display: none;">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5>Training Status</h5>
+    <div>
+      <button type="button" class="btn btn-primary btn-sm me-2" id="restartJobBtn" style="display: none;"
+              title="Train this job again, on the paint as it is now, with the Training settings as they are. Shift+R over the viewer does the same without asking first.">
+        🔄 Train again
+      </button>
+      <button type="button" class="btn btn-outline-danger btn-sm me-2" id="stopEarlyBtn" disabled title="Exit the training loop after the current epoch. Only available while training is actively running.">
+        ⏸ Stop Early
+      </button>
+      <button type="button" class="btn btn-outline-danger btn-sm" id="cancelJobBtn">
+        ❌ Cancel
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="mb-3">
+      <p class="mb-1"><strong>Job ID:</strong> <span id="jobId" class="font-monospace">-</span></p>
+      <p class="mb-1"><strong>Model:</strong> <span id="jobModelName">-</span></p>
+      <p class="mb-1"><strong>Output Type:</strong> <span id="jobOutputType" class="badge bg-info">-</span></p>
+      <p class="mb-1"><strong>Training with:</strong> <span id="jobTraining">-</span></p>
+      <p class="mb-1"><strong>Status:</strong> <span id="jobStatus" class="badge bg-secondary">-</span></p>
+      <p class="mb-1"><strong>Progress:</strong> <span id="jobProgress">-</span></p>
+    </div>
+
+    <!-- Progress bar -->
+    <div class="progress mb-3" style="height: 25px;">
+      <div id="trainingProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;">
+        0%
+      </div>
+    </div>
+
+    <!-- Inference Server Status (shown when ready) -->
+    <div id="inferenceServerStatus" style="display: none;">
+      <hr>
+      <h6>Inference Server</h6>
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="text-muted">Status:</span>
+        <span id="inferenceServerReady" class="badge bg-success">Ready</span>
+      </div>
+      <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted">Layer:</span>
+        <span id="neuroglancerLayer" class="font-monospace small">-</span>
+      </div>
+    </div>
+
+    {# Browser mode only: the finetuned model as an .onnx file, the base's
+       graph with the trained weights in it, for the server mode or another
+       machine. job-monitor.js points it at the model a status answer says is
+       served and shows it then; hidden otherwise. The page fetches the link
+       on a click (web/src/rebase.ts), as the Export Config link, and the
+       service worker relays the GET to the in-page backend. #}
+    {% if mode == "browser" %}
+    <a class="btn btn-outline-secondary btn-sm mt-3" id="downloadFinetunedBtn" role="button" download style="display: none;"
+       title="The finetuned model as an .onnx file: the base model's graph with the trained weights (its last layer, or its whole network) in it">
+      Download finetuned model
+    </a>
+    {% endif %}
+    {# Publish to Hugging Face, in both modes, shown for the model a status
+       answer says is served (finetune/publish.js): the model, its manifest
+       and a model card uploaded to a repository of the user's own Hugging
+       Face account, with the links that open it. The browser's model is
+       uploaded from the page; the server's is exported by a cluster job
+       first (TorchScript for servers, and ONNX for the browser where the
+       model fits one), then uploaded from the server. The user signs in (in a
+       popup in the browser; with a code entered at huggingface.co on a
+       server) or pastes an access token with write access. The browser
+       keeps either in the page's memory only; the server in its memory,
+       unless the token is remembered there, and a server signed in with
+       `hf auth login` uses that. The token field is masked by CSS and kept
+       from password managers as the AI panel's are (see there). #}
+    <button type="button" class="btn btn-outline-secondary btn-sm mt-3{% if mode == "browser" %} ms-2{% endif %}" id="publishFinetunedBtn" style="display: none;"
+            aria-expanded="false" aria-controls="publishPanel"
+            title="Upload the finetuned model to a repository of your own Hugging Face account, and get the links that open it in cellmap-flow">
+      Publish to Hugging Face
+    </button>
+    <div class="mt-2" id="publishPanel" hidden>
+      <div class="d-flex align-items-baseline gap-2 flex-wrap">
+        <span class="text-muted" style="font-size: 0.85rem;" id="hfAccount">Not signed in to Hugging Face</span>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="hfSignInBtn" hidden
+                {% if mode == "browser" %}title="Opens Hugging Face in a popup; it closes itself once you are signed in. This page keeps its state."{% else %}title="Gives a code to enter at huggingface.co, in any browser; the dashboard is signed in once you have."{% endif %}>Sign in with Hugging Face</button>
+        <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="hfSignOutBtn" hidden
+                title="Forgets the Hugging Face token signed in here.">Sign out</button>
+      </div>
+      {# What Sign in and a pasted token came to, where they were clicked
+         and pasted: a sign-in that could not start, or a token refused. #}
+      <div class="small mt-1" id="hfSignInStatus" role="status" hidden></div>
+      {# A sign-in with a code (the server's): the code, and where to enter it. #}
+      <div class="small mt-1" id="hfDevice" hidden>
+        Enter <code id="hfDeviceCode"></code> at <a id="hfDeviceLink" target="_blank" rel="noopener"></a>
+      </div>
+      <div class="patch-tools-fields publish-fields" id="hfTokenFields">
+        <label for="hfToken">Access token</label>
+        <input type="text" class="form-control form-control-sm credential-secret" id="hfToken" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore
+               placeholder="hf_… with write access"
+               {% if mode == "browser" %}title="A Hugging Face access token with write access (huggingface.co/settings/tokens). Used as soon as it is pasted, kept in this page only: paste it again after a reload."{% else %}title="A Hugging Face access token with write access (huggingface.co/settings/tokens). Used as soon as it is pasted, kept in the dashboard's memory only (paste it again after a restart) unless you tick Remember on this server first."{% endif %}>
+      </div>
+      {# Shown when the credentials answer says a token can be saved where
+         it is used (can_remember: the server's, in huggingface_hub's own
+         file). Ticked before the token is pasted, as it is sent at once. #}
+      <div class="form-check mt-1" id="hfRememberField" hidden
+           title="Saves the token where hf auth login saves it, in your home directory: the dashboard is signed in after a restart, and other Hugging Face tools you run use it too. hf auth logout removes it.">
+        <input class="form-check-input" type="checkbox" id="hfRemember" autocomplete="off">
+        <label class="form-check-label small" for="hfRemember">Remember on this server</label>
+      </div>
+      <div class="text-muted small mt-1" id="hfTokenHint">
+        Make one at huggingface.co/settings/tokens (a Write token). <details class="more"><summary aria-label="More">i</summary><span class="more-body">{% if mode == "browser" %}It is kept in this page only and sent only to Hugging Face.{% else %}It is sent only to Hugging Face.{% endif %}</span></details>
+      </div>
+      <div class="patch-tools-fields publish-fields">
+        <label for="publishRepo">Repository</label>
+        <input type="text" class="form-control form-control-sm" id="publishRepo" autocomplete="off" spellcheck="false" maxlength="200"
+               placeholder="you/model-name"
+               title="owner/name: your account or one of your organizations, and the repository's name. One that exists already gets the files as a new commit.">
+      </div>
+      <div class="form-check mt-1">
+        <input class="form-check-input" type="checkbox" id="publishPrivate" autocomplete="off">
+        <label class="form-check-label small" for="publishPrivate">Private</label>
+        <details class="more small"><summary aria-label="More">i</summary><span class="more-body">Its links will not open it: the app reads public repositories only.</span></details>
+      </div>
+      <div class="form-check" title="The model card is public with the repository, and a dataset's URL can be an internal one (a cluster path, a private bucket), so it is left out unless you ask for it.">
+        <input class="form-check-input" type="checkbox" id="publishIncludeDataset" autocomplete="off">
+        <label class="form-check-label small" for="publishIncludeDataset">Add an <em>Open on this dataset</em> link to the model card</label>
+      </div>
+      {# Server mode only: a server's publish uploads the network as
+         cellmap's own repositories hold one, and model.pt2 in it is what a
+         LoRA finetune of the published model attaches to (TorchScript takes
+         none). It is the weights again, 4 bytes a parameter, so it is a
+         choice with its cost said. #}
+      {% if mode != "browser" %}
+      <div class="form-check" title="model.pt2 is the network as torch.export saves it, which a LoRA finetune attaches to. Without it the published model still runs anywhere, and can still be finetuned whole.">
+        <input class="form-check-input" type="checkbox" id="publishLoraCopy" autocomplete="off" checked>
+        <label class="form-check-label small" for="publishLoraCopy">Also upload <code>model.pt2</code>, so it can be LoRA-finetuned on a server</label>
+        <div class="text-muted small" id="publishLoraCost">Costs a second copy of the weights. <details class="more"><summary aria-label="More">i</summary><span class="more-body">In the upload and on Hugging Face: 4 bytes a parameter, so about 8 MB for a 2M-parameter model, 3.2 GB for an 800M-parameter UNet.</span></details></div>
+      </div>
+      {# A smaller copy for the browser (finetune.distill): a funlib UNet with
+         a tenth of the model's parameters or fewer, trained on a cluster GPU
+         to reproduce its output, and added to the repository when it is
+         done. The model is published without waiting for it. #}
+      <div class="form-check" title="Worth it for a model too big for the browser (the 800M-parameter UNets) or slow in it. The small copy is a funlib UNet trained to reproduce this model's output on the data it was finetuned on; the card says how close it came.">
+        <input class="form-check-input" type="checkbox" id="publishSmallCopy" autocomplete="off">
+        <label class="form-check-label small" for="publishSmallCopy">Also publish a smaller copy for the browser</label>
+        <div class="text-muted small" id="publishSmallCost">Trains it on one cluster GPU for hours, then adds it. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Up to 3 hours when the model is a funlib UNet (it starts from the model's own channels) and 8 otherwise (from scratch). At most 12M parameters, about 100 MB in its four files.</span></details></div>
+      </div>
+      {% endif %}
+      <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+        <button type="button" class="btn btn-primary btn-sm" id="publishBtn">Publish</button>
+        <small class="text-muted" id="publishStatus"></small>
+      </div>
+    </div>
+    {# The publish of this page's model, outside the panel so that it
+       shows with the panel closed: where it has got (the export's cluster
+       job, each file's upload, the smaller copy's training), why it failed,
+       and once done its links. Hide closes it until the panel is opened or
+       another publish starts (publish.js). #}
+    <div class="publish-progress mt-2" id="publishProgress" role="status" hidden>
+      <div class="publish-result-head"><strong id="publishProgressRepo"></strong><button type="button" class="btn btn-link btn-sm" id="publishProgressClose" title="Hide this until the panel is opened again">Hide</button></div>
+      <div class="small" id="publishStage"></div>
+      <div class="small mt-1" id="publishSmallStage" hidden></div>
+      {# One row per link, its name and Copy above the link itself, which
+         wraps: the panel is as narrow as the sidebar. A row the answer
+         gives nothing for is hidden (publish.js): the server ref is a
+         server's publish's, and the folder's ref and the app's links are
+         a browser form's. #}
+      <div class="publish-result mt-2" id="publishResult" hidden>
+        <div>
+          <div class="publish-result-head"><span>Hugging Face</span><button type="button" class="btn btn-link btn-sm" data-copy="publishUrl">Copy</button></div>
+          <a id="publishUrl" target="_blank" rel="noopener"></a>
+        </div>
+        <div>
+          <div class="publish-result-head"><span>On a server, for <em>Add a model</em></span><button type="button" class="btn btn-link btn-sm" data-copy="publishServerRef">Copy</button></div>
+          <code id="publishServerRef"></code>
+        </div>
+        <div>
+          <div class="publish-result-head"><span>In the browser or on a server, for <em>Add a model</em></span><button type="button" class="btn btn-link btn-sm" data-copy="publishRef">Copy</button></div>
+          <code id="publishRef"></code>
+        </div>
+        <div>
+          <div class="publish-result-head"><span>Try it in the browser</span><button type="button" class="btn btn-link btn-sm" data-copy="publishTryLink">Copy</button></div>
+          <a id="publishTryLink" target="_blank" rel="noopener"></a>
+        </div>
+        <div>
+          <div class="publish-result-head"><span>Open on this dataset</span><button type="button" class="btn btn-link btn-sm" data-copy="publishDatasetLink">Copy</button></div>
+          <a id="publishDatasetLink" target="_blank" rel="noopener"></a>
+        </div>
+        <div>
+          <div class="publish-result-head"><span>The smaller copy, for <em>Add a model</em></span><button type="button" class="btn btn-link btn-sm" data-copy="publishSmallRef">Copy</button></div>
+          <code id="publishSmallRef"></code>
+        </div>
+        <div>
+          <div class="publish-result-head"><span>Try the smaller copy in the browser</span><button type="button" class="btn btn-link btn-sm" data-copy="publishSmallTryLink">Copy</button></div>
+          <a id="publishSmallTryLink" target="_blank" rel="noopener"></a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <details class="finetune-more remember-open mb-3" id="moreTools">
+    <summary>More tools</summary>
+    <div class="finetune-more-body">
+    <div class="mb-3">
+      <label class="form-label fw-bold mb-1">Carry on with paint from before</label>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+      <button type="button" class="btn btn-outline-secondary" id="loadExistingVolumeBtn" title="Copy and continue an existing annotation volume from a previous session">
+        Resume Existing Volume
+      </button>
+      {# server-only: the crops are zarrs on the server's disks. #}
+      <button type="button" class="btn btn-outline-secondary server-only" id="openLoadCropsBtn" title="Bulk-load externally annotated zarr crops from a YAML manifest (paste or load from file)">
+        Load Crops from YAML
+      </button>
+      </div>
+    </div>
 
   <!-- Annotated-region boxes, on demand only -->
   <div class="mb-2">
@@ -137,7 +369,7 @@
           Seed from Prediction
         </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="fitToPaintBtn"
-                title="Scores the model chosen in Prediction from on your paint, as Which model to start from (Training tab) does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
+                title="Scores the model chosen in Prediction from on your paint, as Which model to start from does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
           Fit to Paint
         </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="backgroundViewBtn"
@@ -343,7 +575,7 @@
   {# Browser mode only: the paint is kept in this browser already (IndexedDB,
      behind the service worker), so there is nothing to save; it can be taken
      out as a zarr, or thrown away. crops.js points both at the volume once
-     one exists (New Volume, or Resume Existing Volume); until then the link
+     one exists (Start painting, or Resume Existing Volume); until then the link
      has no target and the button is disabled. The page fetches the link on a
      click (web/src/rebase.ts), as the Export Config link, and the service
      worker relays the GET to the in-page backend. #}
@@ -362,6 +594,9 @@
     <div class="form-text text-muted d-block mt-1">The paint stays in this browser until you delete it. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Download it to keep it elsewhere or to train on the server.</span></details></div>
   </div>
   {% endif %}
+
+    </div>
+  </details>
 
   <!-- AI-assisted annotation's review, over the page: the plane sent, the
        model's answer and the mask over the plane, large enough to judge
@@ -513,7 +748,7 @@
           </div>
           <div id="existingSessionsEmpty" class="text-muted small" style="display:none;">
             {% if mode == "browser" %}
-            No volumes painted in this browser yet: close this and click New Volume.
+            No volumes painted in this browser yet: close this and click Start painting.
             {% else %}
             No existing sessions found under this directory.
             {% endif %}
@@ -535,37 +770,25 @@
   </div>
 
   <!-- Log Output -->
-  <div class="mt-3">
+  <div class="mt-3 mb-3">
     <label class="form-label">Log</label>
     <textarea
       id="finetuneLog"
       class="form-control"
-      rows="8"
+      rows="4"
       readonly
       style="color: var(--text-muted); font-size: 15px; background-color: var(--bg-input); border: 1px solid var(--border);"
     ></textarea>
   </div>
 </form>
-</div><!-- End Crops Tab -->
+</div><!-- End of the paint half (crops) -->
 
-<!-- Training Tab -->
+<!-- The training half -->
 {# data-training (browser mode): what the Training field picked, "head" or
    "full"; web/src/browser.css shows the fields of that one (head-only,
    full-only, and the server's Batch Size for the whole network, full-also),
    and training-form.js sets it. #}
-<div class="tab-pane fade" id="training" role="tabpanel"{% if mode == "browser" %} data-training="head"{% endif %}>
-
-{# The GPU queues everything this tab starts on the cluster may run on: a
-   model Rank scores or Use this model serves (rank.js sends them), and the
-   training job and the server of its finetune (job-monitor.js). A dropdown
-   of checkboxes (shared/gpu-queues.js), made by training-form.js. #}
-<div class="mb-3 server-only">
-  <span class="form-label d-block" title="A job goes to whichever of the queues ticked has the most free GPUs, and moves to the next if it has not started in 3 minutes. The Models tab's GPUs are for the models it starts.">
-    GPU Queues <small class="text-muted">for Rank, Use this model and training</small>
-  </span>
-  <div id="gpuQueue" style="max-width: 24rem"></div>
-  <small class="form-text text-muted d-block" id="finetuneGpuQueueHint"></small>
-</div>
+<div id="training"{% if mode == "browser" %} data-training="head"{% endif %}>
 
 {# Which model to start from (rank.js), the models the page can run ranked
    by how well each one's prediction already matches the session volume's
@@ -630,11 +853,25 @@
   </details>
 </div>
 
-<!-- Training Configuration Card -->
+{# The Training settings: what Train trains with. Closed at first, since
+   the defaults are a good start (index.js keeps it as the user left it). #}
+<details class="finetune-more remember-open mb-3" id="trainSettings">
+  <summary>Training settings</summary>
+  <div class="finetune-more-body">
+{# The GPU queues everything this tab starts on the cluster may run on: a
+   model Rank scores or Use this model serves (rank.js sends them), and the
+   training job and the server of its finetune (job-monitor.js). A dropdown
+   of checkboxes (shared/gpu-queues.js), made by training-form.js. #}
+<div class="mb-3 server-only">
+  <span class="form-label d-block" title="A job goes to whichever of the queues ticked has the most free GPUs, and moves to the next if it has not started in 3 minutes. The Models tab's GPUs are for the models it starts.">
+    GPU Queues <small class="text-muted">for Rank, Use this model and training</small>
+  </span>
+  <div id="gpuQueue" style="max-width: 24rem"></div>
+  <small class="form-text text-muted d-block" id="finetuneGpuQueueHint"></small>
+</div>
+
+<!-- The training configuration -->
 <div class="card mb-3">
-  <div class="card-header">
-    <h5>Training Configuration</h5>
-  </div>
   <div class="card-body">
     {# In the browser mode the head alone trains (web/src/finetune), on the
        whole paint at once, on this machine: no checkpoint on a file system,
@@ -1023,219 +1260,11 @@
         <small class="text-muted">(serves it and adds the layer)</small>
       </label>
     </div>
-
-    <div class="d-grid gap-2">
-      <button type="button" class="btn btn-primary btn-lg" id="startFinetuningBtn">
-        🚀 Start Finetuning
-      </button>
-    </div>
-    {# job-monitor.js's restartFromKey; the server's routes/finetune/restart_key.py
-       and the browser's web/src/backend/routes/finetune.ts bind the key over the viewer. #}
-    <div class="form-text text-muted d-block mt-2">
-      Shift+R over the viewer restarts a waiting job with these settings.
-      <details class="more"><summary aria-label="More">i</summary><span class="more-body">As Restart Training does, but without asking first.</span></details>
-    </div>
   </div>
 </div>
 
-<!-- Training Status Card (hidden initially) -->
-<div class="card mb-3" id="trainingStatusCard" style="display: none;">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h5>Training Status</h5>
-    <div>
-      <button type="button" class="btn btn-primary btn-sm me-2" id="restartJobBtn" style="display: none;"
-              title="Train this job again, on the paint as it is now, with the Training Configuration's current settings. Shift+R over the viewer does the same without asking first.">
-        🔄 Restart Training
-      </button>
-      <button type="button" class="btn btn-outline-danger btn-sm me-2" id="stopEarlyBtn" disabled title="Exit the training loop after the current epoch. Only available while training is actively running.">
-        ⏸ Stop Early
-      </button>
-      <button type="button" class="btn btn-outline-danger btn-sm" id="cancelJobBtn">
-        ❌ Cancel
-      </button>
-    </div>
   </div>
-  <div class="card-body">
-    <div class="mb-3">
-      <p class="mb-1"><strong>Job ID:</strong> <span id="jobId" class="font-monospace">-</span></p>
-      <p class="mb-1"><strong>Model:</strong> <span id="jobModelName">-</span></p>
-      <p class="mb-1"><strong>Output Type:</strong> <span id="jobOutputType" class="badge bg-info">-</span></p>
-      <p class="mb-1"><strong>Training with:</strong> <span id="jobTraining">-</span></p>
-      <p class="mb-1"><strong>Status:</strong> <span id="jobStatus" class="badge bg-secondary">-</span></p>
-      <p class="mb-1"><strong>Progress:</strong> <span id="jobProgress">-</span></p>
-    </div>
-
-    <!-- Progress bar -->
-    <div class="progress mb-3" style="height: 25px;">
-      <div id="trainingProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%;">
-        0%
-      </div>
-    </div>
-
-    <!-- Inference Server Status (shown when ready) -->
-    <div id="inferenceServerStatus" style="display: none;">
-      <hr>
-      <h6>Inference Server</h6>
-      <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="text-muted">Status:</span>
-        <span id="inferenceServerReady" class="badge bg-success">Ready</span>
-      </div>
-      <div class="d-flex justify-content-between align-items-center">
-        <span class="text-muted">Layer:</span>
-        <span id="neuroglancerLayer" class="font-monospace small">-</span>
-      </div>
-    </div>
-
-    {# Browser mode only: the finetuned model as an .onnx file, the base's
-       graph with the trained weights in it, for the server mode or another
-       machine. job-monitor.js points it at the model a status answer says is
-       served and shows it then; hidden otherwise. The page fetches the link
-       on a click (web/src/rebase.ts), as the Export Config link, and the
-       service worker relays the GET to the in-page backend. #}
-    {% if mode == "browser" %}
-    <a class="btn btn-outline-secondary btn-sm mt-3" id="downloadFinetunedBtn" role="button" download style="display: none;"
-       title="The finetuned model as an .onnx file: the base model's graph with the trained weights (its last layer, or its whole network) in it">
-      Download finetuned model
-    </a>
-    {% endif %}
-    {# Publish to Hugging Face, in both modes, shown for the model a status
-       answer says is served (finetune/publish.js): the model, its manifest
-       and a model card uploaded to a repository of the user's own Hugging
-       Face account, with the links that open it. The browser's model is
-       uploaded from the page; the server's is exported by a cluster job
-       first (TorchScript for servers, and ONNX for the browser where the
-       model fits one), then uploaded from the server. The user signs in (in a
-       popup in the browser; with a code entered at huggingface.co on a
-       server) or pastes an access token with write access. The browser
-       keeps either in the page's memory only; the server in its memory,
-       unless the token is remembered there, and a server signed in with
-       `hf auth login` uses that. The token field is masked by CSS and kept
-       from password managers as the AI panel's are (see there). #}
-    <button type="button" class="btn btn-outline-secondary btn-sm mt-3{% if mode == "browser" %} ms-2{% endif %}" id="publishFinetunedBtn" style="display: none;"
-            aria-expanded="false" aria-controls="publishPanel"
-            title="Upload the finetuned model to a repository of your own Hugging Face account, and get the links that open it in cellmap-flow">
-      Publish to Hugging Face
-    </button>
-    <div class="mt-2" id="publishPanel" hidden>
-      <div class="d-flex align-items-baseline gap-2 flex-wrap">
-        <span class="text-muted" style="font-size: 0.85rem;" id="hfAccount">Not signed in to Hugging Face</span>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="hfSignInBtn" hidden
-                {% if mode == "browser" %}title="Opens Hugging Face in a popup; it closes itself once you are signed in. This page keeps its state."{% else %}title="Gives a code to enter at huggingface.co, in any browser; the dashboard is signed in once you have."{% endif %}>Sign in with Hugging Face</button>
-        <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="hfSignOutBtn" hidden
-                title="Forgets the Hugging Face token signed in here.">Sign out</button>
-      </div>
-      {# What Sign in and a pasted token came to, where they were clicked
-         and pasted: a sign-in that could not start, or a token refused. #}
-      <div class="small mt-1" id="hfSignInStatus" role="status" hidden></div>
-      {# A sign-in with a code (the server's): the code, and where to enter it. #}
-      <div class="small mt-1" id="hfDevice" hidden>
-        Enter <code id="hfDeviceCode"></code> at <a id="hfDeviceLink" target="_blank" rel="noopener"></a>
-      </div>
-      <div class="patch-tools-fields publish-fields" id="hfTokenFields">
-        <label for="hfToken">Access token</label>
-        <input type="text" class="form-control form-control-sm credential-secret" id="hfToken" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore
-               placeholder="hf_… with write access"
-               {% if mode == "browser" %}title="A Hugging Face access token with write access (huggingface.co/settings/tokens). Used as soon as it is pasted, kept in this page only: paste it again after a reload."{% else %}title="A Hugging Face access token with write access (huggingface.co/settings/tokens). Used as soon as it is pasted, kept in the dashboard's memory only (paste it again after a restart) unless you tick Remember on this server first."{% endif %}>
-      </div>
-      {# Shown when the credentials answer says a token can be saved where
-         it is used (can_remember: the server's, in huggingface_hub's own
-         file). Ticked before the token is pasted, as it is sent at once. #}
-      <div class="form-check mt-1" id="hfRememberField" hidden
-           title="Saves the token where hf auth login saves it, in your home directory: the dashboard is signed in after a restart, and other Hugging Face tools you run use it too. hf auth logout removes it.">
-        <input class="form-check-input" type="checkbox" id="hfRemember" autocomplete="off">
-        <label class="form-check-label small" for="hfRemember">Remember on this server</label>
-      </div>
-      <div class="text-muted small mt-1" id="hfTokenHint">
-        Make one at huggingface.co/settings/tokens (a Write token). <details class="more"><summary aria-label="More">i</summary><span class="more-body">{% if mode == "browser" %}It is kept in this page only and sent only to Hugging Face.{% else %}It is sent only to Hugging Face.{% endif %}</span></details>
-      </div>
-      <div class="patch-tools-fields publish-fields">
-        <label for="publishRepo">Repository</label>
-        <input type="text" class="form-control form-control-sm" id="publishRepo" autocomplete="off" spellcheck="false" maxlength="200"
-               placeholder="you/model-name"
-               title="owner/name: your account or one of your organizations, and the repository's name. One that exists already gets the files as a new commit.">
-      </div>
-      <div class="form-check mt-1">
-        <input class="form-check-input" type="checkbox" id="publishPrivate" autocomplete="off">
-        <label class="form-check-label small" for="publishPrivate">Private</label>
-        <details class="more small"><summary aria-label="More">i</summary><span class="more-body">Its links will not open it: the app reads public repositories only.</span></details>
-      </div>
-      <div class="form-check" title="The model card is public with the repository, and a dataset's URL can be an internal one (a cluster path, a private bucket), so it is left out unless you ask for it.">
-        <input class="form-check-input" type="checkbox" id="publishIncludeDataset" autocomplete="off">
-        <label class="form-check-label small" for="publishIncludeDataset">Add an <em>Open on this dataset</em> link to the model card</label>
-      </div>
-      {# Server mode only: a server's publish uploads the network as
-         cellmap's own repositories hold one, and model.pt2 in it is what a
-         LoRA finetune of the published model attaches to (TorchScript takes
-         none). It is the weights again, 4 bytes a parameter, so it is a
-         choice with its cost said. #}
-      {% if mode != "browser" %}
-      <div class="form-check" title="model.pt2 is the network as torch.export saves it, which a LoRA finetune attaches to. Without it the published model still runs anywhere, and can still be finetuned whole.">
-        <input class="form-check-input" type="checkbox" id="publishLoraCopy" autocomplete="off" checked>
-        <label class="form-check-label small" for="publishLoraCopy">Also upload <code>model.pt2</code>, so it can be LoRA-finetuned on a server</label>
-        <div class="text-muted small" id="publishLoraCost">Costs a second copy of the weights. <details class="more"><summary aria-label="More">i</summary><span class="more-body">In the upload and on Hugging Face: 4 bytes a parameter, so about 8 MB for a 2M-parameter model, 3.2 GB for an 800M-parameter UNet.</span></details></div>
-      </div>
-      {# A smaller copy for the browser (finetune.distill): a funlib UNet with
-         a tenth of the model's parameters or fewer, trained on a cluster GPU
-         to reproduce its output, and added to the repository when it is
-         done. The model is published without waiting for it. #}
-      <div class="form-check" title="Worth it for a model too big for the browser (the 800M-parameter UNets) or slow in it. The small copy is a funlib UNet trained to reproduce this model's output on the data it was finetuned on; the card says how close it came.">
-        <input class="form-check-input" type="checkbox" id="publishSmallCopy" autocomplete="off">
-        <label class="form-check-label small" for="publishSmallCopy">Also publish a smaller copy for the browser</label>
-        <div class="text-muted small" id="publishSmallCost">Trains it on one cluster GPU for hours, then adds it. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Up to 3 hours when the model is a funlib UNet (it starts from the model's own channels) and 8 otherwise (from scratch). At most 12M parameters, about 100 MB in its four files.</span></details></div>
-      </div>
-      {% endif %}
-      <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
-        <button type="button" class="btn btn-primary btn-sm" id="publishBtn">Publish</button>
-        <small class="text-muted" id="publishStatus"></small>
-      </div>
-    </div>
-    {# The publish of this page's model, outside the panel so that it
-       shows with the panel closed: where it has got (the export's cluster
-       job, each file's upload, the smaller copy's training), why it failed,
-       and once done its links. Hide closes it until the panel is opened or
-       another publish starts (publish.js). #}
-    <div class="publish-progress mt-2" id="publishProgress" role="status" hidden>
-      <div class="publish-result-head"><strong id="publishProgressRepo"></strong><button type="button" class="btn btn-link btn-sm" id="publishProgressClose" title="Hide this until the panel is opened again">Hide</button></div>
-      <div class="small" id="publishStage"></div>
-      <div class="small mt-1" id="publishSmallStage" hidden></div>
-      {# One row per link, its name and Copy above the link itself, which
-         wraps: the panel is as narrow as the sidebar. A row the answer
-         gives nothing for is hidden (publish.js): the server ref is a
-         server's publish's, and the folder's ref and the app's links are
-         a browser form's. #}
-      <div class="publish-result mt-2" id="publishResult" hidden>
-        <div>
-          <div class="publish-result-head"><span>Hugging Face</span><button type="button" class="btn btn-link btn-sm" data-copy="publishUrl">Copy</button></div>
-          <a id="publishUrl" target="_blank" rel="noopener"></a>
-        </div>
-        <div>
-          <div class="publish-result-head"><span>On a server, for <em>Add a model</em></span><button type="button" class="btn btn-link btn-sm" data-copy="publishServerRef">Copy</button></div>
-          <code id="publishServerRef"></code>
-        </div>
-        <div>
-          <div class="publish-result-head"><span>In the browser or on a server, for <em>Add a model</em></span><button type="button" class="btn btn-link btn-sm" data-copy="publishRef">Copy</button></div>
-          <code id="publishRef"></code>
-        </div>
-        <div>
-          <div class="publish-result-head"><span>Try it in the browser</span><button type="button" class="btn btn-link btn-sm" data-copy="publishTryLink">Copy</button></div>
-          <a id="publishTryLink" target="_blank" rel="noopener"></a>
-        </div>
-        <div>
-          <div class="publish-result-head"><span>Open on this dataset</span><button type="button" class="btn btn-link btn-sm" data-copy="publishDatasetLink">Copy</button></div>
-          <a id="publishDatasetLink" target="_blank" rel="noopener"></a>
-        </div>
-        <div>
-          <div class="publish-result-head"><span>The smaller copy, for <em>Add a model</em></span><button type="button" class="btn btn-link btn-sm" data-copy="publishSmallRef">Copy</button></div>
-          <code id="publishSmallRef"></code>
-        </div>
-        <div>
-          <div class="publish-result-head"><span>Try the smaller copy in the browser</span><button type="button" class="btn btn-link btn-sm" data-copy="publishSmallTryLink">Copy</button></div>
-          <a id="publishSmallTryLink" target="_blank" rel="noopener"></a>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
+</details>
 
 <!-- Live Training Logs Card -->
 <div class="card mb-3">
@@ -1259,6 +1288,6 @@
     </textarea>
   </div>
 </div>
-</div><!-- End Training Tab -->
-</div><!-- End Tab Content -->
+</div><!-- End of the training half -->
+</div><!-- End of the pane -->
 {# The tab's script is static/js/dashboard/finetune/ (index.js), which dashboard/main.js starts. #}

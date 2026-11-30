@@ -10,7 +10,7 @@ such a model without the channel the paint is for (``channel_pick_refusal``).
 A volume is made for a model, on the grid its prediction is served on, or
 before any model (a "paint-first" volume, ``make_paint_volume``) on the
 raw's grid at a voxel size of the user's, the raw level the viewer shows by
-default: the models answer lists the raw's levels for New Volume to offer.
+default: the models answer lists the raw's levels for Start painting to offer.
 A paint-first volume is on no model's grid, and a volume made for one model
 is not on another's: Which model to start from's Use this model carries the
 paint onto a model's grid (rank_routes, through ``carry_onto_model``), and so
@@ -171,7 +171,7 @@ def shown_voxel_size():
     """The voxel size of the raw level the viewer shows now
     (portable/volume.py shown_level at the viewer's zoom, viewer/raw.py
     view_of), the finest without a viewer or a zoom: a paint-first volume's
-    when New Volume is given none. A ValueError when the raw's levels
+    when Start painting is given none. A ValueError when the raw's levels
     cannot be read."""
     from cellmap_flow.viewer.raw import view_of
 
@@ -426,7 +426,7 @@ def get_finetune_models():
             models.append(entry)
 
         selected = models[0]["name"] if len(models) == 1 else None
-        # The raw's levels, which New Volume offers as the voxel size of a
+        # The raw's levels, which Start painting offers as the voxel size of a
         # volume painted before any model.
         return jsonify({"models": models, "selected_model": selected, "raw_voxel_sizes": session_raw_voxel_sizes()})
     except Exception as e:
@@ -508,7 +508,9 @@ def _created(volume_id, zarr_path, minio_url, geometry, model_name):
 
 @finetune_bp.route("/api/finetune/user-prefs", methods=["GET"])
 def get_user_prefs():
-    return jsonify({"success": True, "prefs": load_user_prefs()})
+    """The saved preferences, and ``default_output_path``: the folder Start
+    painting uses until one is chosen, so that the first click needs no path."""
+    return jsonify({"success": True, "prefs": load_user_prefs(), "default_output_path": DEFAULT_OUTPUT_PATH})
 
 
 @finetune_bp.route("/api/finetune/user-prefs", methods=["POST"])

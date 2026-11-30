@@ -1,9 +1,9 @@
-// New Volume's voxel size, for a volume painted before any model (a
+// Start painting's voxel size, for a volume painted before any model (a
 // "paint-first" volume, portable/volume.py plan_paint_volume): with no model
-// in the picker, the template's #volumeVoxelRow is shown beside New Volume,
+// in the picker, the template's #volumeVoxelRow is shown beside Start painting,
 // its field offering the raw's levels (the models answer's raw_voxel_sizes,
 // finest first) and taking any size typed. Blank asks for the level the
-// viewer shows when New Volume is clicked, which the route works out. With a
+// viewer shows when Start painting is clicked, which the route works out. With a
 // model picked the row is hidden: that volume lies on the model's grid.
 //
 // The picker (models.js) fills #modelSelect with an option per model and
@@ -12,7 +12,7 @@
 // have changed since.
 import { getAnswer } from "./requests.js";
 
-// Returns { voxelSize() }: the size typed, as New Volume sends it (crops.js).
+// Returns { voxelSize() }: the size typed, as Start painting sends it (crops.js).
 export function initVolumeGrid() {
   const row = document.getElementById("volumeVoxelRow");
   const field = document.getElementById("volumeVoxelSize");
