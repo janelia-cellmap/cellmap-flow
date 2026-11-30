@@ -31,6 +31,10 @@ requires-pixi = ">=0.68.0"
 # "'uint64_t' has not been declared". Force the include instead of carrying a
 # patched copy; harmless for every other compile.
 CXXFLAGS = "-include cstdint"
+# neuroglancer's build runs `npm install`, whose Playwright (there for
+# neuroglancer's own browser tests) would download a Chromium, about 170 MB,
+# into ~/.cache/ms-playwright at every build. The build needs none.
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
 # Inference servers are LSF jobs on other nodes, where this environment is
 # not on PATH; jobs/launch.py reads this to start them from the lockfile's env.
 CELLMAP_FLOW_SERVER_COMMAND = "pixi run cellmap_flow serve"

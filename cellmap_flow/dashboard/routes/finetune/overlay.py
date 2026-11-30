@@ -62,6 +62,34 @@ ANNOTATION_TOOL_BINDINGS = {
 }
 
 
+def _register_voxel_editing_tools():
+    """Teach an older neuroglancer's python bindings the voxel-editing tools.
+
+    neuroglancer validates tool names against a registry built by
+    @export_tool, and assigning an unregistered name raises KeyError. The
+    commit pixi installs registers these itself; PyPI's newest release
+    (2.41.2, which a plain pip install and CI have) is from before the tools
+    were merged and does not.
+
+    Registering them here is additive: on a neuroglancer whose frontend does
+    not have these tools the binding is simply inert, which is the same
+    outcome as not setting it.
+    """
+    try:
+        from neuroglancer.viewer_state import Tool, tool_types
+    except Exception as e:  # pragma: no cover - neuroglancer always present
+        logger.debug(f"Could not register voxel editing tools: {e}")
+        return
+
+    for tool_id in ANNOTATION_TOOL_BINDINGS.values():
+        if tool_id in tool_types:
+            continue
+        tool_types[tool_id] = type(f"_{tool_id}_Tool", (Tool,), {"__slots__": (), "TOOL_TYPE": tool_id})
+
+
+_register_voxel_editing_tools()
+
+
 def add_annotation_layer(viewer, layer_name, annotation_url, *, keep_existing=False):
     """Add the writable layer that paints into a volume, and select it.
 
