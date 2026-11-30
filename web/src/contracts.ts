@@ -518,7 +518,7 @@ export interface ViewerController {
   setEquivalences(name: string, sets: string[][]): void;
   /** The raw layer's shader/contrast as the user left it, to keep across redraws. */
   layerShader(name: string): { shader?: string; shaderControls?: Record<string, unknown> } | null;
-  /** Select layer `name`, its panel open on `tab` (the fork's "Draw" tab for
+  /** Select layer `name`, its panel open on `tab` (Neuroglancer's "Draw" tab for
    * a paint layer, where the brush is), as the server's
    * add_annotation_layer does. A name the viewer has no layer of yet is
    * selected when the layer is set. */
@@ -777,8 +777,8 @@ export interface AppContext {
 
 /** Where the paint is served: `<page directory>paint/<volume>/<path>`, an
  * S3-style endpoint (GET, HEAD, PUT, DELETE of whole objects) the service
- * worker (src/sw.ts) answers from the paint store, which the Neuroglancer
- * fork's writable zarr source writes to as it writes to MinIO in server
+ * worker (src/sw.ts) answers from the paint store, which
+ * Neuroglancer's writable zarr source writes to as it writes to MinIO in server
  * mode. Directly under the page's directory, like `local/`. */
 export const PAINT_ROUTE = "paint/";
 

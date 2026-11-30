@@ -223,7 +223,7 @@ export const RUN_REGION_LAYER = "run_region";
  * annotation tools (registerLegacyTool), which a layer's `toolBindings`
  * cannot take: bound to Shift+B there, Neuroglancer dropped the binding as
  * it read the state, and Shift+B drew nothing (checked in Chromium against
- * the fork's bundle; as `tool`, two Ctrl+clicks drew the box). */
+ * Neuroglancer's bundle; as `tool`, two Ctrl+clicks drew the box). */
 export const BOX_TOOL = "annotateBoundingBox";
 
 /** The boxes' colour: amber, apart from the good regions' yellow. */

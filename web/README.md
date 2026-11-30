@@ -58,8 +58,8 @@ catalogs the app reads from the Python (`build/export_data.py`, also
 to one of them, and `tests/web/test_python_data_fresh.py` says when it is stale. `npm run dev` serves the page, the dashboard's static files
 under `./static/` and, in development, relays `./ng/` from
 neuroglancer-demo.appspot.com: upstream Neuroglancer, which cannot paint.
-`scripts/fetch-neuroglancer.sh` builds the fork that paints
-(briossant/neuroglancer, the commit `neuroglancer.lock` names, the same one
+`scripts/fetch-neuroglancer.sh` builds the Neuroglancer that paints
+(google/neuroglancer, the commit `neuroglancer.lock` names, the same one
 pixi.toml pins for the server mode) into `web/ng/`, and the dev server serves
 that instead when it exists; it takes a few minutes and about 700 MB of npm
 packages, once per commit. The deployed site always carries it.
@@ -221,7 +221,7 @@ and writes its zarr v2 metadata into the paint store, IndexedDB
 (`src/state/paint-store.ts`). The service worker serves the volume at
 `paint/<volume>/…` under the page as an S3-compatible endpoint (GET, HEAD,
 PUT, DELETE; `src/state/paint-route.ts`), and the paint layer added to the
-viewer is the Neuroglancer fork's writable zarr source on
+viewer is Neuroglancer's writable zarr source on
 `s3+https://<host>/<page>/paint/<volume>/annotation`, which PUTs each chunk
 you paint there, as it PUTs to MinIO in server mode. Chunks are uncompressed,
 so nothing decodes anything.

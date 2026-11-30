@@ -198,7 +198,7 @@ picked folder's files from the handle `src/local-folder` stored (and asks
 permission for again after a reload; the worker cannot ask), and `paint/`,
 the annotation volumes' files from the paint store (`state/paint-store.ts`,
 IndexedDB) as an S3-compatible endpoint (`state/paint-route.ts`: GET, HEAD,
-PUT, DELETE of whole objects), which the Neuroglancer fork's writable zarr
+PUT, DELETE of whole objects), which Neuroglancer's writable zarr
 source paints into as it paints into MinIO in server mode; the Engine
 registers the same `sw.js` by name, so both get one registration.
 
@@ -269,7 +269,7 @@ by the server's plan (`cellmap_flow.portable.volume`, through
 `Inference.python`) on the grid the model's predictions are served on, one
 chunk per output block, and writes its zarr v2 metadata (uncompressed
 chunks, `.` separator) into the paint store;
-`viewer/layers.ts` adds it as the fork's writable segmentation layer on
+`viewer/layers.ts` adds it as Neuroglancer's writable segmentation layer on
 `s3+http(s)://<host><page dir>paint/<volume>/annotation`. Training fits the
 model's head, the last 1×1 convolution of the ONNX graph: `onnx-head.ts` finds
 it (walking back from the output through the shape-only ops) and makes two
@@ -584,7 +584,7 @@ web/
   ARCHITECTURE.md            this file; README.md says how to run and deploy it
   package.json, vite.config.ts, vitest.config.ts, playwright.config.ts, tsconfig*.json
   chunkmirage.lock           the chunkmirage commit; scripts/fetch-chunkmirage.sh clones it
-  neuroglancer.lock          the Neuroglancer fork's commit; scripts/fetch-neuroglancer.sh builds it
+  neuroglancer.lock          Neuroglancer's commit; scripts/fetch-neuroglancer.sh builds it
   build/render.py            renders cellmap_flow/dashboard/templates/index.html → web/index.html
   build/export_data.py       the constants and catalogs shared with Python → src/generated/python-data.json
   build/portable.ts          the Python both modes run (cellmap_flow/portable) as text, for the engine's Pyodide worker
@@ -656,7 +656,7 @@ web/
 cd web
 npm install
 npm run fetch:chunkmirage                 # once, and after bumping chunkmirage.lock
-bash scripts/fetch-neuroglancer.sh        # once (a minute or two): the fork that paints, into web/ng/
+bash scripts/fetch-neuroglancer.sh        # once (a minute or two): the Neuroglancer that paints, into web/ng/
 PYTHON=../.pixi/envs/default/bin/python npm run render   # after a template change
 PYTHON=../.pixi/envs/default/bin/python npm run gen      # after changing a request model, a route or a shared constant
 npm run dev                               # http://localhost:5173/  (WebGPU needs localhost or https)
@@ -665,9 +665,9 @@ npm run dev                               # http://localhost:5173/  (WebGPU need
 Without `web/ng/`, development relays `/ng/` from neuroglancer-demo.appspot.com
 (upstream Neuroglancer, no painting). With it, the build there is served
 instead; restart `npm run dev` after building it, since the choice is made when
-Vite loads its config. `web/neuroglancer.lock` pins the fork's commit, the same
+Vite loads its config. `web/neuroglancer.lock` pins Neuroglancer's commit, the same
 one `pixi.toml` installs for the Python viewer: bump both together. The
-deployed site always carries the fork at `/app/ng/`.
+deployed site always carries Neuroglancer at `/app/ng/`.
 
 ## Credits
 

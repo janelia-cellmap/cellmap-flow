@@ -20,21 +20,24 @@ OK = "✓"
 FAIL = "✗"
 WARN = "!"
 
-# Distinctive string from the voxel-annotation fork's Draw-tab controls
-# (src/layer/voxel_annotation/controls.ts). Upstream neuroglancer does not
-# ship it, so its presence in the bundled client is a reliable marker that
-# the painting tools -- and the S3 kvstore write support they depend on --
-# are actually built into the installed package. Checking the version number
-# would not work: the fork keeps upstream's version string.
-NEUROGLANCER_FORK_MARKER = "Paint Value"
+# Distinctive string from the Draw tab's controls
+# (src/layer/voxel_editing/controls.ts). Neuroglancer's releases up to 2.41.2,
+# the newest on PyPI, do not ship it, so its presence in the bundled client is
+# a reliable marker that the painting tools -- and the S3 kvstore write
+# support they depend on -- are actually built into the installed package.
+# Checking the version number would not work: the commit pinned below still
+# carries the last release's version string.
+NEUROGLANCER_PAINT_MARKER = "Paint Value"
 
-# The fork's commit pixi installs (pixi.toml, the finetune feature's
-# pypi-dependencies); tests/web/test_pins.py keeps the two the same, so a pip
-# user who follows the doctor gets the client that deploys. The install
-# builds the client with npm and a C++ extension with the compiler at hand.
-NEUROGLANCER_FORK_COMMIT = "fae54db8c667176a602a34f0d9d1028956009836"
-NEUROGLANCER_FORK_INSTALL = (
-    f"pip install git+https://github.com/briossant/neuroglancer@{NEUROGLANCER_FORK_COMMIT}"
+# The google/neuroglancer commit pixi installs (pixi.toml, the finetune
+# feature's pypi-dependencies), from after the voxel-editing tools were merged
+# (#858) and before any release has them; tests/web/test_pins.py keeps the two
+# the same, so a pip user who follows the doctor gets the client that deploys.
+# The install builds the client with npm and a C++ extension with the compiler
+# at hand.
+NEUROGLANCER_COMMIT = "78255dd0457c4e5f4ba1c9bfc1b116aefc4dab01"
+NEUROGLANCER_INSTALL = (
+    f"pip install git+https://github.com/google/neuroglancer@{NEUROGLANCER_COMMIT}"
 )
 
 # MinIO stopped publishing prebuilt community server binaries: dl.min.io
@@ -105,46 +108,46 @@ def _check_torch_cuda():
     )
 
 
-def _check_neuroglancer_fork():
+def _check_neuroglancer_paints():
     """Verify the installed neuroglancer actually has the voxel-annotation tools."""
     spec = importlib.util.find_spec("neuroglancer")
     if spec is None or not spec.origin:
-        return Result("neuroglancer fork", "fail", "not installed", NEUROGLANCER_FORK_INSTALL)
+        return Result("neuroglancer painting tools", "fail", "not installed", NEUROGLANCER_INSTALL)
 
     static_dir = Path(spec.origin).parent / "static" / "client"
     if not static_dir.is_dir():
         return Result(
-            "neuroglancer fork",
+            "neuroglancer painting tools",
             "fail",
             "no bundled client found -- cannot verify annotation support",
-            NEUROGLANCER_FORK_INSTALL,
+            NEUROGLANCER_INSTALL,
         )
 
     for js in static_dir.glob("*.js"):
         try:
-            if NEUROGLANCER_FORK_MARKER in js.read_text(errors="ignore"):
-                return Result("neuroglancer fork", "ok", "voxel-annotation tools present")
+            if NEUROGLANCER_PAINT_MARKER in js.read_text(errors="ignore"):
+                return Result("neuroglancer painting tools", "ok", "present")
         except OSError:
             continue
 
     return Result(
-        "neuroglancer fork",
+        "neuroglancer painting tools",
         "fail",
-        "upstream neuroglancer installed -- painting tools missing",
-        NEUROGLANCER_FORK_INSTALL,
+        "a neuroglancer release without the painting tools is installed",
+        NEUROGLANCER_INSTALL,
     )
 
 
 def painting_unavailable():
     """One line for the dashboard's start when the installed neuroglancer
-    cannot paint (_check_neuroglancer_fork), with the install line; None when
+    cannot paint (_check_neuroglancer_paints), with the install line; None when
     it can. dashboard.app.create_and_run_app logs it, so a pip install, which
     has upstream neuroglancer, hears at start why the Draw tab has no brush."""
-    result = _check_neuroglancer_fork()
+    result = _check_neuroglancer_paints()
     if result.status == "ok":
         return None
     return (
-        f"Painting is unavailable: {result.detail}. To paint, install the fork: "
+        f"Painting is unavailable: {result.detail}. To paint, install it: "
         f"{result.fix} (cellmap_flow doctor checks the rest of the environment)."
     )
 
@@ -167,7 +170,7 @@ def run_checks(include_finetune=True):
     if not include_finetune:
         return results
 
-    results.append(_check_neuroglancer_fork())
+    results.append(_check_neuroglancer_paints())
 
     for module in ["peft", "transformers", "accelerate"]:
         results.append(_check_module(module, fix='pip install -e ".[finetune]"'))
