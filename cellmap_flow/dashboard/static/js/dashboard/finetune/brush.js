@@ -10,9 +10,11 @@
 // where it is not (the server's viewer; cellmap_flow/viewer/bridge.py).
 import { BRIDGE_ANSWER, BRIDGE_COMMAND, BRIDGE_WAIT_MS, brush } from "../../lib/viewer-bridge.js";
 
-/** The key add_annotation_layer binds the brush to (overlay.py's
- * ANNOTATION_TOOL_BINDINGS, viewer/layers.ts's PAINT_TOOL_BINDINGS). */
-const BRUSH_KEY = "A";
+/** The keys add_annotation_layer binds the brush and the flood fill to
+ * (overlay.py's ANNOTATION_TOOL_BINDINGS, viewer/layers.ts's
+ * PAINT_TOOL_BINDINGS). The buttons arm Neuroglancer's own tools by them,
+ * as Shift+A and Shift+F do; nothing is bound twice. */
+const TOOL_KEYS = { brush: "A", fill: "F" };
 /** The label scheme: 1 is background, 2 and up are objects, an id each. */
 const BACKGROUND = 1;
 const OBJECT = 2;
@@ -81,34 +83,46 @@ export function initBrush({ log }) {
     background: document.getElementById("brushBackgroundBtn"),
     new: document.getElementById("brushNewObjectBtn"),
   };
+  const tools = { brush: document.getElementById("brushToolBtn"), fill: document.getElementById("fillToolBtn") };
   // The id New object gives next: one past the largest this page has set.
   let nextObject = OBJECT + 1;
-
+  // What the buttons set last: the tool they arm, and what it paints.
+  let tool = "brush";
+  
   function show(value, armed) {
     row.hidden = false;
     const kind = value === BACKGROUND ? "background" : value === OBJECT ? "object" : "new";
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
+    for (const [name, button] of Object.entries(tools)) button.classList.toggle("active", armed && name === tool);
     if (value >= nextObject) nextObject = value + 1;
     const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : value === 0 ? "nothing (0 erases)" : `object ${value}`;
     status.textContent = armed
-      ? `The brush paints ${what}.`
+      ? (tool === "fill" ? `Ctrl+click fills with ${what}.` : `The brush paints ${what}.`)
       : `Paint value: ${what}. Click a button to paint.`;
   }
 
+  // kind: "object", "background", "new" (the next id), or "same" (what it
+  // paints now, for a change of tool alone).
   async function paint(kind) {
-    const value = kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : nextObject;
-    const answer = await sendBrush({ value, arm: BRUSH_KEY, confirm: true });
+    const value = kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : kind === "new" ? nextObject : undefined;
+    const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], confirm: true });
     if (answer.ok) {
       show(Number(answer.value), true);
     } else {
       row.hidden = false;
-      status.textContent = `The brush was not set: ${answer.error}. In the viewer, Shift+A arms the brush and the layer's Draw tab has the paint value.`;
+      status.textContent = `The brush was not set: ${answer.error}. In the viewer, Shift+A arms the brush, Shift+F the fill, and the layer's Draw tab has the paint value.`;
       log.add(`Brush: ${answer.error}`);
     }
     return answer;
   }
 
   for (const [kind, button] of Object.entries(buttons)) button.addEventListener("click", () => paint(kind));
+  for (const [name, button] of Object.entries(tools)) {
+    button.addEventListener("click", () => {
+      tool = name;
+      paint("same");
+    });
+  }
 
   // A volume from before this page loaded (a reload, a restored session):
   // the buttons show once the viewer has its layer, whatever it paints now.
@@ -121,5 +135,10 @@ export function initBrush({ log }) {
     }
   })();
 
-  return { start: () => paint("object") };
+  return {
+    start: () => {
+      tool = "brush";
+      return paint("object");
+    },
+  };
 }

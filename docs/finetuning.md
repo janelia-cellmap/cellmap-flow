@@ -55,12 +55,12 @@ This starts the dashboard with your dataset and model loaded into the Neuroglanc
 
 ## 2. Start painting
 
-Open the **Finetune** tab. It is one pane, in the order of the work: **1 Paint**, **2 Train**, then what is wanted less often (*More tools*, *Which model to start from*, *Training settings*, the logs).
+Open the **Finetune** tab. It is one pane, in the order of the work: **1 Paint**, **2 Train**, each with its settings closed under it (*Paint settings*, *Train settings*), then *More tools* and *Which model to start from*.
 
 Click **Start painting**. That is all it takes to begin:
 
-- **Model** is the model to finetune; it is already picked when one is running. *Model details* under it has its sizes.
-- **Keep the paint in** is the folder the paint and the finetuned models go to. It is filled in with the folder you used last, or the first time with `~/cellmap_flow_finetune`; change it to keep them elsewhere. The training job reads it, so it has to be on a file system the cluster sees.
+- **Model** is the model to finetune; it is already picked when one is running.
+- **Paint settings**, under the button, has *Model details* (its sizes) and **Keep the paint in**: the folder the paint and the finetuned models go to. It is filled in with the folder you used last, or the first time with `~/cellmap_flow_finetune`; change it to keep them elsewhere. The training job reads it, so it has to be on a file system the cluster sees.
 - The click makes an empty annotation volume over the whole dataset (a sparse zarr, where each chunk maps to one training sample), starts a MinIO server to serve it to Neuroglancer, adds it to the viewer as the layer `annotation_vol-XXXX`, and readies the brush on **Object**.
 
 Its labels are uint8 (ids up to 255), or uint16 (up to 65,535) for an instance model (affinities, Cellpose), whose seeds can hold hundreds of objects. A volume made before keeps its type: make a new one if a seed says its objects do not fit.
@@ -87,7 +87,7 @@ Painted regions are also shown in the viewer as bounding boxes through the `anno
 
 ## 3. Paint
 
-Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases, and **Ctrl+right-click** fills an enclosed region.
+Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases. **Fill**, beside **Brush** under the three buttons, fills an enclosed region on a Ctrl+click instead (with the brush, Ctrl+right-click does the same).
 
 What the brush paints is chosen with the three buttons under **Start painting**:
 
@@ -97,7 +97,7 @@ What the brush paints is chosen with the three buttons under **Start painting**:
 
 The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 
-Each button sets the layer's paint value and arms Neuroglancer's brush, so there is no paint value to remember, no key to press, and no "Are you sure you want to write to ...?" to answer. If the brush stops painting, click the button again: the viewer builds its layers anew whenever one is added or changed (a model started, a finetuned model's layer arriving), and that drops the brush.
+Each button sets the layer's paint value and arms Neuroglancer's own brush (or flood fill) by the key it is bound to, as Shift+A and Shift+F do; nothing is bound twice. So so there is no paint value to remember, no key to press, and no "Are you sure you want to write to ...?" to answer. If the brush stops painting, click the button again: the viewer builds its layers anew whenever one is added or changed (a model started, a finetuned model's layer arriving), and that drops the brush.
 
 ### In Neuroglancer itself
 
@@ -155,9 +155,9 @@ The **AI annotate** panel sends one 2D plane around the point under the mouse (*
 
 ## 4. Train
 
-Click **Train**, under **2 Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button, and the loss plot and the live log are at the bottom of the tab.
+Click **Train**, under **2 Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button with the loss plot and the live log below it; if a job fails, the card says why.
 
-The defaults are a good start. What the job trains with is under **Training settings**, closed until you open it, and described below.
+The defaults are a good start. What the job trains with is under **Train settings**, closed until you open it, and described below.
 
 ### Which model to start from
 
@@ -193,7 +193,7 @@ Only the running ones and the ones added by hand start ticked, in both modes. On
 | **Anchor Where** | (Advanced) Where the anchor holds — **Unpainted voxels only** or **All voxels** (`distillation_scope`: `unlabeled` or `all`). |
 | **Label Smoothing** | Softens hard `0/1` targets. Useful when annotations are noisy; set to `0` if you want sharp targets. |
 | **Balance fg/bg classes** | Weights foreground and background equally in the loss regardless of how much of each you've annotated. Prevents the model from overpredicting whichever class dominates the scribbles. |
-| **GPU Queues** | At the top of the Training settings: the GPU queues the training job may run on, and the models *Rank* starts for their scores and *Use this model* serves, all ticked at first. It goes to the one with the most free GPUs, and moves to the next one ticked if it has not started in 3 minutes (unless *Move a job that has not started* is off in the Models tab's Server Configuration). |
+| **GPU Queues** | At the top of the Train settings: the GPU queues the training job may run on, and the models *Rank* starts for their scores and *Use this model* serves, all ticked at first. It goes to the one with the most free GPUs, and moves to the next one ticked if it has not started in 3 minutes (unless *Move a job that has not started* is off in the Models tab's Server Configuration). |
 | **Auto-load model after training** | When checked, the finetuned model will automatically start an inference server and be added to the Neuroglancer viewer once training completes. |
 
 ### Which models can be finetuned
@@ -236,7 +236,7 @@ After looking at the finetuned model's predictions in Neuroglancer:
 
 1. Paint where it is still wrong, or correct what you painted.
 2. Click **Train again**: the Train button reads that once the job is waiting. It retrains on the same GPU on the paint as it is now, without submitting a new job, and without asking first. The Training Status card's own **Train again** does the same after a confirmation that lists the settings.
-3. Change the Training settings (epochs, learning rate, loss, etc.) before the click if you want to.
+3. Change the Train settings (epochs, learning rate, loss, etc.) before the click if you want to.
 
 Or, without leaving the viewer, press **Shift+R** over it once the job is waiting for a restart: it does what **Train again** does. The press reaches the dashboard's page at its next status check, so within 3 seconds, and only while the page is open; Neuroglancer's status bar says what it is doing, then how the restart went, and says why not when there is nothing to restart.
 

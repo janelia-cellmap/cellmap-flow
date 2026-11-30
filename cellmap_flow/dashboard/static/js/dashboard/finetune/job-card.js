@@ -170,11 +170,23 @@ export function createJobCard(lossPlot) {
       : "";
   }
 
+  // Why the job failed, on the card itself: the last line of its log that
+  // says so, shown while the status is FAILED. The log is under the card,
+  // but a failure should not need looking for.
+  const failure = $("jobFailure");
+  let problem = "";
+  function showFailure() {
+    failure.hidden = shownStatus !== "FAILED" || !problem;
+    failure.textContent = problem;
+  }
+
   function showStatus(status) {
     shownStatus = status;
     const badge = $("jobStatus");
     badge.textContent = status;
     badge.className = "badge bg-" + (STATUS_COLORS[status] || "secondary");
+    if (status !== "FAILED" && TERMINAL.indexOf(status) === -1) problem = "";
+    showFailure();
   }
 
   // The epoch a job's status reports, if the bar takes it; says whether it did.
@@ -308,6 +320,10 @@ export function createJobCard(lossPlot) {
     // A line of the job's log: restarts, their progress, and the epochs.
     logLine(line) {
       if (!line) return;
+      if (/\b(failed|error|traceback|exception)\b/i.test(line)) {
+        problem = line.trim().slice(0, 400);
+        showFailure();
+      }
 
       if (line.includes("RESTARTING_TRAINING")) {
         restarting();

@@ -18,11 +18,12 @@
 
 {# One pane, top to bottom in the order of the work: 1 Paint (the model,
    where the paint is kept, Start painting, what the brush paints), 2 Train
-   (the button and the job's status), then what is wanted less often: More
-   tools, Which model to start from, the Training settings and the logs.
-   It was two sub-tabs, Annotation Crops and Training; the ids crops and
-   training stay on the two halves, for the styles and scripts that scope by
-   them (the training fields' data-training, web/src/browser.css). #}
+   (the button, the Train settings closed under it, then the job's status
+   and its logs), then what is wanted less often: More tools, the tab's log,
+   and Which model to start from. It was two sub-tabs, Annotation Crops and
+   Training. The id crops stays on the pane's form and training on the
+   settings' wrapper, for the styles and scripts that scope by them (the
+   training fields' data-training, web/src/browser.css). #}
 <div id="finetuneTabContent">
   <div id="crops">
 
@@ -45,20 +46,6 @@
     {% if mode == "browser" %}
     <div class="form-text d-block mt-1" id="browserFinetuneNote">Trains the model's last layer on your paint, on this machine. <details class="more"><summary aria-label="More">i</summary><span class="more-body">In the browser, finetuning trains the model's last layer (its output convolution) on the voxels you paint; the rest of the network stays as it was. Paint some background and some objects on a few slices, then train.</span></details></div>
     {% endif %}
-  </div>
-
-  <!-- Model Info Display -->
-  <details id="modelInfo" class="mb-3 p-2 border rounded" style="display: none;">
-    <summary>Model details</summary>
-    <div id="modelInfoContent"></div>
-  </details>
-
-  <!-- Output Path for Zarr Files. server-only: a path on the server's file
-       system; the browser keeps the paint in its own store. -->
-  <div class="mb-3 server-only">
-    <label for="outputPath" class="form-label">Keep the paint in</label>
-    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
-    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
   </div>
 
   <!-- Primary actions: start or resume an annotation volume -->
@@ -84,6 +71,34 @@
     <div class="form-text text-muted d-block mt-1">Makes a new, empty layer to paint in and readies the brush. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The layer covers the whole dataset; only what you paint is trained on. To carry on with paint from before, see <em>More tools</em>.</span></details></div>
   </div>
 
+  {# The Paint settings: where the paint goes and what it is laid on. Closed
+     at first, as the Train settings are under Train: Start painting works
+     with them as they are (the folder is filled in). #}
+  <details class="finetune-more remember-open mb-3" id="paintSettings">
+    <summary>Paint settings</summary>
+    <div class="finetune-more-body">
+  <!-- Model Info Display -->
+  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
+    <summary>Model details</summary>
+    <div id="modelInfoContent"></div>
+  </details>
+
+  <!-- Output Path for Zarr Files. server-only: a path on the server's file
+       system; the browser keeps the paint in its own store. -->
+  <div class="mb-2 server-only">
+    <label for="outputPath" class="form-label">Keep the paint in</label>
+    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
+    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
+  </div>
+  {% if mode == "browser" %}
+  <div class="mb-2">
+    <span class="form-label d-block">Where the paint is kept</span>
+    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>More tools</em> has <em>Download paint (zarr)</em> to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
+  </div>
+  {% endif %}
+    </div>
+  </details>
+
   {# What the brush paints (finetune/brush.js): each button sets the paint
      layer's value and arms the brush in the viewer, through
      lib/viewer-bridge.js. Hidden until the viewer has a layer to paint in. #}
@@ -96,8 +111,14 @@
       <button type="button" class="btn btn-outline-secondary" id="brushNewObjectBtn"
               title="Paint a separate object, with an id of its own (3, 4, ...). For a model that tells objects apart (affinities, Cellpose): two objects that touch need two ids. Any other model reads every id from 2 up as the structure.">New object</button>
     </div>
+    <div class="btn-group btn-group-sm mt-2" role="group" aria-label="The tool that paints">
+      <button type="button" class="btn btn-outline-secondary" id="brushToolBtn"
+              title="Ctrl+drag paints a stroke. (Neuroglancer's brush, its key A.)">Brush</button>
+      <button type="button" class="btn btn-outline-secondary" id="fillToolBtn"
+              title="Ctrl+click fills the enclosed region under the pointer, in the slice on screen. (Neuroglancer's flood fill, its key F.)">Fill</button>
+    </div>
     <div class="form-text d-block mt-1" id="brushStatus"></div>
-    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Ctrl+right-click fills an enclosed region. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
+    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill</em> fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
   </div>
 
   {# 2 Train: the button, and below it the job's card once there is one
@@ -113,8 +134,424 @@
        and the browser's web/src/backend/routes/finetune.ts bind the key over the viewer. #}
     <div class="form-text text-muted d-block mt-2">
       Trains the model on your paint and shows the result as a new layer.
-      <details class="more"><summary aria-label="More">i</summary><span class="more-body">Then paint where it is still wrong and click <em>Train again</em>, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under <em>Training settings</em>, below; the defaults are a good start.</span></details>
+      <details class="more"><summary aria-label="More">i</summary><span class="more-body">Then paint where it is still wrong and click <em>Train again</em>, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under <em>Train settings</em>, below; the defaults are a good start.</span></details>
     </div>
+  </div>
+{# The Train settings: what Train trains with. Closed at first, since
+   the defaults are a good start (index.js keeps it as the user left it),
+   and right under the button it sets up. The wrapper carries the id and
+   data-training the fields' styles and training-form.js go by. #}
+  <div id="training"{% if mode == "browser" %} data-training="head"{% endif %}>
+<details class="finetune-more remember-open mb-3" id="trainSettings">
+  <summary>Train settings</summary>
+  <div class="finetune-more-body">
+{# The GPU queues everything this tab starts on the cluster may run on: a
+   model Rank scores or Use this model serves (rank.js sends them), and the
+   training job and the server of its finetune (job-monitor.js). A dropdown
+   of checkboxes (shared/gpu-queues.js), made by training-form.js. #}
+<div class="mb-3 server-only">
+  <span class="form-label d-block" title="A job goes to whichever of the queues ticked has the most free GPUs, and moves to the next if it has not started in 3 minutes. The Models tab's GPUs are for the models it starts.">
+    GPU Queues <small class="text-muted">for Rank, Use this model and training</small>
+  </span>
+  <div id="gpuQueue" style="max-width: 24rem"></div>
+  <small class="form-text text-muted d-block" id="finetuneGpuQueueHint"></small>
+</div>
+
+<!-- The training configuration -->
+<div class="card mb-3">
+  <div class="card-body">
+    {# In the browser mode the head alone trains (web/src/finetune), on the
+       whole paint at once, on this machine: no checkpoint on a file system,
+       no LoRA rank, batch of patches, patches per epoch, rehearsal share,
+       augmentation or GPU queue. Those groups are server-only. The epochs,
+       learning rate, loss (the server's per-voxel ones: its own options,
+       BCE chosen), margin, distillation weight and scope, label smoothing,
+       class balance and Auto-serve stay, and the browser has its own batch,
+       voxels per step (batchPixels: the server's Batch Size counts patches,
+       8 of them where the head takes thousands of voxels, so the two are
+       separate fields and one's saved value never lands in the other).
+       A model whose manifest offers it can train its whole network instead
+       (the Training field, shown when the model offers both): that takes
+       the epochs, the same loss, distillation, smoothing and balance fields,
+       its own learning rates, the server's Batch Size (in tiles; a 3D
+       model's is held at one block), a Tile Size (a 3D model's Block Size)
+       and the server's Augmentation (full-also), but not the head's Voxels
+       per Step (head-only).
+       web/src/browser.css
+       gives the fields the full row. #}
+    {# The Channel, in both modes: which of the model's output channels the
+       paint trains, for a model of several that trains one at a time (its
+       /api/finetune/models entry's channel_choice: a binary target, which
+       would otherwise teach every channel the paint; an affinity or flow
+       model's channels each have a target of their own, and it has no
+       Channel). models.js shows it for such a model, its options the
+       channels by name and its pick the one kept for that model
+       (training-form.js setChannelChoice); training sends it as
+       select_channel, Seed from Prediction reads the same channel, Use this
+       model sets it to the channel that matched the paint best, and Rank,
+       Fit to Paint and Train fill that in only when nothing is picked: Train
+       scores the model on the paint first (job-monitor.js). Left unpicked
+       still, the submit route refuses, saying so. #}
+    <div class="mb-3" id="trainChannelGroup" hidden>
+      <label for="trainChannel" class="form-label" title="This model has several output channels, and trains one at a time on your paint: the one your paint is for. Left on the best match, Train (and Rank, and Fit to Paint) picks the channel that matches your paint best and says which. That channel learns the paint; every other channel is held to what the model predicted before, so the channels that were already good stay as they were. Seed from Prediction reads the channel picked too.">Channel</label>
+      <select id="trainChannel" class="form-select">
+        <option value="" selected>Best match for your paint</option>
+      </select>
+      <div class="form-text text-muted d-block">The channel picked learns your paint. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The others are held to what the model predicted.</span></details></div>
+    </div>
+    {% if mode == "browser" %}
+    <div class="mb-3" id="finetuneModeGroup" hidden>
+      <label for="finetuneMode" class="form-label" title="What trains on the paint. Last layer: the model's output convolution, on the features the rest of the network already computes; seconds, on any machine. Whole network: every weight, with TensorFlow.js on this machine's GPU; minutes, and it can learn what the features miss. The model's manifest says which it offers.">Training</label>
+      <select id="finetuneMode" class="form-select">
+        <option value="head" selected>Last layer</option>
+        <option value="full">Whole network</option>
+      </select>
+      <div class="form-text text-muted d-block" id="finetuneModeNote">The last layer trains in seconds; the whole network in minutes. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The whole network trains on this machine's GPU.</span></details></div>
+    </div>
+    {% endif %}
+    <!-- Optional: Manual checkpoint path override -->
+    <div class="mb-3 server-only">
+      <label for="checkpointPath" class="form-label" title="The base model checkpoint to finetune from. Left empty, it is taken from the model's configuration or script.">
+        Checkpoint Path (Optional)
+        <span class="badge bg-secondary">Advanced</span>
+      </label>
+      <input type="text" id="checkpointPath" class="form-control" placeholder="From the model config">
+      <small class="text-muted">Empty: taken from the model config.</small>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 server-only">
+        <div class="mb-3">
+          <label for="loraRank" class="form-label" title="Higher rank = more trainable parameters. Alpha is held at twice the rank, so the step size stays the same when you change it. Rank 0 trains the whole model instead of an adapter: on the mito affinity UNet it was faster per step and lower in memory than rank 64, and exports full weights (~3 GB) rather than a ~100 MB adapter. Switching between 0 and a LoRA rank needs a new job, not a restart.">LoRA Rank</label>
+          <select id="loraRank" class="form-select">
+            <option value="4">4 (Fast, lower capacity)</option>
+            <option value="8">8 (Balanced)</option>
+            <option value="16">16 (High capacity)</option>
+            <option value="64" selected>64 (Recommended)</option>
+            <option value="0">0 (Full finetune)</option>
+          </select>
+          <div class="form-text text-muted" id="loraRankNote">Higher = more capacity. 0 = full finetune: every weight, no adapter.</div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="mb-3">
+          <label for="numEpochs" class="form-label">Number of Epochs</label>
+          <input type="number" id="numEpochs" class="form-control" value="20" min="5" max="500" step="1">
+          <div class="form-text text-muted">Usually 10–20.{% if mode == "browser" %} <details class="more"><summary aria-label="More">i</summary><span class="more-body">A 3D model's whole network trains one block a step: aim for 60 to 150 steps in all, epochs × blocks (the run's first line gives the blocks).</span></details>{% endif %}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      {# The browser's whole network takes this batch too, in tiles, one by default (full-also). #}
+      {% set default_batch_size = 1 if mode == "browser" else 8 %}
+      <div class="col-md-6 server-only full-also">
+        <div class="mb-3">
+          <label for="batchSize" class="form-label">Batch Size</label>
+          <select id="batchSize" class="form-select">
+            {% for size in [1, 2, 4, 8, 16, 32] %}
+            <option value="{{ size }}"{% if size == default_batch_size %} selected{% endif %}>{{ size }}{% if size == default_batch_size %} (Default){% endif %}</option>
+            {% endfor %}
+          </select>
+          {% if mode == "browser" %}
+          <div class="form-text text-muted" id="batchSizeHint">Tiles per step: each step's time and memory grow with it.</div>
+          {% else %}
+          <small class="text-muted">Higher = faster, more GPU memory.</small>
+          {% endif %}
+        </div>
+      </div>
+      {% if mode == "browser" %}
+      <div class="col-md-6 full-only">
+        <div class="mb-3">
+          {# A 3D model's Block Size: training-form.js renames it, its title and its sides (N³). #}
+          <label for="tileSize" id="tileSizeLabel" class="form-label" title="The side of the square slices the whole network trains on, in pixels of its input, cut in the plane you painted in. The model reads 88 pixels of context around what it predicts, so a tile's output is 88 pixels smaller. A smaller tile trains a step faster in less memory, but more of it is context. The sides offered are ones the network's pools and crops divide exactly.">Tile Size</label>
+          <select id="tileSize" class="form-select"></select>
+          <div class="form-text text-muted d-block" id="tileSizeHint"></div>
+        </div>
+      </div>
+      <div class="col-md-6 head-only">
+        <div class="mb-3">
+          <label for="batchPixels" class="form-label" title="How many painted voxels each step of the head's training averages over, drawn from every painted chunk at once. Smaller batches take more steps per epoch: more movement, more noise. The epochs pass over all the paint whatever the batch.">Voxels per Step</label>
+          <select id="batchPixels" class="form-select">
+            <option value="1024">1,024</option>
+            <option value="4096" selected>4,096 (Default)</option>
+            <option value="16384">16,384</option>
+            <option value="65536">65,536</option>
+          </select>
+          <small class="text-muted">The head's batch: painted voxels per step.</small>
+        </div>
+      </div>
+      {% endif %}
+      {# Each Learning Rate takes any number above 0, typed (1e-4, 0.0003),
+         and has its presets beside it (<id>Presets): picking one types it
+         in, and they show the one typed, or Typed for any other
+         (training-form.js). The field is what is saved and sent. The rate is
+         where a run starts. Its Ease down box (<id>Ease), ticked as the page
+         starts, is the run's learning_rate_schedule: ticked, every trainer
+         eases the rate down along half a cosine to a tenth of it
+         (finetune/options.py LEARNING_RATE_FLOOR) by the run's last step
+         (cosine); unticked, every step takes the rate (constant). It is saved
+         and sent with its field. #}
+      {% set rate_title = "The learning rate a run starts at, and with Ease down unticked every step's. A restart starts at it again. Type any number above 0 (1e-4, 0.0003, ...) or pick a preset." %}
+      {% set ease_title = "Ticked, the rate eases down along half a cosine from the one above to a tenth of it at the run's last step: big steps while the model is far from your paint, small ones once it is close. Unticked, every step takes the rate above, as runs did before: for a run you steer yourself, restarting it at a smaller rate. The run's log says which at its start." %}
+      <div class="col-md-6 head-only">
+        <div class="mb-3">
+          <label for="learningRate" class="form-label" title="{{ rate_title }}">Learning Rate</label>
+          {# The browser trains the last layer alone, a few thousand weights
+             started from the model's own, which takes a step a hundred
+             times LoRA's: its own three rates, 1e-2 the default. Flask passes
+             no mode and gets the LoRA rates below. #}
+          <div class="input-group">
+            <input type="text" inputmode="decimal" id="learningRate" class="form-control" value="{{ '0.01' if mode == 'browser' else '0.0001' }}" title="{{ rate_title }}">
+            <select id="learningRatePresets" class="form-select" aria-label="Learning rate presets">
+              <option value="">Typed</option>
+              {% if mode == "browser" %}
+              <option value="0.01" selected>1e-2 (Standard)</option>
+              <option value="0.003">3e-3 (Gentler)</option>
+              <option value="0.001">1e-3 (Gentle)</option>
+              {% else %}
+              <option value="0.0000001">1e-7 (Ultra Conservative)</option>
+              <option value="0.000001">1e-6 (Very Conservative)</option>
+              <option value="0.00001">1e-5 (Conservative)</option>
+              <option value="0.0001" selected>1e-4 (Standard)</option>
+              <option value="0.001">1e-3 (Aggressive)</option>
+              <option value="0.01">1e-2 (Very Aggressive)</option>
+              <option value="0.1">1e-1 (Extremely Aggressive)</option>
+              {% endif %}
+            </select>
+          </div>
+          <div class="form-check mt-1">
+            <input class="form-check-input" type="checkbox" id="learningRateEase" checked>
+            <label class="form-check-label" for="learningRateEase" title="{{ ease_title }}">Ease down to a tenth over the run</label>
+          </div>
+          {% if mode == "browser" %}
+          <div class="form-text text-muted">1e-2 suits the last layer. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Lower it if the loss jumps about.</span></details></div>
+          {% else %}
+          <small class="text-muted">1e-4 suits LoRA.</small>
+          {% endif %}
+        </div>
+      </div>
+      {# The whole network's rates: two million weights started from the
+         model's own take a hundredth of the head's step (Adam at 1e-4, as
+         Marwan measured it), so it has a field of its own and its own saved value. #}
+      {% if mode == "browser" %}
+      <div class="col-md-6 full-only">
+        <div class="mb-3">
+          <label for="learningRateFull" class="form-label" title="{{ rate_title }}">Learning Rate</label>
+          <div class="input-group">
+            <input type="text" inputmode="decimal" id="learningRateFull" class="form-control" value="0.0001" title="{{ rate_title }}">
+            <select id="learningRateFullPresets" class="form-select" aria-label="Learning rate presets">
+              <option value="">Typed</option>
+              <option value="0.0003">3e-4 (Faster)</option>
+              <option value="0.0001" selected>1e-4 (Standard)</option>
+              <option value="0.00003">3e-5 (Gentle)</option>
+              <option value="0.00001">1e-5 (Very gentle)</option>
+            </select>
+          </div>
+          <div class="form-check mt-1">
+            <input class="form-check-input" type="checkbox" id="learningRateFullEase" checked>
+            <label class="form-check-label" for="learningRateFullEase" title="{{ ease_title }}">Ease down to a tenth over the run</label>
+          </div>
+          <div class="form-text text-muted">1e-4 suits the whole network. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Lower it if the loss jumps about or the model forgets what it knew.</span></details></div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="row server-only">
+      <div class="col-md-6">
+        <div class="mb-3">
+          <label for="patchesPerEpoch" class="form-label" title="Blank keeps the manifest's value. 0 picks it from the number of painted chunks. A positive value caps the random patches per epoch.">
+            Patches per Epoch
+            <span class="badge bg-secondary">YAML override</span>
+          </label>
+          <input
+            type="number"
+            id="patchesPerEpoch"
+            class="form-control"
+            min="0"
+            step="1"
+            placeholder="YAML/default"
+          />
+          <small class="text-muted">Blank = manifest's, 0 = auto.</small>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="mb-3">
+          <label for="rehearsalFraction" class="form-label" title="The share of training patches drawn from regions you marked good, where the model is held to what it already predicts.">
+            Good-Region Rehearsal
+            <span class="badge bg-secondary">Advanced</span>
+          </label>
+          <select id="rehearsalFraction" class="form-select">
+            <option value="" selected>Auto (25%)</option>
+            <option value="0">0% (ignore good regions)</option>
+            <option value="0.1">10%</option>
+            <option value="0.25">25%</option>
+            <option value="0.5">50%</option>
+            <option value="0.75">75%</option>
+          </select>
+          <small class="text-muted" id="rehearsalFractionHint">Share of patches from good regions.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6">
+        <div class="mb-3">
+          <label for="lossType" class="form-label">Loss Function</label>
+          <select id="lossType" class="form-select">
+            {# The browser's head takes the server's per-voxel losses, BCE
+               (its loss before there was a choice) chosen; Dice and
+               Combined score each patch's overlap as a whole, which a batch
+               of voxels from every painted chunk is not (routes/finetune.ts
+               refuseLoss). training-form.js keeps the browser's choice
+               under its own key, so a margin saved while the field was
+               hidden does not come back as the browser's loss. #}
+            {% if mode == "browser" %}
+            <option value="bce" selected>BCE (Default)</option>
+            <option value="mse">MSE</option>
+            <option value="margin">Margin (for scribbles)</option>
+            {% else %}
+            <option value="margin" selected>Margin (for scribbles)</option>
+            <option value="mse">MSE</option>
+            <option value="bce">BCE</option>
+            <option value="dice">Dice</option>
+            <option value="combined">Combined (Dice + BCE)</option>
+            {% endif %}
+          </select>
+          {% if mode == "browser" %}
+          <small class="text-muted">BCE as before; MSE and margin as on the server.</small>
+          {% else %}
+          <small class="text-muted">Margin suits scribbles.</small>
+          {% endif %}
+        </div>
+        <div class="mb-3" id="marginGroup">
+          <label for="marginValue" class="form-label" title="Smaller = stricter, more learning signal. Predictions outside [margin, 1 - margin] get no gradient.">
+            Margin
+            <span class="badge bg-secondary">margin loss only</span>
+          </label>
+          <input
+            type="number"
+            id="marginValue"
+            class="form-control"
+            value="0.3"
+            min="0"
+            max="0.5"
+            step="0.05"
+          />
+          <small class="text-muted">Smaller = stricter.</small>
+          <small class="text-info d-block server-only" id="distanceModelHint" hidden
+                 title="Each painted voxel is kept between the nearest voxel not painted as its own class and the nearest painted as the other: exact where the paint is dense. The slope is limited to a distance field's, and an anchor to the original of at least 0.5 holds the rest.">Distance model: scribbles train on distance bounds, whatever the loss above.</small>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="mb-3">
+          {% if mode == "browser" %}
+          <label for="distillationLambda" class="form-label" title="Adds this weight times the mean squared distance of the model's logits from the starting model's, on the voxels the scope below picks (for the last layer, once good regions are marked, their unpainted voxels): what the paint does not ask to change stays as the model had it. 0.01 is a light hold; a head moves freely, so 0.1 to 1 holds it firmly. The whole network is held on the same tile it trains on, as the server holds it. distillation_lambda in a YAML and the CLI.">
+            Anchor to Original
+          </label>
+          {% else %}
+          <label for="distillationLambda" class="form-label" title="Keeps the model close to its original predictions. A little goes a long way: LoRA cannot move the model far to begin with, so a heavy weight mostly cancels the correction you are making. distillation_lambda in a YAML and the CLI.">
+            Anchor to Original
+          </label>
+          {% endif %}
+          <select id="distillationLambda" class="form-select">
+            <option value="0">0 (Disabled)</option>
+            <option value="0.01" selected>0.01 (Default)</option>
+            <option value="0.05">0.05</option>
+            <option value="0.1">0.1</option>
+            <option value="0.2">0.2</option>
+            <option value="0.5">0.5</option>
+            <option value="1.0">1.0</option>
+            <option value="2.0">2.0</option>
+            <option value="5.0">5.0</option>
+            <option value="10.0">10.0</option>
+          </select>
+          {% if mode == "browser" %}
+          <small class="text-muted">Holds the model near its own output where nothing is painted.</small>
+          {% else %}
+          <small class="text-muted">Holds the model near its original output. Keep it small.</small>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-md-6">
+        <div class="mb-3">
+          <label for="distillationScope" class="form-label" title="distillation_scope in a YAML and the CLI.">
+            Anchor Where
+            <span class="badge bg-secondary">Advanced</span>
+          </label>
+          <select id="distillationScope" class="form-select">
+            <option value="unlabeled" selected>Unpainted voxels only</option>
+            <option value="all">All voxels</option>
+          </select>
+          {% if mode == "browser" %}
+          <div class="form-text text-muted">Where the anchor holds. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Of the painted chunks, up to 32,768 voxels. Good regions, once marked, decide instead.</span></details></div>
+          {% else %}
+          <small class="text-muted">Where the anchor holds.</small>
+          {% endif %}
+        </div>
+        <div class="mb-3">
+          <label for="labelSmoothing" class="form-label" title="Softens hard 0/1 targets to [s/2, 1 - s/2]. Set 0 for clean annotations where you want sharp 0/1 output.">
+            Label Smoothing
+          </label>
+          <input
+            type="number"
+            id="labelSmoothing"
+            class="form-control"
+            value="0.1"
+            min="0"
+            max="0.5"
+            step="0.01"
+          />
+          <small class="text-muted">0 for sharp 0/1 output.</small>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="mb-3">
+          <div class="form-check mt-4">
+            <input class="form-check-input" type="checkbox" id="balanceClasses" checked>
+            <label class="form-check-label" for="balanceClasses" title="Weights foreground and background equally in the loss whatever the ratio of your scribbles, which stops foreground overprediction.">
+              Balance fg/bg classes
+            </label>
+          </div>
+          <small class="text-muted">Weights fg and bg equally.</small>
+        </div>
+        {# The browser's whole network takes it too (full-also): its tiles are the same every epoch, which augmentation varies, at the price of several times the steps. #}
+        <div class="mb-3 server-only full-also">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="augment">
+            {% if mode == "browser" %}
+            <label class="form-check-label" for="augment" title="Each step's tiles get a random brightness (×0.8 to ×1.2) and noise (1% of the range), then random flips and quarter turns of the image and your paint together, with the targets made after, as on the server. It helps the model work on objects you did not paint, but slows learning several times over: with paint on only one or two objects it can stall at a loss near 0.69, which is guessing. Turn it on once you have painted several objects, with 3 to 5 times the epochs. Off by default, as on the server.">
+              Augmentation
+            </label>
+            {% else %}
+            <label class="form-check-label" for="augment" title="Random flips, XY rotations, brightness and noise, on top of the patch-centre jitter that is always applied. Off by default: augmentation earns its keep when a run sees the same patches many times over, so a short correction run mostly just gets noisier gradients.">
+              Augmentation
+            </label>
+            {% endif %}
+          </div>
+          <div class="form-text text-muted">
+            <span id="augmentAdvice" class="d-block"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Auto-serve checkbox -->
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" id="autoServeCheck" checked>
+      <label class="form-check-label" for="autoServeCheck">
+        Auto-load model after training
+        <small class="text-muted">(serves it and adds the layer)</small>
+      </label>
+    </div>
+  </div>
+</div>
+
+  </div>
+</details>
   </div>
   <!-- Training Status Card (hidden initially) -->
 <div class="card mb-3" id="trainingStatusCard" style="display: none;">
@@ -122,7 +559,7 @@
     <h5>Training Status</h5>
     <div>
       <button type="button" class="btn btn-primary btn-sm me-2" id="restartJobBtn" style="display: none;"
-              title="Train this job again, on the paint as it is now, with the Training settings as they are. Shift+R over the viewer does the same without asking first.">
+              title="Train this job again, on the paint as it is now, with the Train settings as they are. Shift+R over the viewer does the same without asking first.">
         🔄 Train again
       </button>
       <button type="button" class="btn btn-outline-danger btn-sm me-2" id="stopEarlyBtn" disabled title="Exit the training loop after the current epoch. Only available while training is actively running.">
@@ -141,6 +578,8 @@
       <p class="mb-1"><strong>Training with:</strong> <span id="jobTraining">-</span></p>
       <p class="mb-1"><strong>Status:</strong> <span id="jobStatus" class="badge bg-secondary">-</span></p>
       <p class="mb-1"><strong>Progress:</strong> <span id="jobProgress">-</span></p>
+      {# Why a job failed: the line of its log that says so (job-card.js). #}
+      <p class="mb-1 text-danger" id="jobFailure" hidden></p>
     </div>
 
     <!-- Progress bar -->
@@ -312,6 +751,29 @@
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Live Training Logs Card -->
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5>Training Logs</h5>
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" id="autoScrollLogs" checked>
+      <label class="form-check-label" for="autoScrollLogs">Auto-scroll</label>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <small class="text-muted">Loss vs Epoch</small>
+        <small id="lossPlotSummary" class="text-muted">No loss data yet</small>
+      </div>
+      <canvas id="lossPlotCanvas" style="width: 100%; height: 180px; border: 1px solid var(--border); border-radius: var(--radius-sm);"></canvas>
+    </div>
+    <textarea id="trainingLogs" class="form-control font-monospace" rows="10" readonly
+              style="font-size: 15px; white-space: pre;">No training job running...
+    </textarea>
   </div>
 </div>
 
@@ -783,12 +1245,12 @@
 </form>
 </div><!-- End of the paint half (crops) -->
 
-<!-- The training half -->
+<!-- Below the two steps: Which model to start from -->
 {# data-training (browser mode): what the Training field picked, "head" or
    "full"; web/src/browser.css shows the fields of that one (head-only,
    full-only, and the server's Batch Size for the whole network, full-also),
    and training-form.js sets it. #}
-<div id="training"{% if mode == "browser" %} data-training="head"{% endif %}>
+<div id="trainingMore">
 
 {# Which model to start from (rank.js), the models the page can run ranked
    by how well each one's prediction already matches the session volume's
@@ -853,441 +1315,6 @@
   </details>
 </div>
 
-{# The Training settings: what Train trains with. Closed at first, since
-   the defaults are a good start (index.js keeps it as the user left it). #}
-<details class="finetune-more remember-open mb-3" id="trainSettings">
-  <summary>Training settings</summary>
-  <div class="finetune-more-body">
-{# The GPU queues everything this tab starts on the cluster may run on: a
-   model Rank scores or Use this model serves (rank.js sends them), and the
-   training job and the server of its finetune (job-monitor.js). A dropdown
-   of checkboxes (shared/gpu-queues.js), made by training-form.js. #}
-<div class="mb-3 server-only">
-  <span class="form-label d-block" title="A job goes to whichever of the queues ticked has the most free GPUs, and moves to the next if it has not started in 3 minutes. The Models tab's GPUs are for the models it starts.">
-    GPU Queues <small class="text-muted">for Rank, Use this model and training</small>
-  </span>
-  <div id="gpuQueue" style="max-width: 24rem"></div>
-  <small class="form-text text-muted d-block" id="finetuneGpuQueueHint"></small>
-</div>
-
-<!-- The training configuration -->
-<div class="card mb-3">
-  <div class="card-body">
-    {# In the browser mode the head alone trains (web/src/finetune), on the
-       whole paint at once, on this machine: no checkpoint on a file system,
-       no LoRA rank, batch of patches, patches per epoch, rehearsal share,
-       augmentation or GPU queue. Those groups are server-only. The epochs,
-       learning rate, loss (the server's per-voxel ones: its own options,
-       BCE chosen), margin, distillation weight and scope, label smoothing,
-       class balance and Auto-serve stay, and the browser has its own batch,
-       voxels per step (batchPixels: the server's Batch Size counts patches,
-       8 of them where the head takes thousands of voxels, so the two are
-       separate fields and one's saved value never lands in the other).
-       A model whose manifest offers it can train its whole network instead
-       (the Training field, shown when the model offers both): that takes
-       the epochs, the same loss, distillation, smoothing and balance fields,
-       its own learning rates, the server's Batch Size (in tiles; a 3D
-       model's is held at one block), a Tile Size (a 3D model's Block Size)
-       and the server's Augmentation (full-also), but not the head's Voxels
-       per Step (head-only).
-       web/src/browser.css
-       gives the fields the full row. #}
-    {# The Channel, in both modes: which of the model's output channels the
-       paint trains, for a model of several that trains one at a time (its
-       /api/finetune/models entry's channel_choice: a binary target, which
-       would otherwise teach every channel the paint; an affinity or flow
-       model's channels each have a target of their own, and it has no
-       Channel). models.js shows it for such a model, its options the
-       channels by name and its pick the one kept for that model
-       (training-form.js setChannelChoice); training sends it as
-       select_channel, Seed from Prediction reads the same channel, Use this
-       model sets it to the channel that matched the paint best, and Rank,
-       Fit to Paint and Train fill that in only when nothing is picked: Train
-       scores the model on the paint first (job-monitor.js). Left unpicked
-       still, the submit route refuses, saying so. #}
-    <div class="mb-3" id="trainChannelGroup" hidden>
-      <label for="trainChannel" class="form-label" title="This model has several output channels, and trains one at a time on your paint: the one your paint is for. Left on the best match, Train (and Rank, and Fit to Paint) picks the channel that matches your paint best and says which. That channel learns the paint; every other channel is held to what the model predicted before, so the channels that were already good stay as they were. Seed from Prediction reads the channel picked too.">Channel</label>
-      <select id="trainChannel" class="form-select">
-        <option value="" selected>Best match for your paint</option>
-      </select>
-      <div class="form-text text-muted d-block">The channel picked learns your paint. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The others are held to what the model predicted.</span></details></div>
-    </div>
-    {% if mode == "browser" %}
-    <div class="mb-3" id="finetuneModeGroup" hidden>
-      <label for="finetuneMode" class="form-label" title="What trains on the paint. Last layer: the model's output convolution, on the features the rest of the network already computes; seconds, on any machine. Whole network: every weight, with TensorFlow.js on this machine's GPU; minutes, and it can learn what the features miss. The model's manifest says which it offers.">Training</label>
-      <select id="finetuneMode" class="form-select">
-        <option value="head" selected>Last layer</option>
-        <option value="full">Whole network</option>
-      </select>
-      <div class="form-text text-muted d-block" id="finetuneModeNote">The last layer trains in seconds; the whole network in minutes. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The whole network trains on this machine's GPU.</span></details></div>
-    </div>
-    {% endif %}
-    <!-- Optional: Manual checkpoint path override -->
-    <div class="mb-3 server-only">
-      <label for="checkpointPath" class="form-label" title="The base model checkpoint to finetune from. Left empty, it is taken from the model's configuration or script.">
-        Checkpoint Path (Optional)
-        <span class="badge bg-secondary">Advanced</span>
-      </label>
-      <input type="text" id="checkpointPath" class="form-control" placeholder="From the model config">
-      <small class="text-muted">Empty: taken from the model config.</small>
-    </div>
-
-    <div class="row">
-      <div class="col-md-6 server-only">
-        <div class="mb-3">
-          <label for="loraRank" class="form-label" title="Higher rank = more trainable parameters. Alpha is held at twice the rank, so the step size stays the same when you change it. Rank 0 trains the whole model instead of an adapter: on the mito affinity UNet it was faster per step and lower in memory than rank 64, and exports full weights (~3 GB) rather than a ~100 MB adapter. Switching between 0 and a LoRA rank needs a new job, not a restart.">LoRA Rank</label>
-          <select id="loraRank" class="form-select">
-            <option value="4">4 (Fast, lower capacity)</option>
-            <option value="8">8 (Balanced)</option>
-            <option value="16">16 (High capacity)</option>
-            <option value="64" selected>64 (Recommended)</option>
-            <option value="0">0 (Full finetune)</option>
-          </select>
-          <div class="form-text text-muted" id="loraRankNote">Higher = more capacity. 0 = full finetune: every weight, no adapter.</div>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="mb-3">
-          <label for="numEpochs" class="form-label">Number of Epochs</label>
-          <input type="number" id="numEpochs" class="form-control" value="20" min="5" max="500" step="1">
-          <div class="form-text text-muted">Usually 10–20.{% if mode == "browser" %} <details class="more"><summary aria-label="More">i</summary><span class="more-body">A 3D model's whole network trains one block a step: aim for 60 to 150 steps in all, epochs × blocks (the run's first line gives the blocks).</span></details>{% endif %}</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="row">
-      {# The browser's whole network takes this batch too, in tiles, one by default (full-also). #}
-      {% set default_batch_size = 1 if mode == "browser" else 8 %}
-      <div class="col-md-6 server-only full-also">
-        <div class="mb-3">
-          <label for="batchSize" class="form-label">Batch Size</label>
-          <select id="batchSize" class="form-select">
-            {% for size in [1, 2, 4, 8, 16, 32] %}
-            <option value="{{ size }}"{% if size == default_batch_size %} selected{% endif %}>{{ size }}{% if size == default_batch_size %} (Default){% endif %}</option>
-            {% endfor %}
-          </select>
-          {% if mode == "browser" %}
-          <div class="form-text text-muted" id="batchSizeHint">Tiles per step: each step's time and memory grow with it.</div>
-          {% else %}
-          <small class="text-muted">Higher = faster, more GPU memory.</small>
-          {% endif %}
-        </div>
-      </div>
-      {% if mode == "browser" %}
-      <div class="col-md-6 full-only">
-        <div class="mb-3">
-          {# A 3D model's Block Size: training-form.js renames it, its title and its sides (N³). #}
-          <label for="tileSize" id="tileSizeLabel" class="form-label" title="The side of the square slices the whole network trains on, in pixels of its input, cut in the plane you painted in. The model reads 88 pixels of context around what it predicts, so a tile's output is 88 pixels smaller. A smaller tile trains a step faster in less memory, but more of it is context. The sides offered are ones the network's pools and crops divide exactly.">Tile Size</label>
-          <select id="tileSize" class="form-select"></select>
-          <div class="form-text text-muted d-block" id="tileSizeHint"></div>
-        </div>
-      </div>
-      <div class="col-md-6 head-only">
-        <div class="mb-3">
-          <label for="batchPixels" class="form-label" title="How many painted voxels each step of the head's training averages over, drawn from every painted chunk at once. Smaller batches take more steps per epoch: more movement, more noise. The epochs pass over all the paint whatever the batch.">Voxels per Step</label>
-          <select id="batchPixels" class="form-select">
-            <option value="1024">1,024</option>
-            <option value="4096" selected>4,096 (Default)</option>
-            <option value="16384">16,384</option>
-            <option value="65536">65,536</option>
-          </select>
-          <small class="text-muted">The head's batch: painted voxels per step.</small>
-        </div>
-      </div>
-      {% endif %}
-      {# Each Learning Rate takes any number above 0, typed (1e-4, 0.0003),
-         and has its presets beside it (<id>Presets): picking one types it
-         in, and they show the one typed, or Typed for any other
-         (training-form.js). The field is what is saved and sent. The rate is
-         where a run starts. Its Ease down box (<id>Ease), ticked as the page
-         starts, is the run's learning_rate_schedule: ticked, every trainer
-         eases the rate down along half a cosine to a tenth of it
-         (finetune/options.py LEARNING_RATE_FLOOR) by the run's last step
-         (cosine); unticked, every step takes the rate (constant). It is saved
-         and sent with its field. #}
-      {% set rate_title = "The learning rate a run starts at, and with Ease down unticked every step's. A restart starts at it again. Type any number above 0 (1e-4, 0.0003, ...) or pick a preset." %}
-      {% set ease_title = "Ticked, the rate eases down along half a cosine from the one above to a tenth of it at the run's last step: big steps while the model is far from your paint, small ones once it is close. Unticked, every step takes the rate above, as runs did before: for a run you steer yourself, restarting it at a smaller rate. The run's log says which at its start." %}
-      <div class="col-md-6 head-only">
-        <div class="mb-3">
-          <label for="learningRate" class="form-label" title="{{ rate_title }}">Learning Rate</label>
-          {# The browser trains the last layer alone, a few thousand weights
-             started from the model's own, which takes a step a hundred
-             times LoRA's: its own three rates, 1e-2 the default. Flask passes
-             no mode and gets the LoRA rates below. #}
-          <div class="input-group">
-            <input type="text" inputmode="decimal" id="learningRate" class="form-control" value="{{ '0.01' if mode == 'browser' else '0.0001' }}" title="{{ rate_title }}">
-            <select id="learningRatePresets" class="form-select" aria-label="Learning rate presets">
-              <option value="">Typed</option>
-              {% if mode == "browser" %}
-              <option value="0.01" selected>1e-2 (Standard)</option>
-              <option value="0.003">3e-3 (Gentler)</option>
-              <option value="0.001">1e-3 (Gentle)</option>
-              {% else %}
-              <option value="0.0000001">1e-7 (Ultra Conservative)</option>
-              <option value="0.000001">1e-6 (Very Conservative)</option>
-              <option value="0.00001">1e-5 (Conservative)</option>
-              <option value="0.0001" selected>1e-4 (Standard)</option>
-              <option value="0.001">1e-3 (Aggressive)</option>
-              <option value="0.01">1e-2 (Very Aggressive)</option>
-              <option value="0.1">1e-1 (Extremely Aggressive)</option>
-              {% endif %}
-            </select>
-          </div>
-          <div class="form-check mt-1">
-            <input class="form-check-input" type="checkbox" id="learningRateEase" checked>
-            <label class="form-check-label" for="learningRateEase" title="{{ ease_title }}">Ease down to a tenth over the run</label>
-          </div>
-          {% if mode == "browser" %}
-          <div class="form-text text-muted">1e-2 suits the last layer. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Lower it if the loss jumps about.</span></details></div>
-          {% else %}
-          <small class="text-muted">1e-4 suits LoRA.</small>
-          {% endif %}
-        </div>
-      </div>
-      {# The whole network's rates: two million weights started from the
-         model's own take a hundredth of the head's step (Adam at 1e-4, as
-         Marwan measured it), so it has a field of its own and its own saved value. #}
-      {% if mode == "browser" %}
-      <div class="col-md-6 full-only">
-        <div class="mb-3">
-          <label for="learningRateFull" class="form-label" title="{{ rate_title }}">Learning Rate</label>
-          <div class="input-group">
-            <input type="text" inputmode="decimal" id="learningRateFull" class="form-control" value="0.0001" title="{{ rate_title }}">
-            <select id="learningRateFullPresets" class="form-select" aria-label="Learning rate presets">
-              <option value="">Typed</option>
-              <option value="0.0003">3e-4 (Faster)</option>
-              <option value="0.0001" selected>1e-4 (Standard)</option>
-              <option value="0.00003">3e-5 (Gentle)</option>
-              <option value="0.00001">1e-5 (Very gentle)</option>
-            </select>
-          </div>
-          <div class="form-check mt-1">
-            <input class="form-check-input" type="checkbox" id="learningRateFullEase" checked>
-            <label class="form-check-label" for="learningRateFullEase" title="{{ ease_title }}">Ease down to a tenth over the run</label>
-          </div>
-          <div class="form-text text-muted">1e-4 suits the whole network. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Lower it if the loss jumps about or the model forgets what it knew.</span></details></div>
-        </div>
-      </div>
-      {% endif %}
-    </div>
-
-    <div class="row server-only">
-      <div class="col-md-6">
-        <div class="mb-3">
-          <label for="patchesPerEpoch" class="form-label" title="Blank keeps the manifest's value. 0 picks it from the number of painted chunks. A positive value caps the random patches per epoch.">
-            Patches per Epoch
-            <span class="badge bg-secondary">YAML override</span>
-          </label>
-          <input
-            type="number"
-            id="patchesPerEpoch"
-            class="form-control"
-            min="0"
-            step="1"
-            placeholder="YAML/default"
-          />
-          <small class="text-muted">Blank = manifest's, 0 = auto.</small>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="mb-3">
-          <label for="rehearsalFraction" class="form-label" title="The share of training patches drawn from regions you marked good, where the model is held to what it already predicts.">
-            Good-Region Rehearsal
-            <span class="badge bg-secondary">Advanced</span>
-          </label>
-          <select id="rehearsalFraction" class="form-select">
-            <option value="" selected>Auto (25%)</option>
-            <option value="0">0% (ignore good regions)</option>
-            <option value="0.1">10%</option>
-            <option value="0.25">25%</option>
-            <option value="0.5">50%</option>
-            <option value="0.75">75%</option>
-          </select>
-          <small class="text-muted" id="rehearsalFractionHint">Share of patches from good regions.</small>
-        </div>
-      </div>
-    </div>
-
-    <div class="row">
-      <div class="col-md-6">
-        <div class="mb-3">
-          <label for="lossType" class="form-label">Loss Function</label>
-          <select id="lossType" class="form-select">
-            {# The browser's head takes the server's per-voxel losses, BCE
-               (its loss before there was a choice) chosen; Dice and
-               Combined score each patch's overlap as a whole, which a batch
-               of voxels from every painted chunk is not (routes/finetune.ts
-               refuseLoss). training-form.js keeps the browser's choice
-               under its own key, so a margin saved while the field was
-               hidden does not come back as the browser's loss. #}
-            {% if mode == "browser" %}
-            <option value="bce" selected>BCE (Default)</option>
-            <option value="mse">MSE</option>
-            <option value="margin">Margin (for scribbles)</option>
-            {% else %}
-            <option value="margin" selected>Margin (for scribbles)</option>
-            <option value="mse">MSE</option>
-            <option value="bce">BCE</option>
-            <option value="dice">Dice</option>
-            <option value="combined">Combined (Dice + BCE)</option>
-            {% endif %}
-          </select>
-          {% if mode == "browser" %}
-          <small class="text-muted">BCE as before; MSE and margin as on the server.</small>
-          {% else %}
-          <small class="text-muted">Margin suits scribbles.</small>
-          {% endif %}
-        </div>
-        <div class="mb-3" id="marginGroup">
-          <label for="marginValue" class="form-label" title="Smaller = stricter, more learning signal. Predictions outside [margin, 1 - margin] get no gradient.">
-            Margin
-            <span class="badge bg-secondary">margin loss only</span>
-          </label>
-          <input
-            type="number"
-            id="marginValue"
-            class="form-control"
-            value="0.3"
-            min="0"
-            max="0.5"
-            step="0.05"
-          />
-          <small class="text-muted">Smaller = stricter.</small>
-          <small class="text-info d-block server-only" id="distanceModelHint" hidden
-                 title="Each painted voxel is kept between the nearest voxel not painted as its own class and the nearest painted as the other: exact where the paint is dense. The slope is limited to a distance field's, and an anchor to the original of at least 0.5 holds the rest.">Distance model: scribbles train on distance bounds, whatever the loss above.</small>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="mb-3">
-          {% if mode == "browser" %}
-          <label for="distillationLambda" class="form-label" title="Adds this weight times the mean squared distance of the model's logits from the starting model's, on the voxels the scope below picks (for the last layer, once good regions are marked, their unpainted voxels): what the paint does not ask to change stays as the model had it. 0.01 is a light hold; a head moves freely, so 0.1 to 1 holds it firmly. The whole network is held on the same tile it trains on, as the server holds it. distillation_lambda in a YAML and the CLI.">
-            Anchor to Original
-          </label>
-          {% else %}
-          <label for="distillationLambda" class="form-label" title="Keeps the model close to its original predictions. A little goes a long way: LoRA cannot move the model far to begin with, so a heavy weight mostly cancels the correction you are making. distillation_lambda in a YAML and the CLI.">
-            Anchor to Original
-          </label>
-          {% endif %}
-          <select id="distillationLambda" class="form-select">
-            <option value="0">0 (Disabled)</option>
-            <option value="0.01" selected>0.01 (Default)</option>
-            <option value="0.05">0.05</option>
-            <option value="0.1">0.1</option>
-            <option value="0.2">0.2</option>
-            <option value="0.5">0.5</option>
-            <option value="1.0">1.0</option>
-            <option value="2.0">2.0</option>
-            <option value="5.0">5.0</option>
-            <option value="10.0">10.0</option>
-          </select>
-          {% if mode == "browser" %}
-          <small class="text-muted">Holds the model near its own output where nothing is painted.</small>
-          {% else %}
-          <small class="text-muted">Holds the model near its original output. Keep it small.</small>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-    <div class="row">
-      <div class="col-md-6">
-        <div class="mb-3">
-          <label for="distillationScope" class="form-label" title="distillation_scope in a YAML and the CLI.">
-            Anchor Where
-            <span class="badge bg-secondary">Advanced</span>
-          </label>
-          <select id="distillationScope" class="form-select">
-            <option value="unlabeled" selected>Unpainted voxels only</option>
-            <option value="all">All voxels</option>
-          </select>
-          {% if mode == "browser" %}
-          <div class="form-text text-muted">Where the anchor holds. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Of the painted chunks, up to 32,768 voxels. Good regions, once marked, decide instead.</span></details></div>
-          {% else %}
-          <small class="text-muted">Where the anchor holds.</small>
-          {% endif %}
-        </div>
-        <div class="mb-3">
-          <label for="labelSmoothing" class="form-label" title="Softens hard 0/1 targets to [s/2, 1 - s/2]. Set 0 for clean annotations where you want sharp 0/1 output.">
-            Label Smoothing
-          </label>
-          <input
-            type="number"
-            id="labelSmoothing"
-            class="form-control"
-            value="0.1"
-            min="0"
-            max="0.5"
-            step="0.01"
-          />
-          <small class="text-muted">0 for sharp 0/1 output.</small>
-        </div>
-      </div>
-      <div class="col-md-6">
-        <div class="mb-3">
-          <div class="form-check mt-4">
-            <input class="form-check-input" type="checkbox" id="balanceClasses" checked>
-            <label class="form-check-label" for="balanceClasses" title="Weights foreground and background equally in the loss whatever the ratio of your scribbles, which stops foreground overprediction.">
-              Balance fg/bg classes
-            </label>
-          </div>
-          <small class="text-muted">Weights fg and bg equally.</small>
-        </div>
-        {# The browser's whole network takes it too (full-also): its tiles are the same every epoch, which augmentation varies, at the price of several times the steps. #}
-        <div class="mb-3 server-only full-also">
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" id="augment">
-            {% if mode == "browser" %}
-            <label class="form-check-label" for="augment" title="Each step's tiles get a random brightness (×0.8 to ×1.2) and noise (1% of the range), then random flips and quarter turns of the image and your paint together, with the targets made after, as on the server. It helps the model work on objects you did not paint, but slows learning several times over: with paint on only one or two objects it can stall at a loss near 0.69, which is guessing. Turn it on once you have painted several objects, with 3 to 5 times the epochs. Off by default, as on the server.">
-              Augmentation
-            </label>
-            {% else %}
-            <label class="form-check-label" for="augment" title="Random flips, XY rotations, brightness and noise, on top of the patch-centre jitter that is always applied. Off by default: augmentation earns its keep when a run sees the same patches many times over, so a short correction run mostly just gets noisier gradients.">
-              Augmentation
-            </label>
-            {% endif %}
-          </div>
-          <div class="form-text text-muted">
-            <span id="augmentAdvice" class="d-block"></span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Auto-serve checkbox -->
-    <div class="form-check mb-3">
-      <input class="form-check-input" type="checkbox" id="autoServeCheck" checked>
-      <label class="form-check-label" for="autoServeCheck">
-        Auto-load model after training
-        <small class="text-muted">(serves it and adds the layer)</small>
-      </label>
-    </div>
-  </div>
-</div>
-
-  </div>
-</details>
-
-<!-- Live Training Logs Card -->
-<div class="card mb-3">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h5>Training Logs</h5>
-    <div class="form-check form-switch">
-      <input class="form-check-input" type="checkbox" id="autoScrollLogs" checked>
-      <label class="form-check-label" for="autoScrollLogs">Auto-scroll</label>
-    </div>
-  </div>
-  <div class="card-body">
-    <div class="mb-3">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <small class="text-muted">Loss vs Epoch</small>
-        <small id="lossPlotSummary" class="text-muted">No loss data yet</small>
-      </div>
-      <canvas id="lossPlotCanvas" style="width: 100%; height: 180px; border: 1px solid var(--border); border-radius: var(--radius-sm);"></canvas>
-    </div>
-    <textarea id="trainingLogs" class="form-control font-monospace" rows="20" readonly
-              style="font-size: 15px; white-space: pre;">No training job running...
-    </textarea>
-  </div>
-</div>
-</div><!-- End of the training half -->
+</div><!-- End of what follows: the ranking -->
 </div><!-- End of the pane -->
 {# The tab's script is static/js/dashboard/finetune/ (index.js), which dashboard/main.js starts. #}

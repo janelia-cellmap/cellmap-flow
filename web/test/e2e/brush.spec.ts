@@ -62,5 +62,11 @@ test.describe("painting with Neuroglancer's brush", () => {
     await expect(page.locator("#brushBackgroundBtn")).toHaveClass(/active/);
     await stroke(40);
     await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 1, 2]);
+
+    // Fill arms Neuroglancer's flood fill, keeping what it paints.
+    await page.locator("#fillToolBtn").click();
+    await expect(page.locator("#fillToolBtn")).toHaveClass(/active/);
+    await expect(page.locator("#brushStatus")).toHaveText("Ctrl+click fills with background.");
+    await expect(viewer.getByText("Flood fill tool").last()).toBeVisible();
   });
 });

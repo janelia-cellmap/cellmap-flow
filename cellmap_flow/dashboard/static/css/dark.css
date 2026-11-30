@@ -204,7 +204,7 @@ small, .text-muted, .form-text {
   color: var(--text-placeholder);
 }
 
-/* The Training settings pairs its fields in two columns (col-md-6,
+/* The Train settings pairs its fields in two columns (col-md-6,
    half the row once the window is 768px wide), but the dashboard is a
    column much narrower than the window, and the pairs cut off their
    selects, numbers and help text. Where the card is too narrow for two,
@@ -1127,7 +1127,7 @@ details.more > .more-body {
 }
 
 /* What is wanted less often, closed until asked for: More tools and the
-   Training settings. The summary is the whole row. */
+   Train settings. The summary is the whole row. */
 .finetune-more {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
