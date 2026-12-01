@@ -74,6 +74,33 @@ export function initFinetuneTab() {
   initJobMonitor({ picker, form, log });
   initRank({ form });
   rememberOpenSections();
+  followStages();
+}
+
+// What the pane shows goes by the moment (dark.css: stage-start, stage-paint,
+// stage-job, stage-not-start): data-painting once the brush strip shows
+// (brush.js shows it when the viewer has a layer to paint in), data-job once
+// the Training card does (job-card.js). Both are read off those elements, so
+// nothing that shows them needs to know.
+function followStages() {
+  const pane = document.getElementById("finetuneTabContent");
+  const strip = document.getElementById("brushRow");
+  const card = document.getElementById("trainingStatusCard");
+  const follow = () => {
+    pane.toggleAttribute("data-painting", !strip.hidden);
+    pane.toggleAttribute("data-job", card.style.display !== "none");
+  };
+  new MutationObserver(follow).observe(strip, { attributes: true, attributeFilter: ["hidden"] });
+  new MutationObserver(follow).observe(card, { attributes: true, attributeFilter: ["style"] });
+  follow();
+  // Start painting is gone once there is paint; More keeps a way to another
+  // layer, and the link under Start painting one to the paint of before.
+  const click = (from, to) => document.getElementById(from).addEventListener("click", (event) => {
+    event.preventDefault();
+    document.getElementById(to).click();
+  });
+  click("newPaintLayerBtn", "createVolumeBtn");
+  click("resumePaintLink", "loadExistingVolumeBtn");
 }
 
 // The patch tools' groups (Label it, AI-assisted annotation, Good regions)
@@ -91,7 +118,7 @@ function rememberOpenSections() {
       writeJSON(OPEN_SECTIONS_KEY, saved);
     });
   }
-  // The Train settings' All settings switch: the rarely changed fields
+  // The Train settings' Advanced switch: the rarely changed fields
   // (class "rare") show with it, kept the same way.
   const all = document.getElementById("trainRareToggle");
   const settings = document.getElementById("trainSettings");

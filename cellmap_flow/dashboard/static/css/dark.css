@@ -1184,12 +1184,11 @@ details.more > .more-body {
   flex: 0 0 auto;
 }
 
-/* The Train settings, in a panel a few hundred pixels wide: one field a row,
-   its label beside its control and its hint under the control, in place of
-   three stacked lines a field in a card inside the section's own box. The
-   fields rarely changed (class "rare") show with the All settings switch
-   alone (finetune/index.js); !important, as the mode's own show and hide
-   rules are (web/src/browser.css). */
+/* The Train settings, in their dialog (finetune/train-review.js). The
+   fields rarely changed (class "rare") show with the Advanced switch alone
+   (finetune/index.js); !important, as the mode's own show and hide rules are
+   (web/src/browser.css). The fields' card is the dialog's body here, so it
+   draws no box of its own. */
 #trainSettings:not(.show-rare) .rare {
   display: none !important;
 }
@@ -1201,33 +1200,43 @@ details.more > .more-body {
 #trainSettings .card-body {
   padding: 0;
 }
-#trainSettings .col-md-6 {
-  width: 100%;
+
+/* What the pane shows by the moment (finetune/index.js followStages):
+   stage-start until there is a paint layer, stage-paint and stage-not-start
+   from then on, stage-job once a training job exists. */
+#finetuneTabContent[data-painting] .stage-start,
+#finetuneTabContent:not([data-painting]) .stage-paint,
+#finetuneTabContent:not([data-painting]) .stage-not-start,
+#finetuneTabContent:not([data-job]) .stage-job {
+  display: none !important;
 }
-#trainSettings .mb-3 {
-  margin-bottom: 0.6rem !important;
+
+/* The brush strip stays at the top of the panel while the pane scrolls
+   under it: the brush and Undo are a glance away from the viewer whatever
+   else is open. Under the dashboard's own tab bar, which is sticky too. */
+.brush-row {
+  position: sticky;
+  top: var(--tabs-h, 0px);
+  z-index: 5;
+  background: var(--bg-base);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
 }
-#trainSettings .mb-3:has(> .form-label):not([hidden]) {
-  display: grid;
-  grid-template-columns: minmax(6.5rem, 36%) 1fr;
-  column-gap: 0.75rem;
-  row-gap: 0.15rem;
-  align-items: center;
+.brush-row .btn-group {
+  flex-wrap: wrap;
 }
-#trainSettings .mb-3:has(> .form-label) > .form-label {
-  grid-column: 1;
-  margin: 0;
-  font-size: 0.9rem;
+.brush-more > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.8rem;
 }
-#trainSettings .mb-3:has(> .form-label) > :not(.form-label) {
-  grid-column: 2;
-  min-width: 0;
-}
-#trainSettings small.text-muted,
-#trainSettings .form-text {
-  font-size: 0.78rem;
-  line-height: 1.25;
-  margin-top: 0;
+
+/* Fill in this view: the patch tools inside a section of the pane, which
+   draws the box. */
+.finetune-more-body.patch-tools {
+  background: none;
+  border: 0;
+  padding: 0;
 }
 
 /* A switch that is off: Bootstrap draws its knob in black at a quarter

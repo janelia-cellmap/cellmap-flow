@@ -67,6 +67,14 @@ function armTool(viewer, key) {
   if (!binder.activeTool_ || binder.activeTool_.tool !== tool) viewer.activateTool(key);
 }
 
+/** The key of the tool that is active, among `keys`; undefined when none of
+ * them is (the brush is dropped when Neuroglancer rebuilds its layers). */
+function armedKey(viewer, keys) {
+  const binder = viewer.globalToolBinder;
+  const active = binder.activeTool_ && binder.activeTool_.tool;
+  return active ? keys.find((key) => binder.get(key) === active) : undefined;
+}
+
 /**
  * Make a paint layer ready to paint, as asked:
  * - `layer`: its name; left out, the selected or newest one (paintLayer);
@@ -81,8 +89,9 @@ function armTool(viewer, key) {
  * - `wait`: how long to wait for the viewer and the layer, in ms
  *   (BRIDGE_WAIT_MS if left out; 0 to ask only whether one is there now).
  * `getViewer()` gives the page's viewer, or undefined while it is loading.
- * Resolves to `{ok: true, value, radius, shape}` (the layer's paint value
- * now, as a string, and its brush) or `{ok: false, error}`.
+ * Resolves to `{ok: true, value, radius, shape, armed}` (the layer's paint
+ * value now, as a string, its brush, and the key of the paint tool that is
+ * active, null when none is) or `{ok: false, error}`.
  */
 export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, action, wait = BRIDGE_WAIT_MS }) {
   const deadline = Date.now() + wait;
@@ -106,6 +115,7 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
       value: String(layer.paintValue.value),
       radius: layer.brushRadius.value,
       shape: BRUSH_SHAPES[layer.brushShape.value],
+      armed: armedKey(getViewer(), ["A", "F"]) ?? null,
     };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };

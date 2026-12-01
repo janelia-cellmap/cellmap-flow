@@ -38,6 +38,8 @@ test.describe("painting with Neuroglancer's brush", () => {
     // The brush is armed on Object once the layer is in the viewer.
     await expect(page.locator("#brushObjectBtn")).toHaveClass(/active/, { timeout: 60_000 });
     await expect(page.locator("#brushStatus")).toHaveText("The brush paints object.");
+    // With a layer to paint in, Start painting makes way for the brush strip.
+    await expect(page.locator("#createVolumeBtn")).toBeHidden();
 
     const viewer = page.frameLocator("#my_iframe");
     const box = (await viewer.locator(".neuroglancer-rendered-data-panel").first().boundingBox())!;
@@ -72,7 +74,8 @@ test.describe("painting with Neuroglancer's brush", () => {
     await page.locator("#brushSize").dispatchEvent("change");
     await expect(viewer.locator('input[type="number"]').last()).toHaveValue("9");
 
-    // An id typed is what the brush paints next.
+    // An id typed is what the brush paints next (under More brush options).
+    await page.locator(".brush-more > summary").click();
     await page.locator("#brushValue").fill("7");
     await page.locator("#brushValue").dispatchEvent("change");
     await expect(page.locator("#brushStatus")).toHaveText("The brush paints object 7.");
@@ -81,10 +84,24 @@ test.describe("painting with Neuroglancer's brush", () => {
     await page.locator("#brushBackgroundBtn").click();
     await expect(page.locator("#brushValue")).toHaveValue("1");
 
+    // Erase paints 0, which takes paint away: the object 7 stroke goes.
+    await page.locator("#brushEraseBtn").click();
+    await expect(page.locator("#brushStatus")).toHaveText("The brush erases.");
+    await stroke(80);
+    await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 2]);
+    await page.locator("#brushBackgroundBtn").click();
+
     // Fill arms Neuroglancer's flood fill, keeping what it paints.
     await page.locator("#fillToolBtn").click();
     await expect(page.locator("#fillToolBtn")).toHaveClass(/active/);
     await expect(page.locator("#brushStatus")).toHaveText("Ctrl+click fills with background.");
     await expect(viewer.getByText("Flood fill tool").last()).toBeVisible();
+
+    // The first Train of a model shows what it will train with, in the
+    // settings dialog, instead of starting; the line under Train says it too.
+    await expect(page.locator("#trainSummaryText")).toContainText("epochs");
+    await page.locator("#startFinetuningBtn").click();
+    await expect(page.locator("#trainSettingsModal")).toBeVisible();
+    await expect(page.locator("#trainConfirmBtn")).toHaveText("Train");
   });
 });

@@ -15,7 +15,9 @@ import { BRIDGE_ANSWER, BRIDGE_COMMAND, BRIDGE_WAIT_MS, brush } from "../../lib/
  * PAINT_TOOL_BINDINGS). The buttons arm Neuroglancer's own tools by them,
  * as Shift+A and Shift+F do; nothing is bound twice. */
 const TOOL_KEYS = { brush: "A", fill: "F" };
-/** The label scheme: 1 is background, 2 and up are objects, an id each. */
+/** The label scheme: 0 is unpainted (painting it erases), 1 is background,
+ * 2 and up are objects, an id each. */
+const ERASE = 0;
 const BACKGROUND = 1;
 const OBJECT = 2;
 
@@ -82,6 +84,7 @@ export function initBrush({ log }) {
     object: document.getElementById("brushObjectBtn"),
     background: document.getElementById("brushBackgroundBtn"),
     new: document.getElementById("brushNewObjectBtn"),
+    erase: document.getElementById("brushEraseBtn"),
   };
   const tools = { brush: document.getElementById("brushToolBtn"), fill: document.getElementById("fillToolBtn") };
   // The id New object gives next: one past the largest this page has set.
@@ -105,22 +108,25 @@ export function initBrush({ log }) {
 
   function show(value, armed) {
     row.hidden = false;
-    const kind = value === BACKGROUND ? "background" : value === OBJECT ? "object" : "new";
+    const kind = value === ERASE ? "erase" : value === BACKGROUND ? "background" : value === OBJECT ? "object" : "new";
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
     for (const [name, button] of Object.entries(tools)) button.classList.toggle("active", armed && name === tool);
     if (value >= nextObject) nextObject = value + 1;
     id.value = String(value);
-    const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : value === 0 ? "nothing (0 erases)" : `object ${value}`;
-    status.textContent = armed
-      ? (tool === "fill" ? `Ctrl+click fills with ${what}.` : `The brush paints ${what}.`)
-      : `Paint value: ${what}. Click a button to paint.`;
+    const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : `object ${value}`;
+    if (!armed) status.textContent = "Click Object or Background, then Ctrl+drag in the viewer.";
+    else if (value === ERASE) status.textContent = tool === "fill" ? "Ctrl+click clears the region." : "The brush erases.";
+    else status.textContent = tool === "fill" ? `Ctrl+click fills with ${what}.` : `The brush paints ${what}.`;
   }
 
   // kind: "object", "background", "new" (the next id), "same" (what it
   // paints now, for a change of tool alone), or an id typed.
+  // Whether a button is lit as painting, which the viewer is asked about below.
+  let lit = false;
   async function paint(kind) {
-    const value = kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : kind === "new" ? nextObject : kind === "same" ? undefined : kind;
+    const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : kind === "new" ? nextObject : kind === "same" ? undefined : kind;
     const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], confirm: true });
+    lit = answer.ok;
     if (answer.ok) {
       show(Number(answer.value), true);
       showBrush(answer);
@@ -158,19 +164,24 @@ export function initBrush({ log }) {
   document.getElementById("brushUndoBtn").addEventListener("click", () => tell({ action: "undo" }));
   document.getElementById("brushRedoBtn").addEventListener("click", () => tell({ action: "redo" }));
 
-  // A volume from before this page loaded (a reload, a restored session):
-  // the buttons show once the viewer has its layer, whatever it paints now.
-  // The viewer may still be loading, so ask a few times.
-  (async () => {
-    for (let attempt = 0; attempt < 5 && row.hidden; attempt++) {
-      const answer = await sendBrush({ wait: 0 });
-      if (answer.ok && row.hidden) {
-        show(Number(answer.value), false);
-        showBrush(answer);
-      }
-      else await new Promise((resolve) => setTimeout(resolve, 3000));
+  // The strip follows the viewer, asked every few seconds while the tab
+  // shows. A volume from before this page loaded (a reload, a restored
+  // session): the strip shows once the viewer has its layer, whatever it
+  // paints. And a brush the viewer dropped (it does when its layers are
+  // rebuilt: a layer added, a model served) stops showing as armed, so the
+  // lit button never says "painting" when a Ctrl+drag would not paint.
+  setInterval(async () => {
+    // Shown and not lit: nothing the viewer could say changes the strip.
+    if (document.hidden || (!row.hidden && !lit)) return;
+    const answer = await sendBrush({ wait: 0 });
+    if (!answer.ok) return;
+    // null: no paint tool is active (a bridge from before `armed` says nothing).
+    if (row.hidden || answer.armed === null) {
+      lit = false;
+      show(Number(answer.value), false);
+      showBrush(answer);
     }
-  })();
+  }, 3000);
 
   return {
     start: () => {

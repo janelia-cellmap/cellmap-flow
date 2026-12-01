@@ -158,7 +158,7 @@ Finetuning in the browser
 
 With a model running, the Finetune tab's *Start painting* adds a paint layer to
 the viewer and readies the brush: Ctrl+drag paints, and *Object* and
-*Background* under the button choose what (*New object* gives a separate
+*Background* under the button choose what (*+ Object* gives a separate
 object an id of its own). Paint both on a few slices, as on the server
 (`docs/finetuning.md <https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/finetuning.md>`__).
 *Train*, under it, trains in the tab: the model's last layer, its output
@@ -196,7 +196,7 @@ above 0 or pick a preset; with *Ease down to a tenth over the run* ticked,
 the default, each run eases it down along half a cosine to a tenth of it by
 its last step, as on the server, and unticked every step takes it), the loss
 (BCE by default, MSE or margin; Dice scores whole patches and needs the
-server), label smoothing, class balance, and *Anchor to Original* and
+server), label smoothing, class balance, and *Stay close to original* and
 *Anchor Where*, which keep the layer
 close to the model's own output where you painted nothing: the loss adds the
 weight times the mean squared distance of the layer's logits from the
@@ -445,7 +445,7 @@ lines' loss reads
 against two marks: 0.69 for the default class-balanced BCE is guessing, and
 about 0.20 with label smoothing of 0.1 is the paint fitted exactly.
 
-The *Patch on screen* tools label the box centred where the viewer looks, or
+The *Fill in this view* tools label the box centred where the viewer looks, or
 with *Field of view* what the viewer's panel shows, as on the server (`docs/finetuning.md <https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/finetuning.md>`__):
 *Seed from Prediction* copies a model's
 prediction into the unpainted voxels, an id per object and background 1, for
@@ -459,7 +459,7 @@ computed for the viewer. Its methods are *Threshold + components* for any
 model and *Mutex watershed* for an affinity model; the server's *Distance
 watershed* and *Model's instances* fit outputs no browser model has.
 
-AI-assisted annotation is in the tab too, under *Patch on screen*: hover over
+AI-assisted annotation is in the tab too, under *Fill in this view*: hover over
 a structure and press ``Shift+G`` (or click *Annotate at View Centre*), and
 one plane of raw EM goes to a Gemini image model asked to paint it; the
 review opens over the page, *Accept* writes the mask into the paint volume as

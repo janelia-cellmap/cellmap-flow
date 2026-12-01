@@ -7,20 +7,13 @@
    blocks, so Flask's page does not carry it. The tab's scripts
    (static/js/dashboard/finetune/) ask lib/page-data's isBrowserMode for the
    same difference. #}
-<div class="alert alert-info" role="alert">
-  {% if mode == "browser" %}
-  <strong>Finetune:</strong> paint corrections, then train the model in this tab. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Its last layer, or a 2D model's whole network.</span></details>
-  {% else %}
-  <strong>Finetune:</strong> paint corrections, then train on the GPU cluster.
-  {% endif %}
-  <small class="d-block server-only" title="Crops need the model's write_shape, output_voxel_size and so on. A model submitted from the GUI after startup may lack them; restart with a full model configuration.">Needs a model with full metadata.</small>
-</div>
-
-{# One pane, top to bottom in the order of the work: 1 Paint (the model,
-   where the paint is kept, Start painting, what the brush paints), 2 Train
-   (the button, the Train settings closed under it, then the job's status
-   and its logs), then what is wanted less often: More tools, the tab's log,
-   and Which model to start from. It was two sub-tabs, Annotation Crops and
+{# One pane, top to bottom in the order of the work, showing what the moment
+   takes (finetune/index.js keeps data-painting and data-job on the pane,
+   dark.css shows and hides by them): before there is paint, the model and
+   Start painting; with a paint layer, the brush strip (held at the top of
+   the panel) and Fill in this view; 2 Train, its settings in a dialog (the
+   gear, and the first Train of a model: finetune/train-review.js); once a
+   job exists, its status and logs; then More, and Which model to start from. It was two sub-tabs, Annotation Crops and
    Training. The id crops stays on the pane's form and training on the
    settings' wrapper, for the styles and scripts that scope by them (the
    training fields' data-training, web/src/browser.css). #}
@@ -40,7 +33,6 @@
         &#x21bb;
       </button>
     </div>
-    <small class="form-text text-muted">The model to finetune. The paint is laid on its grid.</small>
     {# Browser mode only: what trains here (web/src/finetune), since it is not
        the server's LoRA finetune of the whole network. #}
     {% if mode == "browser" %}
@@ -48,8 +40,15 @@
     {% endif %}
   </div>
 
-  <!-- Primary actions: start or resume an annotation volume -->
-  <div class="mb-2">
+  <!-- Model Info Display -->
+  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
+    <summary>Model details</summary>
+    <div id="modelInfoContent"></div>
+  </details>
+
+  <!-- Primary actions: start or resume an annotation volume. stage-start:
+       gone once there is a paint layer (More has New empty paint layer). -->
+  <div class="mb-2 stage-start">
     <div class="d-grid">
       <button type="button" class="btn btn-primary btn-lg" id="createVolumeBtn">
         Start painting
@@ -58,10 +57,9 @@
     {# Why Start painting made nothing, said where it was clicked (the Log at
        the foot of the tab has it too, out of sight). #}
     <div id="paintError" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden></div>
-    {# Where the paint goes, in sight before the click; changed under Paint
-       settings. The browser keeps it in the page's own store. #}
+    {# Where the paint goes, in sight before the click; changed under More. The browser keeps it in the page's own store. #}
     {% if mode != "browser" %}
-    <div class="form-text text-muted d-block mt-1">Paint is kept in <code id="paintWhere"></code> <a href="#paintSettings" id="paintWhereChange">change</a></div>
+    <div class="form-text text-muted d-block mt-1">Paint is kept in <code id="paintWhere"></code> <a href="#moreTools" id="paintWhereChange">change</a></div>
     {% endif %}
     {# With no model loaded, Start painting paints on the raw's own grid at this
        voxel size (finetune/volume-grid.js shows the row only then); the
@@ -76,7 +74,7 @@
       </div>
       <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Train</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Which model to start from</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
     </div>
-    <div class="form-text text-muted d-block mt-1">Makes a new, empty layer to paint in and readies the brush. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The layer covers the whole dataset; only what you paint is trained on. To carry on with paint from before, see <em>More tools</em>.</span></details></div>
+    <div class="form-text d-block mt-1"><a href="#" id="resumePaintLink" title="Copy and continue the paint of an earlier session.">or continue earlier paint</a></div>
   </div>
 
   {# What the brush paints (finetune/brush.js): each button sets the paint
@@ -88,8 +86,10 @@
               title="Paint the structure you want the model to find (paint value 2).">Object</button>
       <button type="button" class="btn btn-outline-secondary" id="brushBackgroundBtn"
               title="Paint what is not the structure (paint value 1). The model needs both.">Background</button>
+      <button type="button" class="btn btn-outline-secondary" id="brushEraseBtn"
+              title="Erase paint: the brush sets voxels back to unpainted (paint value 0). Ctrl+Shift+drag erases with any of the others.">Erase</button>
       <button type="button" class="btn btn-outline-secondary" id="brushNewObjectBtn"
-              title="Paint a separate object, with an id of its own (3, 4, ...). For a model that tells objects apart (affinities, Cellpose): two objects that touch need two ids. Any other model reads every id from 2 up as the structure.">New object</button>
+              title="Paint a separate object, with an id of its own (3, 4, ...). For a model that tells objects apart (affinities, Cellpose): two objects that touch need two ids. Any other model reads every id from 2 up as the structure.">+ Object</button>
     </div>
     <div class="btn-group btn-group-sm mt-2" role="group" aria-label="The tool that paints">
       <button type="button" class="btn btn-outline-secondary" id="brushToolBtn"
@@ -104,20 +104,27 @@
       <input type="range" class="form-range" id="brushSize" min="1" max="40" step="1" value="3"
              title="The brush's radius, in voxels of the paint layer.">
       <span id="brushSizeValue" class="text-muted">3</span>
+    </div>
+    <div class="brush-tools mt-2">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushUndoBtn" title="Take back the last stroke or fill.">Undo</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushRedoBtn" title="Put back what Undo took back.">Redo</button>
+    </div>
+    <div class="form-text d-block mt-1" id="brushStatus"></div>
+    {# Asked for less: the id painted, for going back to an object painted
+       before, and the brush's shape. #}
+    <details class="brush-more">
+      <summary title="Object id and brush shape">More brush options</summary>
+      <div class="brush-tools mt-1">
       <label for="brushValue" class="mb-0" title="The id the brush paints: 1 is background, 2 and up are objects, an id each; 0 erases.">Id</label>
       <input type="number" class="form-control form-control-sm" id="brushValue" min="0" step="1" value="2" inputmode="numeric"
              title="The id the brush paints: 1 is background, 2 and up are objects, an id each; 0 erases. Object, Background and New object set it; type one to go back to an object painted before.">
-    </div>
-    <div class="brush-tools mt-2">
       <select class="form-select form-select-sm" id="brushShape" aria-label="Brush shape"
               title="Disk paints in the slice on screen alone; sphere paints through the slices around it too.">
         <option value="disk">Disk</option>
         <option value="sphere">Sphere</option>
       </select>
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushUndoBtn" title="Take back the last stroke or fill.">Undo</button>
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushRedoBtn" title="Put back what Undo took back.">Redo</button>
-    </div>
-    <div class="form-text d-block mt-1" id="brushStatus"></div>
+      </div>
+    </details>
     <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill</em> fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
   </div>
 
@@ -137,11 +144,11 @@
        as Which model to start from does, and sets its threshold and input
        window; the line under the buttons says what it, or Use this model,
        set, and the threshold's label marks a threshold the ranking set. -->
-  <div class="patch-tools mb-3">
-    <div class="patch-tools-title">Patch on screen</div>
+  <details class="finetune-more remember-open mb-3 stage-paint" id="fillView">
+    <summary title="Shortcuts that label what the viewer shows: from the model's prediction, all background, with an AI model, or marked as already right.">Fill in this view</summary>
+  <div class="patch-tools finetune-more-body">
 
-    <details class="patch-tools-group patch-tools-section" id="labelItSection" open>
-      <summary><span class="patch-tools-label">Label it</span></summary>
+    <div class="patch-tools-group" id="labelItSection">
       <div class="d-flex align-items-center gap-2 mb-2">
         <label class="text-muted mb-0 text-nowrap" for="seedModel" style="font-size: 0.85rem;">Prediction from</label>
         <select class="form-select form-select-sm" id="seedModel"
@@ -206,7 +213,7 @@
                  title="Objects are found in each z slice on its own, in 2D: every slice of an object gets its own id. For objects annotated or segmented slice by slice (Cellpose). For Split Objects, a wall painted in one slice then splits that slice.">
         </div>
       </details>
-    </details>
+    </div>
 
     <!-- AI-assisted annotation: a hosted model labels one plane, reviewed before
          it is written (ai-annotate.js), and taken back by Label it's Undo. In
@@ -347,33 +354,6 @@
       </div>
     </details>
   </div>
-
-  {# The Paint settings: where the paint goes and what it is laid on. Closed
-     at first, as the Train settings are under Train: Start painting works
-     with them as they are (the folder is filled in). #}
-  <details class="finetune-more remember-open mb-3" id="paintSettings">
-    <summary>Paint settings</summary>
-    <div class="finetune-more-body">
-  <!-- Model Info Display -->
-  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
-    <summary>Model details</summary>
-    <div id="modelInfoContent"></div>
-  </details>
-
-  <!-- Output Path for Zarr Files. server-only: a path on the server's file
-       system; the browser keeps the paint in its own store. -->
-  <div class="mb-2 server-only">
-    <label for="outputPath" class="form-label">Keep the paint in</label>
-    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
-    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
-  </div>
-  {% if mode == "browser" %}
-  <div class="mb-2">
-    <span class="form-label d-block">Where the paint is kept</span>
-    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>More tools</em> has <em>Download paint (zarr)</em> to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
-  </div>
-  {% endif %}
-    </div>
   </details>
 
   {# 2 Train: the button, and below it the job's card once there is one
@@ -387,28 +367,37 @@
     </div>
     {# job-monitor.js's restartFromKey; the server's routes/finetune/restart_key.py
        and the browser's web/src/backend/routes/finetune.ts bind the key over the viewer. #}
-    <div class="form-text text-muted d-block mt-2">
+    {# What Train will train with, and the gear to change it (train-review.js). #}
+    <div class="d-flex align-items-center justify-content-between gap-2 mt-1" id="trainSummary">
+      <span class="form-text m-0" id="trainSummaryText"></span>
+      <button type="button" class="btn btn-link btn-sm p-0 text-nowrap" id="trainSettingsBtn" title="The settings Train trains with.">&#9881; Settings</button>
+    </div>
+    <div class="form-text text-muted d-block mt-1">
       Trains the model on your paint and shows the result as a new layer.
       <details class="more"><summary aria-label="More">i</summary><span class="more-body">Then paint where it is still wrong and click <em>Train again</em>, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under <em>Train settings</em>, below; the defaults are a good start.</span></details>
     </div>
   </div>
-{# The Train settings: what Train trains with. Closed at first, since
-   the defaults are a good start (index.js keeps it as the user left it),
-   and right under the button it sets up. The wrapper carries the id and
-   data-training the fields' styles and training-form.js go by. #}
+{# The Train settings, in a dialog over the page: the gear under Train opens
+   it, and so does the first Train of a model, as the question "train with
+   these?" (train-review.js). The wrapper carries the id and data-training
+   the fields' styles and training-form.js go by, and the dialog stays
+   inside it for them. #}
   <div id="training"{% if mode == "browser" %} data-training="head"{% endif %}>
-<details class="finetune-more remember-open mb-3" id="trainSettings">
-  <summary>Train settings</summary>
-  <div class="finetune-more-body">
-  {# The settings changed most show; the rest (class "rare": the queues, the
-     checkpoint, batch and patch counts, the loss's finer points, Auto-load)
-     come with All settings, which index.js keeps as the user left it. #}
-  <div class="d-flex justify-content-end mb-2">
-    <div class="form-check form-switch mb-0">
-      <input class="form-check-input" type="checkbox" role="switch" id="trainRareToggle">
-      <label class="form-check-label" for="trainRareToggle" title="Shows the settings that are rarely changed too: the GPU queues, the checkpoint, batch and patch counts, margin, where the anchor holds, label smoothing, class balance, augmentation and Auto-load. Hidden, they still apply as they are set.">All settings</label>
-    </div>
-  </div>
+<div class="modal fade" id="trainSettingsModal" tabindex="-1" aria-labelledby="trainSettingsTitle" aria-hidden="true">
+ <div class="modal-dialog modal-lg modal-dialog-scrollable">
+  <div class="modal-content">
+   <div class="modal-header">
+     <h5 class="modal-title" id="trainSettingsTitle">Train settings</h5>
+     {# The settings changed most show; the rest (class "rare": the queues,
+        the checkpoint, batch and patch counts, the loss's finer points,
+        Auto-load) come with Advanced, which index.js keeps as the user left it. #}
+     <div class="form-check form-switch mb-0 ms-auto me-3">
+       <input class="form-check-input" type="checkbox" role="switch" id="trainRareToggle">
+       <label class="form-check-label" for="trainRareToggle" title="Shows the settings that are rarely changed too: the GPU queues, the checkpoint, batch and patch counts, margin, where the anchor holds, label smoothing, class balance, augmentation and Auto-load. Hidden, they still apply as they are set.">Advanced</label>
+     </div>
+     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+   </div>
+   <div class="modal-body" id="trainSettings">
 {# The GPU queues everything this tab starts on the cluster may run on: a
    model Rank scores or Use this model serves (rank.js sends them), and the
    training job and the server of its finetune (job-monitor.js). A dropdown
@@ -485,7 +474,7 @@
     <div class="row">
       <div class="col-md-6 server-only">
         <div class="mb-3">
-          <label for="loraRank" class="form-label" title="Higher rank = more trainable parameters. Alpha is held at twice the rank, so the step size stays the same when you change it. Rank 0 trains the whole model instead of an adapter: on the mito affinity UNet it was faster per step and lower in memory than rank 64, and exports full weights (~3 GB) rather than a ~100 MB adapter. Switching between 0 and a LoRA rank needs a new job, not a restart.">LoRA Rank</label>
+          <label for="loraRank" class="form-label" title="The LoRA rank. Higher rank = more trainable parameters. Alpha is held at twice the rank, so the step size stays the same when you change it. Rank 0 trains the whole model instead of an adapter: on the mito affinity UNet it was faster per step and lower in memory than rank 64, and exports full weights (~3 GB) rather than a ~100 MB adapter. Switching between 0 and a LoRA rank needs a new job, not a restart.">Adapter size</label>
           <select id="loraRank" class="form-select">
             <option value="4">4 (Fast, lower capacity)</option>
             <option value="8">8 (Balanced)</option>
@@ -709,11 +698,11 @@
         <div class="mb-3">
           {% if mode == "browser" %}
           <label for="distillationLambda" class="form-label" title="Adds this weight times the mean squared distance of the model's logits from the starting model's, on the voxels the scope below picks (for the last layer, once good regions are marked, their unpainted voxels): what the paint does not ask to change stays as the model had it. 0.01 is a light hold; a head moves freely, so 0.1 to 1 holds it firmly. The whole network is held on the same tile it trains on, as the server holds it. distillation_lambda in a YAML and the CLI.">
-            Anchor to Original
+            Stay close to original
           </label>
           {% else %}
           <label for="distillationLambda" class="form-label" title="Keeps the model close to its original predictions. A little goes a long way: LoRA cannot move the model far to begin with, so a heavy weight mostly cancels the correction you are making. distillation_lambda in a YAML and the CLI.">
-            Anchor to Original
+            Stay close to original
           </label>
           {% endif %}
           <select id="distillationLambda" class="form-select">
@@ -810,15 +799,25 @@
   </div>
 </div>
 
+   </div>
+   <div class="modal-footer">
+     <div class="form-check me-auto">
+       <input class="form-check-input" type="checkbox" id="trainSkipReview">
+       <label class="form-check-label" for="trainSkipReview" title="Train starts at once, with the settings as they are; the gear under Train still opens them.">Don't show this before training</label>
+     </div>
+     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+     <button type="button" class="btn btn-primary" id="trainConfirmBtn">Train</button>
+   </div>
   </div>
-</details>
+ </div>
+</div>
   </div>
   <!-- Training Status Card (hidden initially) -->
 <div class="card mb-3" id="trainingStatusCard" style="display: none;">
   <div class="card-header d-flex justify-content-between align-items-center">
     <h5>Training Status</h5>
     <div>
-      <button type="button" class="btn btn-primary btn-sm me-2" id="restartJobBtn" style="display: none;"
+      <button type="button" class="btn btn-primary btn-sm me-2 d-none" id="restartJobBtn" style="display: none;"
               title="Train this job again, on the paint as it is now, with the Train settings as they are. Shift+R over the viewer does the same without asking first.">
         🔄 Train again
       </button>
@@ -1014,8 +1013,8 @@
   </div>
 </div>
 
-<!-- Live Training Logs Card -->
-<div class="card mb-3">
+<!-- Live Training Logs Card. stage-job: shown once a job exists. -->
+<div class="card mb-3 stage-job">
   <div class="card-header d-flex justify-content-between align-items-center">
     <h5>Training Logs</h5>
     <div class="form-check form-switch">
@@ -1038,8 +1037,24 @@
 </div>
 
   <details class="finetune-more remember-open mb-3" id="moreTools">
-    <summary>More tools</summary>
+    <summary>More</summary>
     <div class="finetune-more-body">
+  <!-- Output Path for Zarr Files. server-only: a path on the server's file
+       system; the browser keeps the paint in its own store. -->
+  <div class="mb-2 server-only">
+    <label for="outputPath" class="form-label">Paint folder</label>
+    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
+    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
+  </div>
+  {% if mode == "browser" %}
+  <div class="mb-2">
+    <span class="form-label d-block">Where the paint is kept</span>
+    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>More tools</em> has <em>Download paint (zarr)</em> to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
+  </div>
+  {% endif %}
+    <div class="mb-3 stage-not-start">
+      <button type="button" class="btn btn-outline-secondary" id="newPaintLayerBtn" title="Another new, empty layer to paint in, for the model picked. The paint so far stays in its own layer and folder.">New empty paint layer</button>
+    </div>
     <div class="mb-3">
       <label class="form-label fw-bold mb-1">Carry on with paint from before</label>
       <div class="d-flex align-items-center gap-2 flex-wrap">

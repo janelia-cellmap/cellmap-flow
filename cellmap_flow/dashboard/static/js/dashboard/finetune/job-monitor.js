@@ -24,6 +24,7 @@ import { createJobLog } from "./log-stream.js";
 import { createLossPlot } from "./loss-plot.js";
 import { initPublish } from "./publish.js";
 import { getAnswer, getAnswerIfFound, postAnswer } from "./requests.js";
+import { initTrainReview } from "./train-review.js";
 import { channelLabel, channelUnpicked, fillChannel } from "./training-form.js";
 
 // Shift+R on this page, as Neuroglancer reads it over the viewer
@@ -48,7 +49,7 @@ function isRestartKey(event) {
 // time.
 const LOSS_ROW = ["loss", (body) => body.loss_type + (body.margin !== undefined ? ` (margin=${body.margin})` : "")];
 const RATE_ROW = ["learning_rate", (body) => `${body.learning_rate} (${body.learning_rate_schedule})`];
-// The form's Anchor to Original and Anchor Where (distillation_lambda and
+// The form's Stay close to original and Anchor Where (distillation_lambda and
 // distillation_scope, as a YAML and the CLI name them).
 const DISTILLATION_ROW = ["anchor", (body) =>
   `${body.distillation_lambda} (${body.distillation_scope === "all" ? "all voxels" : "unpainted only"})`];
@@ -193,7 +194,11 @@ export function initJobMonitor({ picker, form, log }) {
 
   // Train button
   const startFinetuningBtn = document.getElementById("startFinetuningBtn");
+  const review = initTrainReview({ picker, train: () => startFinetuningBtn.click() });
   startFinetuningBtn.addEventListener("click", async function() {
+    // The first Train of a model shows what it will train with, in the
+    // settings dialog, whose own Train comes back here (train-review.js).
+    if (review.needed()) return;
     // Train again: the job is waiting for a restart, so the button restarts
     // it on the paint as it is now, as the card's own button and Shift+R do,
     // without the card button's confirm. A new job from the model as it was

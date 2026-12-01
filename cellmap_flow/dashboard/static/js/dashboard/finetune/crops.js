@@ -152,7 +152,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     paintError.hidden = !why;
   };
   // The folder the paint goes to, under the button (the server's page; the
-  // field itself is under Paint settings, which `change` opens). The field
+  // field itself is under More, which `change` opens). The field
   // says "change" when something other than typing fills it.
   const paintWhere = document.getElementById("paintWhere");
   if (paintWhere) {
@@ -162,7 +162,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     setTimeout(showWhere, 0);
     document.getElementById("paintWhereChange").addEventListener("click", (event) => {
       event.preventDefault();
-      document.getElementById("paintSettings").open = true;
+      document.getElementById("moreTools").open = true;
       outputPathInput.focus();
     });
   }

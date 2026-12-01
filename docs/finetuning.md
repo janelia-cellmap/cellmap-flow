@@ -55,13 +55,14 @@ This starts the dashboard with your dataset and model loaded into the Neuroglanc
 
 ## 2. Start painting
 
-Open the **Finetune** tab. It is one pane, in the order of the work: **1 Paint**, **2 Train**, each with its settings closed under it (*Paint settings*, *Train settings*), then *More tools* and *Which model to start from*.
+Open the **Finetune** tab. It is one pane, in the order of the work, and it shows what the moment takes: before there is paint, the model and **Start painting**; once there is a paint layer, the brush strip (which stays at the top of the panel as you scroll) and *Fill in this view*; **2 Train**; once a job exists, its status and logs; then *More* and *Which model to start from*.
 
 Click **Start painting**. That is all it takes to begin:
 
 - **Model** is the model to finetune; it is already picked when one is running.
-- **Paint settings**, under the button, has *Model details* (its sizes) and **Keep the paint in**: the folder the paint and the finetuned models go to. It is filled in with the folder you used last, or the first time with `~/cellmap_flow_finetune`; change it to keep them elsewhere. The training job reads it, so it has to be on a file system the cluster sees.
-- The click makes an empty annotation volume over the whole dataset (a sparse zarr, where each chunk maps to one training sample), starts a MinIO server to serve it to Neuroglancer, adds it to the viewer as the layer `annotation_vol-XXXX`, and readies the brush on **Object**.
+- **Paint is kept in**, under the button, names the folder the paint and the finetuned models go to: the folder you used last, or the first time `~/cellmap_flow_finetune`. *change* opens **Paint folder** under *More*. The training job reads it, so it has to be on a file system the cluster sees.
+- **or continue earlier paint** opens the list of earlier sessions instead (see below).
+- The click makes an empty annotation volume over the whole dataset (a sparse zarr, where each chunk maps to one training sample), starts a MinIO server to serve it to Neuroglancer, adds it to the viewer as the layer `annotation_vol-XXXX`, and readies the brush on **Object**. **Start painting** then makes way for the brush strip; *More* has **New empty paint layer** for another.
 
 Its labels are uint8 (ids up to 255), or uint16 (up to 65,535) for an instance model (affinities, Cellpose), whose seeds can hold hundreds of objects. A volume made before keeps its type: make a new one if a seed says its objects do not fit.
 
@@ -72,7 +73,7 @@ You can paint before choosing a model. With no model loaded, a **Voxel size (nm)
 If you already have a prior annotation session:
 
 1. Set **Keep the paint in** to the root directory where you want the resumed session to be created.
-2. Open **More tools** and click **Resume Existing Volume**.
+2. Open **More** and click **Resume Existing Volume**.
 3. In the modal, scan the directory containing existing timestamped finetuning sessions.
 4. Select a session and click **Load Selected**.
 
@@ -80,22 +81,22 @@ This copies the chosen session's volume, the one it trains on, and its good regi
 
 ### Save annotations to disk
 
-While you are painting in Neuroglancer, edits are served through MinIO. **Save Annotations to Disk**, under *More tools*, syncs those in-progress annotations back to local storage; **Train** does it for you before it starts, so you need it only to have the paint on disk at another time.
+While you are painting in Neuroglancer, edits are served through MinIO. **Save Annotations to Disk**, under *More*, syncs those in-progress annotations back to local storage; **Train** does it for you before it starts, so you need it only to have the paint on disk at another time.
 
 Painted regions are also shown in the viewer as bounding boxes through the `annotated_regions` layer.
 
 
 ## 3. Paint
 
-Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases. **Fill**, beside **Brush** under the three buttons, fills an enclosed region on a Ctrl+click instead (with the brush, Ctrl+right-click does the same).
+Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases, and so does the brush with **Erase** picked. **Fill**, beside **Brush** under the three buttons, fills an enclosed region on a Ctrl+click instead (with the brush, Ctrl+right-click does the same).
 
-What the brush paints is chosen with the three buttons under **Start painting**:
+What the brush paints is chosen with the buttons of the brush strip:
 
 - **Object**: the structure you want the model to find.
 - **Background**: what is not the structure. The model needs both, and a few strokes of each are enough to start.
-- **New object**: a separate object, with an id of its own. For a model that tells objects apart (affinities, Cellpose), two objects that touch need two ids; any other model reads every object id as the structure.
+- **+ Object**: a separate object, with an id of its own. For a model that tells objects apart (affinities, Cellpose), two objects that touch need two ids; any other model reads every object id as the structure.
 
-Under them are the brush's **Size** (its radius in voxels), its shape (**Disk** paints in the slice on screen, **Sphere** through the slices around it too), and **Undo** and **Redo**.
+Under them are the brush's **Size** (its radius in voxels), **Undo** and **Redo**; *More brush options* has the **Id** painted (to go back to an object painted before) and the brush's shape (**Disk** paints in the slice on screen, **Sphere** through the slices around it too). A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
 
 The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 
@@ -113,15 +114,15 @@ The buttons are a shortcut to what the layer's **Draw** tab in the viewer has, a
 ### How the labels are read
 
 - A model with one target (a semantic model) reads **1** as background and every id from **2** up as the structure.
-- For **affinities models**, paint each object with its own id (*New object*). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
+- For **affinities models**, paint each object with its own id (*+ Object*). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
 - For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own id, whole within the slice you paint it in, and background too. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
 - **0**, unpainted, is excluded from the loss during training.
 
-The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under the brush, in **Patch on screen**; *Label it* is open at first.
+The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under the brush, in **Fill in this view**, closed until you open it.
 
 ### Label the patch on screen in one click
 
-The **Patch on screen** panel acts on a box centred where the viewer looks: one model output patch, unless *Box (voxels)* under *Seed, split and box settings* says otherwise, or with *Field of view* ticked, what the viewer's panel shows. Every button fills or changes only that box, keeps what you painted, and re-reads the paint layer afterwards.
+The **Fill in this view** panel acts on a box centred where the viewer looks: one model output patch, unless *Box (voxels)* under *Seed, split and box settings* says otherwise, or with *Field of view* ticked, what the viewer's panel shows. Every button fills or changes only that box, keeps what you painted, and re-reads the paint layer afterwards.
 
 - **Seed from Prediction** copies the prediction of the model picked in *Prediction from* (default: the volume model's latest finetune, else that model) into the unpainted voxels: an id per object (2 and up), background 1. Then fix it with the brush; that is much quicker than painting objects from nothing. An object you already painted part of keeps your id.
 - **Fit to Paint** scores the model picked in *Prediction from* on what you have painted and sets the threshold that fits your paint best, and the input window when stretching the raw fits it clearly better (see [Which model to start from](#which-model-to-start-from)). A line under the buttons says what it set. Nothing is painted, and no volume is made.
@@ -159,7 +160,7 @@ The **AI annotate** panel sends one 2D plane around the point under the mouse (*
 
 Click **Train**, under **2 Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button with the loss plot and the live log below it; if a job fails, the card says why.
 
-The defaults are a good start. What the job trains with is under **Train settings**, closed until you open it, and described below.
+The defaults are a good start, and the line under the button says what they are ("20 epochs · rate 0.0001 · LoRA 64 · margin loss"). The first **Train** of a model opens the **Train settings** dialog to show them, with its own **Train** to go ahead; after that, Train, Train again and Shift+R start at once. **Settings**, beside the line, opens the dialog at any time, and *Don't show this before training* stops it opening by itself. The dialog shows the settings changed most; its **Advanced** switch shows the rest. They are described below.
 
 ### Which model to start from
 
@@ -185,17 +186,17 @@ Only the running ones and the ones added by hand start ticked, in both modes. On
 |---|---|
 | **Channel** | Shown for a model with several output channels that trains one at a time (not an affinity or Cellpose model, whose channels each have a target of their own): the channel your paint is for, such as *mito* of `fly_organelles`' eight. Left on *Best match for your paint*, Train first scores the model on your paint as *Which model to start from* does and trains the channel that matches best, saying which in the log; a ranking or *Fit to Paint* fills it in the same way, and *Use this model* sets it. A channel you pick is never changed. (A job sent with no channel is refused: one target on every channel taught each of them your paint.) That channel learns the paint, and every other one is held to what the model predicted before, on every voxel, so channels that were good stay so; the training log gives how far they moved (*other channels*). *Seed from Prediction* reads the same channel. |
 | **Checkpoint Path** | (Optional, Advanced) Override the base model checkpoint to finetune from. Leave empty to auto-detect from the model configuration or script. |
-| **LoRA Rank** | Controls the number of trainable parameters. The UI exposes `4`, `8`, `16`, `64` and `0`. Higher rank = more capacity and more memory use; `0` is a full finetune (every parameter, no adapter). Only the ranks the selected model can take are offered (see [Which models can be finetuned](#which-models-can-be-finetuned)). |
+| **Adapter size** (the LoRA rank) | Controls the number of trainable parameters. The UI exposes `4`, `8`, `16`, `64` and `0`. Higher rank = more capacity and more memory use; `0` is a full finetune (every parameter, no adapter). Only the ranks the selected model can take are offered (see [Which models can be finetuned](#which-models-can-be-finetuned)). |
 | **Number of Epochs** | How many passes over the training data. The UI currently defaults to `20`. |
 | **Batch Size** | Number of samples per training step. The UI currently exposes `1`, `2`, `4`, `8`, `16`, and `32`. Higher = faster but uses more GPU memory. |
 | **Learning Rate** | The step size a run starts at. Type any number above 0 (`1e-4`, `0.0003`) or pick a preset beside the field: `1e-7` through `1e-1` on the server, `1e-4` the default (in the browser, `1e-2` for the last layer and `1e-4` for the whole network). With *Ease down to a tenth over the run* ticked beside it (the default), a run eases it down along half a cosine to a tenth of it at its last step (`LEARNING_RATE_FLOOR` in `finetune/options.py`), so it takes big steps while the model is far from your paint and small ones once it is close; unticked, every step takes the rate as typed, for a run you steer yourself by restarting it at a smaller rate. That is the setting `learning_rate_schedule`, `cosine` or `constant` (`--learning-rate-schedule` on the command line). The run's log says which at its start (*Learning rate: 1e-4, cosine to 1e-5 over 40 steps*, or *1e-4, constant over 40 steps*), and TensorBoard's `train/lr` follows it. A restart starts at its rate again, with the box as the form has it then. |
 | **Loss Function** | The training objective. The current UI exposes **Margin**, **MSE**, **BCE**, **Dice**, and **Combined (Dice + BCE)**. **Margin** is the default and is generally the best fit for sparse scribble-style annotations. |
 | **Margin** | Only used when **Loss Function** is set to **Margin**. Controls how strict the margin loss is; smaller values provide more learning signal, while larger values create a wider no-gradient band. A distance model on scribbles uses neither (see [below](#distance-models-on-scribbles)). |
-| **Anchor to Original** | Keeps the finetuned model close to the original model's predictions (`distillation_lambda` in a YAML and the CLI). The UI currently exposes `0`, `0.01`, `0.05`, `0.1`, `0.2`, `0.5`, `1.0`, `2.0`, `5.0`, and `10.0`, with `0.01` as the current default. Set to `0` to disable distillation. |
+| **Stay close to original** | Keeps the finetuned model close to the original model's predictions (`distillation_lambda` in a YAML and the CLI). The UI currently exposes `0`, `0.01`, `0.05`, `0.1`, `0.2`, `0.5`, `1.0`, `2.0`, `5.0`, and `10.0`, with `0.01` as the current default. Set to `0` to disable distillation. |
 | **Anchor Where** | (Advanced) Where the anchor holds — **Unpainted voxels only** or **All voxels** (`distillation_scope`: `unlabeled` or `all`). |
 | **Label Smoothing** | Softens hard `0/1` targets. Useful when annotations are noisy; set to `0` if you want sharp targets. |
 | **Balance fg/bg classes** | Weights foreground and background equally in the loss regardless of how much of each you've annotated. Prevents the model from overpredicting whichever class dominates the scribbles. |
-| **GPU Queues** | At the top of the Train settings: the GPU queues the training job may run on, and the models *Rank* starts for their scores and *Use this model* serves, all ticked at first. It goes to the one with the most free GPUs, and moves to the next one ticked if it has not started in 3 minutes (unless *Move a job that has not started* is off in the Models tab's Server Configuration). |
+| **GPU Queues** | Under *Advanced* in the Train settings: the GPU queues the training job may run on, and the models *Rank* starts for their scores and *Use this model* serves, all ticked at first. It goes to the one with the most free GPUs, and moves to the next one ticked if it has not started in 3 minutes (unless *Move a job that has not started* is off in the Models tab's Server Configuration). |
 | **Auto-load model after training** | When checked, the finetuned model will automatically start an inference server and be added to the Neuroglancer viewer once training completes. |
 
 ### Which models can be finetuned
@@ -237,7 +238,7 @@ The bounds are computed on each training patch, so near its edges they are loose
 After looking at the finetuned model's predictions in Neuroglancer:
 
 1. Paint where it is still wrong, or correct what you painted.
-2. Click **Train again**: the Train button reads that once the job is waiting. It retrains on the same GPU on the paint as it is now, without submitting a new job, and without asking first. The Training Status card's own **Train again** does the same after a confirmation that lists the settings.
+2. Click **Train again**: the Train button reads that once the job is waiting. It retrains on the same GPU on the paint as it is now, without submitting a new job, and without asking first.
 3. Change the Train settings (epochs, learning rate, loss, etc.) before the click if you want to.
 
 Or, without leaving the viewer, press **Shift+R** over it once the job is waiting for a restart: it does what **Train again** does. The press reaches the dashboard's page at its next status check, so within 3 seconds, and only while the page is open; Neuroglancer's status bar says what it is doing, then how the restart went, and says why not when there is nothing to restart.
