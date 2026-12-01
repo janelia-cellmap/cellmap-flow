@@ -59,7 +59,11 @@
     <div id="paintError" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden></div>
     {# Where the paint goes, in sight before the click; changed under More. The browser keeps it in the page's own store. #}
     {% if mode != "browser" %}
-    <div class="form-text text-muted d-block mt-1">Paint is kept in <code id="paintWhere"></code> <a href="#moreTools" id="paintWhereChange">change</a></div>
+    <div class="finetune-note mt-2">
+      <span class="text-nowrap">Saved to</span>
+      <span class="finetune-path" id="paintWhere"></span>
+      <a href="#moreTools" class="finetune-quiet" id="paintWhereChange">Change</a>
+    </div>
     {% endif %}
     {# With no model loaded, Start painting paints on the raw's own grid at this
        voxel size (finetune/volume-grid.js shows the row only then); the
@@ -74,7 +78,7 @@
       </div>
       <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Train</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Which model to start from</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
     </div>
-    <div class="form-text d-block mt-1"><a href="#" id="resumePaintLink" title="Copy and continue the paint of an earlier session.">or continue earlier paint</a></div>
+    <div class="finetune-note mt-1"><a href="#" class="finetune-quiet" id="resumePaintLink" title="Copy and continue the paint of an earlier session.">Continue earlier paint instead</a></div>
   </div>
 
   {# What the brush paints (finetune/brush.js): each button sets the paint
@@ -360,22 +364,18 @@
      (moved here from the training half by id; job-monitor.js). #}
   <h5 class="finetune-step"><span class="finetune-step-number">2</span> Train</h5>
   <div class="mb-3" id="trainStep">
-    <div class="d-grid gap-2">
-      <button type="button" class="btn btn-primary btn-lg" id="startFinetuningBtn">
+    {# Train, with the gear to its settings beside it and, under them, what
+       it will train with (train-review.js). job-monitor.js's restartFromKey;
+       the server's routes/finetune/restart_key.py and the browser's
+       web/src/backend/routes/finetune.ts bind the key over the viewer. #}
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-primary btn-lg flex-grow-1" id="startFinetuningBtn"
+              title="Trains the model on your paint and shows the result as a new layer. Then paint where it is still wrong and click Train again, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under Train settings, below; the defaults are a good start.">
         Train
       </button>
+      <button type="button" class="btn btn-outline-secondary btn-lg" id="trainSettingsBtn" title="Train settings" aria-label="Train settings">&#9881;</button>
     </div>
-    {# job-monitor.js's restartFromKey; the server's routes/finetune/restart_key.py
-       and the browser's web/src/backend/routes/finetune.ts bind the key over the viewer. #}
-    {# What Train will train with, and the gear to change it (train-review.js). #}
-    <div class="d-flex align-items-center justify-content-between gap-2 mt-1" id="trainSummary">
-      <span class="form-text m-0" id="trainSummaryText"></span>
-      <button type="button" class="btn btn-link btn-sm p-0 text-nowrap" id="trainSettingsBtn" title="The settings Train trains with.">&#9881; Settings</button>
-    </div>
-    <div class="form-text text-muted d-block mt-1">
-      Trains the model on your paint and shows the result as a new layer.
-      <details class="more"><summary aria-label="More">i</summary><span class="more-body">Then paint where it is still wrong and click <em>Train again</em>, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under <em>Train settings</em>, below; the defaults are a good start.</span></details>
-    </div>
+    <div class="finetune-note mt-2" id="trainSummary"><span id="trainSummaryText"></span></div>
   </div>
 {# The Train settings, in a dialog over the page: the gear under Train opens
    it, and so does the first Train of a model, as the question "train with

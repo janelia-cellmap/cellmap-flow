@@ -156,7 +156,16 @@ export function initCrops({ log, picker, form, grid, brushes }) {
   // says "change" when something other than typing fills it.
   const paintWhere = document.getElementById("paintWhere");
   if (paintWhere) {
-    const showWhere = () => { paintWhere.textContent = outputPathInput.value.trim() || "(no folder yet)"; };
+    // The folder's last two names (its last, when they are long), its whole
+    // path on hover: a path of the
+    // cluster's is longer than the panel is wide.
+    const showWhere = () => {
+      const path = outputPathInput.value.trim();
+      const names = path.split("/").filter(Boolean);
+      const tail = names.slice(-2).join("/");
+      paintWhere.textContent = !path ? "no folder yet" : names.length <= 2 ? path : `…/${tail.length <= 26 ? tail : names[names.length - 1]}`;
+      paintWhere.title = path;
+    };
     outputPathInput.addEventListener("input", showWhere);
     outputPathInput.addEventListener("change", showWhere);
     setTimeout(showWhere, 0);
