@@ -1083,6 +1083,30 @@ details.more > .more-body {
   background: var(--bg-base);
 }
 
+/* And on one row, whatever the column's width: each tab takes its share of
+   the row (the longer its name, the more), with less room at its sides than
+   a tab elsewhere, and a row still too narrow for them scrolls sideways
+   rather than putting the last tab on a row of its own. */
+#myTab {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+#myTab::-webkit-scrollbar {
+  display: none;
+}
+#myTab .nav-item {
+  flex: 1 1 auto;
+}
+#myTab .nav-link {
+  width: 100%;
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+  text-align: center;
+}
+
 /* Under them, the open tab's own bars stay too: the Models tab's Submit bar,
    the Processing tab's Apply bar and its Input normalization /
    Postprocessing tabs. Each
@@ -1276,4 +1300,13 @@ details.more > .more-body {
 }
 .finetune-quiet:hover {
   color: var(--accent);
+}
+
+/* Five tabs (the browser mode's, with Save predictions) are set smaller to
+   fit the same row. */
+#myTab:has(.nav-item:nth-child(5)) .nav-link {
+  font-size: 13px;
+  letter-spacing: 0;
+  padding-left: 4px;
+  padding-right: 4px;
 }
