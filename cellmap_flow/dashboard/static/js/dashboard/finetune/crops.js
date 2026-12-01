@@ -152,7 +152,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     paintError.hidden = !why;
   };
   // The folder the paint goes to, under the button (the server's page; the
-  // field itself is under More, which `change` opens). The field
+  // field itself shows under it on Change). The field
   // says "change" when something other than typing fills it.
   const paintWhere = document.getElementById("paintWhere");
   if (paintWhere) {
@@ -171,8 +171,11 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     setTimeout(showWhere, 0);
     document.getElementById("paintWhereChange").addEventListener("click", (event) => {
       event.preventDefault();
-      document.getElementById("moreTools").open = true;
-      outputPathInput.focus();
+      const edit = document.getElementById("paintFolderEdit");
+      edit.hidden = !edit.hidden;
+      event.currentTarget.setAttribute("aria-expanded", String(!edit.hidden));
+      event.currentTarget.textContent = edit.hidden ? "Change" : "Done";
+      if (!edit.hidden) outputPathInput.focus();
     });
   }
   const made = (ok) => document.dispatchEvent(new CustomEvent(VOLUME_CREATED, { detail: { ok } }));
@@ -193,7 +196,9 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     // no path to ask for (the field is hidden), and none is sent.
     const outputPath = browser ? "" : outputPathInput.value.trim();
     if (!outputPath && !browser) {
-      alert("Please name a folder to keep the paint in");
+      document.getElementById("paintFolderEdit").hidden = false;
+      outputPathInput.focus();
+      refused("Name a folder to keep the paint in, then click Start painting.");
       made(false);
       return;
     }

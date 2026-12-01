@@ -57,14 +57,21 @@
     {# Why Start painting made nothing, said where it was clicked (the Log at
        the foot of the tab has it too, out of sight). #}
     <div id="paintError" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden></div>
-    {# Where the paint goes, in sight before the click; changed under More. The browser keeps it in the page's own store. #}
+    {# Where the paint goes, in sight before the click; Change opens the field under it. The browser keeps it in the page's own store. #}
     {% if mode != "browser" %}
     <div class="finetune-note mt-2">
       <span class="text-nowrap">Saved to</span>
       <span class="finetune-path" id="paintWhere"></span>
-      <a href="#moreTools" class="finetune-quiet" id="paintWhereChange">Change</a>
+      <a href="#" class="finetune-quiet" id="paintWhereChange" aria-controls="paintFolderEdit" aria-expanded="false">Change</a>
     </div>
     {% endif %}
+    {# The folder itself, typed where Change was clicked. server-only: a path
+       on the server's file system; the browser keeps the paint in its own
+       store, and its page has the field only for the scripts that read it. #}
+    <div class="mt-2 server-only" id="paintFolderEdit" hidden>
+    <input type="text" class="form-control form-control-sm" id="outputPath" aria-label="Paint folder" placeholder="/path/to/output/directory">
+    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
+    </div>
     {# With no model loaded, Start painting paints on the raw's own grid at this
        voxel size (finetune/volume-grid.js shows the row only then); the
        raw's levels are offered, and any size can be typed. #}
@@ -1039,13 +1046,6 @@
   <details class="finetune-more remember-open mb-3" id="moreTools">
     <summary>More</summary>
     <div class="finetune-more-body">
-  <!-- Output Path for Zarr Files. server-only: a path on the server's file
-       system; the browser keeps the paint in its own store. -->
-  <div class="mb-2 server-only">
-    <label for="outputPath" class="form-label">Paint folder</label>
-    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
-    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
-  </div>
   {% if mode == "browser" %}
   <div class="mb-2">
     <span class="form-label d-block">Where the paint is kept</span>
