@@ -145,6 +145,27 @@ export function initCrops({ log, picker, form, grid, brushes }) {
   // model later copies onto a model's grid to train.
   const createVolumeBtn = document.getElementById("createVolumeBtn");
   // What the click came to, for what offered it (requests.js offerNewVolume).
+  // Why Start painting made nothing, under the button; "" clears it.
+  const paintError = document.getElementById("paintError");
+  const refused = (why) => {
+    paintError.textContent = why;
+    paintError.hidden = !why;
+  };
+  // The folder the paint goes to, under the button (the server's page; the
+  // field itself is under Paint settings, which `change` opens). The field
+  // says "change" when something other than typing fills it.
+  const paintWhere = document.getElementById("paintWhere");
+  if (paintWhere) {
+    const showWhere = () => { paintWhere.textContent = outputPathInput.value.trim() || "(no folder yet)"; };
+    outputPathInput.addEventListener("input", showWhere);
+    outputPathInput.addEventListener("change", showWhere);
+    setTimeout(showWhere, 0);
+    document.getElementById("paintWhereChange").addEventListener("click", (event) => {
+      event.preventDefault();
+      document.getElementById("paintSettings").open = true;
+      outputPathInput.focus();
+    });
+  }
   const made = (ok) => document.dispatchEvent(new CustomEvent(VOLUME_CREATED, { detail: { ok } }));
   createVolumeBtn.addEventListener("click", function() {
     const selectedModel = picker.selected();
@@ -168,6 +189,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
       return;
     }
 
+    refused("");
     setBusy(createVolumeBtn, true, "Creating...");
     log.add(selectedModel
       ? `Creating annotation volume for full dataset...`
@@ -211,11 +233,13 @@ export function initCrops({ log, picker, form, grid, brushes }) {
           addToViewer(data.volume_id, data.neuroglancer_url);
         } else {
           log.add(`✗ Error: ${data.error}`);
+          refused(`Nothing was made: ${data.error}`);
         }
         made(data.success);
       })
       .catch(err => {
         log.add(`✗ Error: ${err}`);
+        refused(`Nothing was made: ${err}`);
         console.error(err);
         made(false);
       })

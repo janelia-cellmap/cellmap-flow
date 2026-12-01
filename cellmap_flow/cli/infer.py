@@ -111,6 +111,12 @@ def create_dynamic_command(cli_name: str, config_class: Type[ModelConfig]):
             click.echo("Server check passed")
             return
         agree_to_install([model_config])
+        # The dashboard's own record of the model, as `yaml` and `add` keep
+        # it: without it the Finetune tab lists the model (its job runs) and
+        # then refuses to paint for it or train it ("No models loaded").
+        from cellmap_flow.dashboard.state import get_session
+
+        get_session().models_config = [model_config]
         # Ctrl+C or SIGTERM from here on kills the job this starts.
         install_cleanup_handlers()
         try:

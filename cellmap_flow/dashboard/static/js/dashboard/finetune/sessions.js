@@ -127,6 +127,7 @@ export function initSessions({ log, addToViewer, volumeReady }) {
       outputPath = existingBrowseRoot.value.trim();
       if (outputPath) {
         outputPathInput.value = outputPath;
+        outputPathInput.dispatchEvent(new Event("change"));
       }
     }
     if (!sessionPath || (!outputPath && !browser)) return;

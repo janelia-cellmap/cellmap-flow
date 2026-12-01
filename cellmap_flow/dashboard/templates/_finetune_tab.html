@@ -55,6 +55,14 @@
         Start painting
       </button>
     </div>
+    {# Why Start painting made nothing, said where it was clicked (the Log at
+       the foot of the tab has it too, out of sight). #}
+    <div id="paintError" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden></div>
+    {# Where the paint goes, in sight before the click; changed under Paint
+       settings. The browser keeps it in the page's own store. #}
+    {% if mode != "browser" %}
+    <div class="form-text text-muted d-block mt-1">Paint is kept in <code id="paintWhere"></code> <a href="#paintSettings" id="paintWhereChange">change</a></div>
+    {% endif %}
     {# With no model loaded, Start painting paints on the raw's own grid at this
        voxel size (finetune/volume-grid.js shows the row only then); the
        raw's levels are offered, and any size can be typed. #}
