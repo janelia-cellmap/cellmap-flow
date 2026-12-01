@@ -79,34 +79,6 @@
     <div class="form-text text-muted d-block mt-1">Makes a new, empty layer to paint in and readies the brush. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The layer covers the whole dataset; only what you paint is trained on. To carry on with paint from before, see <em>More tools</em>.</span></details></div>
   </div>
 
-  {# The Paint settings: where the paint goes and what it is laid on. Closed
-     at first, as the Train settings are under Train: Start painting works
-     with them as they are (the folder is filled in). #}
-  <details class="finetune-more remember-open mb-3" id="paintSettings">
-    <summary>Paint settings</summary>
-    <div class="finetune-more-body">
-  <!-- Model Info Display -->
-  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
-    <summary>Model details</summary>
-    <div id="modelInfoContent"></div>
-  </details>
-
-  <!-- Output Path for Zarr Files. server-only: a path on the server's file
-       system; the browser keeps the paint in its own store. -->
-  <div class="mb-2 server-only">
-    <label for="outputPath" class="form-label">Keep the paint in</label>
-    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
-    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
-  </div>
-  {% if mode == "browser" %}
-  <div class="mb-2">
-    <span class="form-label d-block">Where the paint is kept</span>
-    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>More tools</em> has <em>Download paint (zarr)</em> to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
-  </div>
-  {% endif %}
-    </div>
-  </details>
-
   {# What the brush paints (finetune/brush.js): each button sets the paint
      layer's value and arms the brush in the viewer, through
      lib/viewer-bridge.js. Hidden until the viewer has a layer to paint in. #}
@@ -149,6 +121,261 @@
     <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill</em> fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
   </div>
 
+  {# Under the brush, in the order they are reached for: the shortcuts for
+     the patch on screen (a seed from the prediction, all background, the AI,
+     good regions), then the Paint settings, which Start painting works
+     without. #}
+  <!-- The patch on screen: one-click labels, AI-assisted annotation, and good
+       regions (rehearsal anchors). All three run in both modes: the browser
+       mode answers their routes in the page (web/src/backend/routes/
+       view-labels.ts, its seeds from the models served in the page;
+       web/src/ai-annotate; good-regions.ts, the regions kept with the volume
+       and anchoring the head's distillation), and Label it's Undo takes back
+       an accepted AI annotation in both. What only the browser's AI panel has
+       (the credentials, a typed model id) is in browser-only blocks. Fit to
+       Paint (rank.js) scores the model Prediction from names on the paint,
+       as Which model to start from does, and sets its threshold and input
+       window; the line under the buttons says what it, or Use this model,
+       set, and the threshold's label marks a threshold the ranking set. -->
+  <div class="patch-tools mb-3">
+    <div class="patch-tools-title">Patch on screen</div>
+
+    <details class="patch-tools-group patch-tools-section" id="labelItSection" open>
+      <summary><span class="patch-tools-label">Label it</span></summary>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <label class="text-muted mb-0 text-nowrap" for="seedModel" style="font-size: 0.85rem;">Prediction from</label>
+        <select class="form-select form-select-sm" id="seedModel"
+                title="{% if mode == "browser" %}Whose prediction Seed from Prediction copies into the patch: any model served on the Models tab, a model finetuned in this browser among them. Default: the latest finetune of the model the volume is for, else that model.{% else %}Whose prediction Seed from Prediction copies into the patch: the model the volume is for, or one of its finetuned iterations, whichever has a server running. Default: the latest finetune.{% endif %}"></select>
+      </div>
+      <div class="patch-tools-grid">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="seedViewBtn"
+                title="Fills the unpainted voxels of the patch from the chosen model's prediction, segmented by the settings' method (thresholded at the model's decision boundary unless they say otherwise): an id per object, background 1. Your strokes are kept. Then fix it with the brush. The viewer reloads to show it.">
+          Seed from Prediction
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="fitToPaintBtn"
+                title="Scores the model chosen in Prediction from on your paint, as Which model to start from does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
+          Fit to Paint
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="backgroundViewBtn"
+                title="Labels every unpainted voxel of the patch background (1), for a region of false positives. Your strokes are kept. The viewer reloads to show it.">
+          All Background
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="undoViewLabelsBtn" disabled
+                title="Takes back the last Seed, All Background, Split or accepted AI annotation (up to 10): the patch goes back to what it held before. Voxels you have painted since are kept.">
+          Undo
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="splitObjectsBtn"
+                title="Gives each connected object in the patch an id of its own, by the settings' connectivity. To split a merged object, paint a background wall through it in every slice it spans (in one slice, with Per z slice), then click: the two sides get their own ids. A stroke joining two objects merges them into one id. The viewer reloads to show it.">
+          Split Objects
+        </button>
+      </div>
+      <small class="d-block mt-1" id="fitToPaintStatus" role="status" hidden></small>
+      <details class="patch-tools-settings" id="seedSettings">
+        <summary>Seed, split and box settings</summary>
+        <div class="d-flex align-items-center gap-2 mt-2">
+          <label class="mb-0 text-nowrap" for="seedMethod">Method</label>
+          <select class="form-select form-select-sm" id="seedMethod"
+                  title="How Seed from Prediction makes objects of the prediction. The methods that fit the chosen model come first; the others are greyed out, saying what they need."></select>
+        </div>
+        <small class="text-muted d-block mt-1" id="seedMethodHint"></small>
+        <div class="patch-tools-fields">
+          <label for="seedBox">Box (voxels)</label>
+          <input type="text" class="form-control form-control-sm" id="seedBox" placeholder="one patch" inputmode="numeric"
+                 title="The box Seed from Prediction, All Background and Split Objects cover, centred where you look: z, y, x annotation voxels, or one number for all three. Any size: the model still reads its whole input around it. Smaller is less to check and fix (Cellpose's patch can hold hundreds of objects), and the unpainted voxels around it are left out of training. Blank: one model output patch, the size shown. With Field of view, only its depth along the axis the panel looks along counts (one number: that depth); blank is the slice on screen.">
+          <label for="seedFieldOfView">Field of view</label>
+          <input type="checkbox" class="form-check-input" id="seedFieldOfView"
+                 title="Seed from Prediction, All Background and Split Objects cover what the viewer's panel shows, at the zoom you see, rather than a box around its centre: in the four-panel layout the top-left panel, the one AI annotate reads. One slice deep, the slice on screen, unless Box gives a depth; one slice deep, a wall painted in that slice is enough for Split Objects. A view too large to label is refused, saying how far to zoom in.">
+          <label for="seedThreshold">Threshold
+            <span class="badge bg-info ms-1" id="seedThresholdByRanking" hidden
+                  title="Fit to Paint or Use this model set this threshold: the one that fits your paint best. Changing it takes the mark away.">set by ranking</span></label>
+          <input type="number" class="form-control form-control-sm" id="seedThreshold" min="0" max="1" step="0.05"
+                 placeholder="model's"
+                 title="Probability above which the prediction counts as foreground, 0 to 1. Blank: the model's own decision boundary (0.5 for a probability, 0 for a signed distance). Higher keeps only confident voxels.">
+          <label for="seedMinSize">Min object (voxels)</label>
+          <input type="number" class="form-control form-control-sm" id="seedMinSize" min="0" step="1" value="0"
+                 title="Objects of fewer voxels than this become background: specks the threshold lets through.">
+          <label for="seedConnectivity">Connectivity</label>
+          <select class="form-select form-select-sm" id="seedConnectivity"
+                  title="Which neighbouring voxels touch, for Seed's objects and for Split Objects. Faces (6 neighbours, the default): a one-voxel background wall cuts an object. Edges (18) and all (26) join voxels that touch only along an edge or at a corner, so a diagonal wall no longer cuts.">
+            <option value="1">faces</option>
+            <option value="2">+ edges</option>
+            <option value="3">all</option>
+          </select>
+          <label for="seedPerSlice">Per z slice</label>
+          <input type="checkbox" class="form-check-input" id="seedPerSlice"
+                 title="Objects are found in each z slice on its own, in 2D: every slice of an object gets its own id. For objects annotated or segmented slice by slice (Cellpose). For Split Objects, a wall painted in one slice then splits that slice.">
+        </div>
+      </details>
+    </details>
+
+    <!-- AI-assisted annotation: a hosted model labels one plane, reviewed before
+         it is written (ai-annotate.js), and taken back by Label it's Undo. In
+         both modes: the browser mode answers its routes in the page
+         (web/src/ai-annotate); the credentials block and the typed model id
+         below are its alone. -->
+    <details class="patch-tools-group patch-tools-section ai-annotate" id="aiAnnotatePanel">
+        <summary>
+          <span class="patch-tools-label">AI-assisted annotation</span>
+          <span class="ai-annotate-summary-status" id="aiAnnotateSummaryStatus"></span>
+        </summary>
+
+        <div class="small text-muted mt-2" id="aiAnnotateDisabled" hidden>
+          <span id="aiAnnotateDisabledReason">Checking whether it is enabled...</span>
+          <a href="https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/ai_annotate.md"
+             target="_blank" rel="noopener noreferrer">How to turn it on</a>
+        </div>
+
+        <div id="aiAnnotateControls" hidden>
+          <div class="patch-tools-fields ai-annotate-fields">
+            <label for="aiAnnotateProvider">Provider</label>
+            <select class="form-select form-select-sm" id="aiAnnotateProvider"
+                    title="{% if mode == "browser" %}Where the plane is sent: Vertex AI with a Google Cloud project and an access token, Google's Gemini API with an API key, or the fake provider, which runs in this browser and sends nothing.{% else %}Where the plane is sent. Only the providers in the server's AI-annotate configuration are listed.{% endif %}"></select>
+            <label for="aiAnnotateModel">Model</label>
+            <select class="form-select form-select-sm" id="aiAnnotateModel"
+                    title="{% if mode == "browser" %}The provider's image models. The Gemini API's are listed once a key is pasted; Other… takes a model id that is not listed.{% else %}The provider's models that the server's configuration allows.{% endif %}"></select>
+            {# Browser mode only: the model id typed under Other…, a row of the
+               grid to itself. ai-annotate.js adds the Other… entry and shows this. #}
+            {% if mode == "browser" %}
+            <input type="text" class="form-control form-control-sm" id="aiAnnotateModelName" maxlength="200" autocomplete="off" spellcheck="false"
+                   placeholder="Model id, e.g. gemini-3-pro-image" style="grid-column: 1 / -1;" hidden
+                   title="The id of a model the list does not have, as Google names it (without models/).">
+            {% endif %}
+            <label for="aiAnnotateLabel">Label</label>
+            <select class="form-select form-select-sm" id="aiAnnotateLabel"
+                    title="The structure the model is asked to paint. Its prompt is filled in below."></select>
+          </div>
+          <input type="text" class="form-control form-control-sm mt-1" id="aiAnnotateLabelName" maxlength="100"
+                 placeholder="Name of the structure, e.g. lipid droplet" hidden>
+
+          <div class="d-flex align-items-baseline justify-content-between mt-2">
+            <label class="text-muted mb-0" for="aiAnnotatePrompt" style="font-size: 0.85rem;">Prompt (optional to edit)</label>
+            <button type="button" class="btn btn-link btn-sm p-0" id="aiAnnotatePromptReset" hidden>Reset to default</button>
+          </div>
+          <textarea class="form-control form-control-sm" id="aiAnnotatePrompt" rows="3" maxlength="4000"
+                    title="Sent to the model with the plane. The default suits most datasets; EM looks different from one dataset to the next, so describing this one can help. Keep the colour it asks for: the mask is read from that colour."></textarea>
+
+          {# Browser mode only: the page calls the provider itself, so the user
+             pastes the credentials here, and they are used as they are typed
+             (no Save). They are kept in the page's memory only, never in its
+             storage: a browser has no secret place for a key, and one written
+             to localStorage would sit there unencrypted for any script on the
+             site to read. So they are gone on a reload, and pasted again. They
+             go only to the provider, and are never in the session state, a
+             share link or a log line; the route answers only configured:
+             true/false. ai-annotate.js shows the fields the chosen provider's
+             credentials list names (API key for the Gemini API; project and
+             access token for Vertex AI; none for the fake provider, which
+             hides the block) and writes the hint for its type. The secrets are
+             text fields masked by CSS (.credential-secret), not password
+             fields: a password field in this form had Chrome offer to save the
+             key as a password when the form was submitted (with the project as
+             the user name), autocomplete="off" notwithstanding, and its
+             password manager offers only for password fields. The data-*ignore
+             attributes keep the password-manager extensions (1Password,
+             LastPass, Bitwarden) from offering too. A browser that cannot mask
+             a text field gets password fields back from ai-annotate.js, so a
+             key is never shown in the clear. #}
+          {% if mode == "browser" %}
+          <div class="mt-2" id="aiAnnotateCredentials" hidden>
+            <div class="d-flex flex-wrap align-items-baseline justify-content-between column-gap-2">
+              <span class="text-muted" style="font-size: 0.85rem;">Credentials</span>
+              <span class="text-muted" style="font-size: 0.85rem;" id="aiAnnotateCredsState"></span>
+            </div>
+            <div class="patch-tools-fields ai-annotate-fields">
+              <label for="aiAnnotateApiKey" data-credential="api_key">API key</label>
+              <input type="text" class="form-control form-control-sm credential-secret" id="aiAnnotateApiKey" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-credential="api_key"
+                     placeholder="From Google AI Studio"
+                     title="A Gemini API key (aistudio.google.com/apikey). Used as soon as it is pasted, sent to Google with each plane, kept in this page only: paste it again after a reload.">
+              <label for="aiAnnotateProject" data-credential="project">Project</label>
+              <input type="text" class="form-control form-control-sm" id="aiAnnotateProject" autocomplete="off" spellcheck="false" data-credential="project"
+                     placeholder="my-gcp-project"
+                     title="The Google Cloud project that is billed; the Vertex AI API must be enabled in it.">
+              <label for="aiAnnotateAccessToken" data-credential="access_token">Access token</label>
+              <input type="text" class="form-control form-control-sm credential-secret" id="aiAnnotateAccessToken" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-credential="access_token"
+                     placeholder="gcloud auth print-access-token"
+                     title="The output of gcloud auth print-access-token, run where you are signed in to Google Cloud. It lasts about an hour; paste a new one when a call fails asking you to sign in.">
+            </div>
+            <div class="d-flex align-items-baseline gap-2 mt-1">
+              <div class="form-text text-muted mt-0" id="aiAnnotateCredsHint"></div>
+              <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="aiAnnotateForgetCredsBtn"
+                      title="Removes the credentials from this page.">Clear</button>
+            </div>
+          </div>
+          {% endif %}
+
+          <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="aiAnnotateAck">
+            <label class="form-check-label small" for="aiAnnotateAck">
+              Send planes of this dataset to: <span id="aiAnnotateDestination"></span>
+            </label>
+          </div>
+          <div class="form-text text-muted d-block" id="aiAnnotateAckHint">Required once per provider and dataset.</div>
+
+          <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="aiAnnotateRunBtn"
+                    title="Sends the plane you are looking at (XY, XZ or YZ, from the viewer's layout), centred on the view, to the model. Nothing is written until you accept the result; a result still waiting for review is rejected first.">
+              Annotate at View Centre
+            </button>
+            <span class="text-muted" style="font-size: 0.85rem;" id="aiAnnotateKeyHint">or hover over the viewer and press Shift+G</span>
+          </div>
+          <small class="text-muted d-block mt-1" id="aiAnnotateUsage"></small>
+          <div class="small text-muted mt-1" id="aiAnnotateStatus" role="status" aria-live="polite"></div>
+          <div class="small text-danger mt-1" id="aiAnnotateError" role="alert" hidden></div>
+
+          <!-- A result waiting for review: the review itself is the popup below. -->
+          <!-- hidden is on the outer div: Bootstrap's d-flex would override it. -->
+          <div class="mt-2" id="aiAnnotateReview" hidden>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="aiAnnotateOpenReviewBtn"
+                      title="Opens the result over the page to look at it closely and accept or reject it.">Review Result</button>
+              <small class="text-muted" id="aiAnnotateReviewSummary"></small>
+            </div>
+          </div>
+        </div>
+    </details>
+
+    <details class="patch-tools-group patch-tools-section" id="goodRegionsSection">
+      <summary><span class="patch-tools-label">Good regions</span></summary>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="markGoodRegionBtn"
+                title="Navigate until the screen shows output you are happy with, then click. Marks one model output patch, the size of an annotation crop. Training holds the model to what it already predicts there, while your scribbles correct it elsewhere; a scribble inside a good region wins. Shown as the good_regions layer.">
+          Mark as Good
+        </button>
+        <span id="goodRegionCount" class="text-muted" style="font-size: 0.85rem;"></span>
+        <button type="button" class="btn btn-link btn-sm p-0" id="clearGoodRegionsBtn"
+                title="Remove all good regions from this session">clear</button>
+      </div>
+    </details>
+  </div>
+
+  {# The Paint settings: where the paint goes and what it is laid on. Closed
+     at first, as the Train settings are under Train: Start painting works
+     with them as they are (the folder is filled in). #}
+  <details class="finetune-more remember-open mb-3" id="paintSettings">
+    <summary>Paint settings</summary>
+    <div class="finetune-more-body">
+  <!-- Model Info Display -->
+  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
+    <summary>Model details</summary>
+    <div id="modelInfoContent"></div>
+  </details>
+
+  <!-- Output Path for Zarr Files. server-only: a path on the server's file
+       system; the browser keeps the paint in its own store. -->
+  <div class="mb-2 server-only">
+    <label for="outputPath" class="form-label">Keep the paint in</label>
+    <input type="text" class="form-control" id="outputPath" placeholder="/path/to/output/directory">
+    <div class="form-text text-muted d-block">A folder for the paint and the finetuned models. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></div>
+  </div>
+  {% if mode == "browser" %}
+  <div class="mb-2">
+    <span class="form-label d-block">Where the paint is kept</span>
+    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>More tools</em> has <em>Download paint (zarr)</em> to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
+  </div>
+  {% endif %}
+    </div>
+  </details>
+
   {# 2 Train: the button, and below it the job's card once there is one
      (moved here from the training half by id; job-monitor.js). #}
   <h5 class="finetune-step"><span class="finetune-step-number">2</span> Train</h5>
@@ -173,11 +400,20 @@
 <details class="finetune-more remember-open mb-3" id="trainSettings">
   <summary>Train settings</summary>
   <div class="finetune-more-body">
+  {# The settings changed most show; the rest (class "rare": the queues, the
+     checkpoint, batch and patch counts, the loss's finer points, Auto-load)
+     come with All settings, which index.js keeps as the user left it. #}
+  <div class="d-flex justify-content-end mb-2">
+    <div class="form-check form-switch mb-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="trainRareToggle">
+      <label class="form-check-label" for="trainRareToggle" title="Shows the settings that are rarely changed too: the GPU queues, the checkpoint, batch and patch counts, margin, where the anchor holds, label smoothing, class balance, augmentation and Auto-load. Hidden, they still apply as they are set.">All settings</label>
+    </div>
+  </div>
 {# The GPU queues everything this tab starts on the cluster may run on: a
    model Rank scores or Use this model serves (rank.js sends them), and the
    training job and the server of its finetune (job-monitor.js). A dropdown
    of checkboxes (shared/gpu-queues.js), made by training-form.js. #}
-<div class="mb-3 server-only">
+<div class="mb-3 server-only rare">
   <span class="form-label d-block" title="A job goes to whichever of the queues ticked has the most free GPUs, and moves to the next if it has not started in 3 minutes. The Models tab's GPUs are for the models it starts.">
     GPU Queues <small class="text-muted">for Rank, Use this model and training</small>
   </span>
@@ -238,10 +474,9 @@
     </div>
     {% endif %}
     <!-- Optional: Manual checkpoint path override -->
-    <div class="mb-3 server-only">
+    <div class="mb-3 server-only rare">
       <label for="checkpointPath" class="form-label" title="The base model checkpoint to finetune from. Left empty, it is taken from the model's configuration or script.">
         Checkpoint Path (Optional)
-        <span class="badge bg-secondary">Advanced</span>
       </label>
       <input type="text" id="checkpointPath" class="form-control" placeholder="From the model config">
       <small class="text-muted">Empty: taken from the model config.</small>
@@ -273,7 +508,7 @@
     <div class="row">
       {# The browser's whole network takes this batch too, in tiles, one by default (full-also). #}
       {% set default_batch_size = 1 if mode == "browser" else 8 %}
-      <div class="col-md-6 server-only full-also">
+      <div class="col-md-6 server-only full-also rare">
         <div class="mb-3">
           <label for="batchSize" class="form-label">Batch Size</label>
           <select id="batchSize" class="form-select">
@@ -289,7 +524,7 @@
         </div>
       </div>
       {% if mode == "browser" %}
-      <div class="col-md-6 full-only">
+      <div class="col-md-6 full-only rare">
         <div class="mb-3">
           {# A 3D model's Block Size: training-form.js renames it, its title and its sides (N³). #}
           <label for="tileSize" id="tileSizeLabel" class="form-label" title="The side of the square slices the whole network trains on, in pixels of its input, cut in the plane you painted in. The model reads 88 pixels of context around what it predicts, so a tile's output is 88 pixels smaller. A smaller tile trains a step faster in less memory, but more of it is context. The sides offered are ones the network's pools and crops divide exactly.">Tile Size</label>
@@ -297,7 +532,7 @@
           <div class="form-text text-muted d-block" id="tileSizeHint"></div>
         </div>
       </div>
-      <div class="col-md-6 head-only">
+      <div class="col-md-6 head-only rare">
         <div class="mb-3">
           <label for="batchPixels" class="form-label" title="How many painted voxels each step of the head's training averages over, drawn from every painted chunk at once. Smaller batches take more steps per epoch: more movement, more noise. The epochs pass over all the paint whatever the batch.">Voxels per Step</label>
           <select id="batchPixels" class="form-select">
@@ -386,12 +621,11 @@
       {% endif %}
     </div>
 
-    <div class="row server-only">
+    <div class="row server-only rare">
       <div class="col-md-6">
         <div class="mb-3">
           <label for="patchesPerEpoch" class="form-label" title="Blank keeps the manifest's value. 0 picks it from the number of painted chunks. A positive value caps the random patches per epoch.">
             Patches per Epoch
-            <span class="badge bg-secondary">YAML override</span>
           </label>
           <input
             type="number"
@@ -408,7 +642,6 @@
         <div class="mb-3">
           <label for="rehearsalFraction" class="form-label" title="The share of training patches drawn from regions you marked good, where the model is held to what it already predicts.">
             Good-Region Rehearsal
-            <span class="badge bg-secondary">Advanced</span>
           </label>
           <select id="rehearsalFraction" class="form-select">
             <option value="" selected>Auto (25%)</option>
@@ -453,7 +686,7 @@
           <small class="text-muted">Margin suits scribbles.</small>
           {% endif %}
         </div>
-        <div class="mb-3" id="marginGroup">
+        <div class="mb-3 rare" id="marginGroup">
           <label for="marginValue" class="form-label" title="Smaller = stricter, more learning signal. Predictions outside [margin, 1 - margin] get no gradient.">
             Margin
             <span class="badge bg-secondary">margin loss only</span>
@@ -505,10 +738,9 @@
     </div>
     <div class="row">
       <div class="col-md-6">
-        <div class="mb-3">
+        <div class="mb-3 rare">
           <label for="distillationScope" class="form-label" title="distillation_scope in a YAML and the CLI.">
             Anchor Where
-            <span class="badge bg-secondary">Advanced</span>
           </label>
           <select id="distillationScope" class="form-select">
             <option value="unlabeled" selected>Unpainted voxels only</option>
@@ -520,7 +752,7 @@
           <small class="text-muted">Where the anchor holds.</small>
           {% endif %}
         </div>
-        <div class="mb-3">
+        <div class="mb-3 rare">
           <label for="labelSmoothing" class="form-label" title="Softens hard 0/1 targets to [s/2, 1 - s/2]. Set 0 for clean annotations where you want sharp 0/1 output.">
             Label Smoothing
           </label>
@@ -537,8 +769,8 @@
         </div>
       </div>
       <div class="col-md-6">
-        <div class="mb-3">
-          <div class="form-check mt-4">
+        <div class="mb-3 rare">
+          <div class="form-check">
             <input class="form-check-input" type="checkbox" id="balanceClasses" checked>
             <label class="form-check-label" for="balanceClasses" title="Weights foreground and background equally in the loss whatever the ratio of your scribbles, which stops foreground overprediction.">
               Balance fg/bg classes
@@ -547,7 +779,7 @@
           <small class="text-muted">Weights fg and bg equally.</small>
         </div>
         {# The browser's whole network takes it too (full-also): its tiles are the same every epoch, which augmentation varies, at the price of several times the steps. #}
-        <div class="mb-3 server-only full-also">
+        <div class="mb-3 server-only full-also rare">
           <div class="form-check">
             <input class="form-check-input" type="checkbox" id="augment">
             {% if mode == "browser" %}
@@ -568,7 +800,7 @@
     </div>
 
     <!-- Auto-serve checkbox -->
-    <div class="form-check mb-3">
+    <div class="form-check mb-3 rare">
       <input class="form-check-input" type="checkbox" id="autoServeCheck" checked>
       <label class="form-check-label" for="autoServeCheck">
         Auto-load model after training
@@ -829,229 +1061,6 @@
     </button>
     <span id="annotatedRegionCount" class="ms-2 text-muted" style="font-size: 0.85rem;"></span>
     <div class="form-text text-muted d-block mt-1">Draws a box in the viewer around each region annotated so far. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Only when you click, and not while painting: it drops the selected draw tool.</span></details></div>
-  </div>
-
-  <!-- The patch on screen: one-click labels, AI-assisted annotation, and good
-       regions (rehearsal anchors). All three run in both modes: the browser
-       mode answers their routes in the page (web/src/backend/routes/
-       view-labels.ts, its seeds from the models served in the page;
-       web/src/ai-annotate; good-regions.ts, the regions kept with the volume
-       and anchoring the head's distillation), and Label it's Undo takes back
-       an accepted AI annotation in both. What only the browser's AI panel has
-       (the credentials, a typed model id) is in browser-only blocks. Fit to
-       Paint (rank.js) scores the model Prediction from names on the paint,
-       as Which model to start from does, and sets its threshold and input
-       window; the line under the buttons says what it, or Use this model,
-       set, and the threshold's label marks a threshold the ranking set. -->
-  <div class="patch-tools mb-3">
-    <div class="patch-tools-title">Patch on screen</div>
-
-    <details class="patch-tools-group patch-tools-section" id="labelItSection">
-      <summary><span class="patch-tools-label">Label it</span></summary>
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <label class="text-muted mb-0 text-nowrap" for="seedModel" style="font-size: 0.85rem;">Prediction from</label>
-        <select class="form-select form-select-sm" id="seedModel"
-                title="{% if mode == "browser" %}Whose prediction Seed from Prediction copies into the patch: any model served on the Models tab, a model finetuned in this browser among them. Default: the latest finetune of the model the volume is for, else that model.{% else %}Whose prediction Seed from Prediction copies into the patch: the model the volume is for, or one of its finetuned iterations, whichever has a server running. Default: the latest finetune.{% endif %}"></select>
-      </div>
-      <div class="patch-tools-grid">
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="seedViewBtn"
-                title="Fills the unpainted voxels of the patch from the chosen model's prediction, segmented by the settings' method (thresholded at the model's decision boundary unless they say otherwise): an id per object, background 1. Your strokes are kept. Then fix it with the brush. The viewer reloads to show it.">
-          Seed from Prediction
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="fitToPaintBtn"
-                title="Scores the model chosen in Prediction from on your paint, as Which model to start from does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
-          Fit to Paint
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="backgroundViewBtn"
-                title="Labels every unpainted voxel of the patch background (1), for a region of false positives. Your strokes are kept. The viewer reloads to show it.">
-          All Background
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="undoViewLabelsBtn" disabled
-                title="Takes back the last Seed, All Background, Split or accepted AI annotation (up to 10): the patch goes back to what it held before. Voxels you have painted since are kept.">
-          Undo
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="splitObjectsBtn"
-                title="Gives each connected object in the patch an id of its own, by the settings' connectivity. To split a merged object, paint a background wall through it in every slice it spans (in one slice, with Per z slice), then click: the two sides get their own ids. A stroke joining two objects merges them into one id. The viewer reloads to show it.">
-          Split Objects
-        </button>
-      </div>
-      <small class="d-block mt-1" id="fitToPaintStatus" role="status" hidden></small>
-      <details class="patch-tools-settings" id="seedSettings">
-        <summary>Seed, split and box settings</summary>
-        <div class="d-flex align-items-center gap-2 mt-2">
-          <label class="mb-0 text-nowrap" for="seedMethod">Method</label>
-          <select class="form-select form-select-sm" id="seedMethod"
-                  title="How Seed from Prediction makes objects of the prediction. The methods that fit the chosen model come first; the others are greyed out, saying what they need."></select>
-        </div>
-        <small class="text-muted d-block mt-1" id="seedMethodHint"></small>
-        <div class="patch-tools-fields">
-          <label for="seedBox">Box (voxels)</label>
-          <input type="text" class="form-control form-control-sm" id="seedBox" placeholder="one patch" inputmode="numeric"
-                 title="The box Seed from Prediction, All Background and Split Objects cover, centred where you look: z, y, x annotation voxels, or one number for all three. Any size: the model still reads its whole input around it. Smaller is less to check and fix (Cellpose's patch can hold hundreds of objects), and the unpainted voxels around it are left out of training. Blank: one model output patch, the size shown. With Field of view, only its depth along the axis the panel looks along counts (one number: that depth); blank is the slice on screen.">
-          <label for="seedFieldOfView">Field of view</label>
-          <input type="checkbox" class="form-check-input" id="seedFieldOfView"
-                 title="Seed from Prediction, All Background and Split Objects cover what the viewer's panel shows, at the zoom you see, rather than a box around its centre: in the four-panel layout the top-left panel, the one AI annotate reads. One slice deep, the slice on screen, unless Box gives a depth; one slice deep, a wall painted in that slice is enough for Split Objects. A view too large to label is refused, saying how far to zoom in.">
-          <label for="seedThreshold">Threshold
-            <span class="badge bg-info ms-1" id="seedThresholdByRanking" hidden
-                  title="Fit to Paint or Use this model set this threshold: the one that fits your paint best. Changing it takes the mark away.">set by ranking</span></label>
-          <input type="number" class="form-control form-control-sm" id="seedThreshold" min="0" max="1" step="0.05"
-                 placeholder="model's"
-                 title="Probability above which the prediction counts as foreground, 0 to 1. Blank: the model's own decision boundary (0.5 for a probability, 0 for a signed distance). Higher keeps only confident voxels.">
-          <label for="seedMinSize">Min object (voxels)</label>
-          <input type="number" class="form-control form-control-sm" id="seedMinSize" min="0" step="1" value="0"
-                 title="Objects of fewer voxels than this become background: specks the threshold lets through.">
-          <label for="seedConnectivity">Connectivity</label>
-          <select class="form-select form-select-sm" id="seedConnectivity"
-                  title="Which neighbouring voxels touch, for Seed's objects and for Split Objects. Faces (6 neighbours, the default): a one-voxel background wall cuts an object. Edges (18) and all (26) join voxels that touch only along an edge or at a corner, so a diagonal wall no longer cuts.">
-            <option value="1">faces</option>
-            <option value="2">+ edges</option>
-            <option value="3">all</option>
-          </select>
-          <label for="seedPerSlice">Per z slice</label>
-          <input type="checkbox" class="form-check-input" id="seedPerSlice"
-                 title="Objects are found in each z slice on its own, in 2D: every slice of an object gets its own id. For objects annotated or segmented slice by slice (Cellpose). For Split Objects, a wall painted in one slice then splits that slice.">
-        </div>
-      </details>
-    </details>
-
-    <!-- AI-assisted annotation: a hosted model labels one plane, reviewed before
-         it is written (ai-annotate.js), and taken back by Label it's Undo. In
-         both modes: the browser mode answers its routes in the page
-         (web/src/ai-annotate); the credentials block and the typed model id
-         below are its alone. -->
-    <details class="patch-tools-group patch-tools-section ai-annotate" id="aiAnnotatePanel">
-        <summary>
-          <span class="patch-tools-label">AI-assisted annotation</span>
-          <span class="ai-annotate-summary-status" id="aiAnnotateSummaryStatus"></span>
-        </summary>
-
-        <div class="small text-muted mt-2" id="aiAnnotateDisabled" hidden>
-          <span id="aiAnnotateDisabledReason">Checking whether it is enabled...</span>
-          <a href="https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/ai_annotate.md"
-             target="_blank" rel="noopener noreferrer">How to turn it on</a>
-        </div>
-
-        <div id="aiAnnotateControls" hidden>
-          <div class="patch-tools-fields ai-annotate-fields">
-            <label for="aiAnnotateProvider">Provider</label>
-            <select class="form-select form-select-sm" id="aiAnnotateProvider"
-                    title="{% if mode == "browser" %}Where the plane is sent: Vertex AI with a Google Cloud project and an access token, Google's Gemini API with an API key, or the fake provider, which runs in this browser and sends nothing.{% else %}Where the plane is sent. Only the providers in the server's AI-annotate configuration are listed.{% endif %}"></select>
-            <label for="aiAnnotateModel">Model</label>
-            <select class="form-select form-select-sm" id="aiAnnotateModel"
-                    title="{% if mode == "browser" %}The provider's image models. The Gemini API's are listed once a key is pasted; Other… takes a model id that is not listed.{% else %}The provider's models that the server's configuration allows.{% endif %}"></select>
-            {# Browser mode only: the model id typed under Other…, a row of the
-               grid to itself. ai-annotate.js adds the Other… entry and shows this. #}
-            {% if mode == "browser" %}
-            <input type="text" class="form-control form-control-sm" id="aiAnnotateModelName" maxlength="200" autocomplete="off" spellcheck="false"
-                   placeholder="Model id, e.g. gemini-3-pro-image" style="grid-column: 1 / -1;" hidden
-                   title="The id of a model the list does not have, as Google names it (without models/).">
-            {% endif %}
-            <label for="aiAnnotateLabel">Label</label>
-            <select class="form-select form-select-sm" id="aiAnnotateLabel"
-                    title="The structure the model is asked to paint. Its prompt is filled in below."></select>
-          </div>
-          <input type="text" class="form-control form-control-sm mt-1" id="aiAnnotateLabelName" maxlength="100"
-                 placeholder="Name of the structure, e.g. lipid droplet" hidden>
-
-          <div class="d-flex align-items-baseline justify-content-between mt-2">
-            <label class="text-muted mb-0" for="aiAnnotatePrompt" style="font-size: 0.85rem;">Prompt (optional to edit)</label>
-            <button type="button" class="btn btn-link btn-sm p-0" id="aiAnnotatePromptReset" hidden>Reset to default</button>
-          </div>
-          <textarea class="form-control form-control-sm" id="aiAnnotatePrompt" rows="3" maxlength="4000"
-                    title="Sent to the model with the plane. The default suits most datasets; EM looks different from one dataset to the next, so describing this one can help. Keep the colour it asks for: the mask is read from that colour."></textarea>
-
-          {# Browser mode only: the page calls the provider itself, so the user
-             pastes the credentials here, and they are used as they are typed
-             (no Save). They are kept in the page's memory only, never in its
-             storage: a browser has no secret place for a key, and one written
-             to localStorage would sit there unencrypted for any script on the
-             site to read. So they are gone on a reload, and pasted again. They
-             go only to the provider, and are never in the session state, a
-             share link or a log line; the route answers only configured:
-             true/false. ai-annotate.js shows the fields the chosen provider's
-             credentials list names (API key for the Gemini API; project and
-             access token for Vertex AI; none for the fake provider, which
-             hides the block) and writes the hint for its type. The secrets are
-             text fields masked by CSS (.credential-secret), not password
-             fields: a password field in this form had Chrome offer to save the
-             key as a password when the form was submitted (with the project as
-             the user name), autocomplete="off" notwithstanding, and its
-             password manager offers only for password fields. The data-*ignore
-             attributes keep the password-manager extensions (1Password,
-             LastPass, Bitwarden) from offering too. A browser that cannot mask
-             a text field gets password fields back from ai-annotate.js, so a
-             key is never shown in the clear. #}
-          {% if mode == "browser" %}
-          <div class="mt-2" id="aiAnnotateCredentials" hidden>
-            <div class="d-flex flex-wrap align-items-baseline justify-content-between column-gap-2">
-              <span class="text-muted" style="font-size: 0.85rem;">Credentials</span>
-              <span class="text-muted" style="font-size: 0.85rem;" id="aiAnnotateCredsState"></span>
-            </div>
-            <div class="patch-tools-fields ai-annotate-fields">
-              <label for="aiAnnotateApiKey" data-credential="api_key">API key</label>
-              <input type="text" class="form-control form-control-sm credential-secret" id="aiAnnotateApiKey" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-credential="api_key"
-                     placeholder="From Google AI Studio"
-                     title="A Gemini API key (aistudio.google.com/apikey). Used as soon as it is pasted, sent to Google with each plane, kept in this page only: paste it again after a reload.">
-              <label for="aiAnnotateProject" data-credential="project">Project</label>
-              <input type="text" class="form-control form-control-sm" id="aiAnnotateProject" autocomplete="off" spellcheck="false" data-credential="project"
-                     placeholder="my-gcp-project"
-                     title="The Google Cloud project that is billed; the Vertex AI API must be enabled in it.">
-              <label for="aiAnnotateAccessToken" data-credential="access_token">Access token</label>
-              <input type="text" class="form-control form-control-sm credential-secret" id="aiAnnotateAccessToken" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-credential="access_token"
-                     placeholder="gcloud auth print-access-token"
-                     title="The output of gcloud auth print-access-token, run where you are signed in to Google Cloud. It lasts about an hour; paste a new one when a call fails asking you to sign in.">
-            </div>
-            <div class="d-flex align-items-baseline gap-2 mt-1">
-              <div class="form-text text-muted mt-0" id="aiAnnotateCredsHint"></div>
-              <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="aiAnnotateForgetCredsBtn"
-                      title="Removes the credentials from this page.">Clear</button>
-            </div>
-          </div>
-          {% endif %}
-
-          <div class="form-check mt-2">
-            <input class="form-check-input" type="checkbox" id="aiAnnotateAck">
-            <label class="form-check-label small" for="aiAnnotateAck">
-              Send planes of this dataset to: <span id="aiAnnotateDestination"></span>
-            </label>
-          </div>
-          <div class="form-text text-muted d-block" id="aiAnnotateAckHint">Required once per provider and dataset.</div>
-
-          <div class="d-flex align-items-center gap-2 flex-wrap mt-2">
-            <button type="button" class="btn btn-outline-secondary btn-sm" id="aiAnnotateRunBtn"
-                    title="Sends the plane you are looking at (XY, XZ or YZ, from the viewer's layout), centred on the view, to the model. Nothing is written until you accept the result; a result still waiting for review is rejected first.">
-              Annotate at View Centre
-            </button>
-            <span class="text-muted" style="font-size: 0.85rem;" id="aiAnnotateKeyHint">or hover over the viewer and press Shift+G</span>
-          </div>
-          <small class="text-muted d-block mt-1" id="aiAnnotateUsage"></small>
-          <div class="small text-muted mt-1" id="aiAnnotateStatus" role="status" aria-live="polite"></div>
-          <div class="small text-danger mt-1" id="aiAnnotateError" role="alert" hidden></div>
-
-          <!-- A result waiting for review: the review itself is the popup below. -->
-          <!-- hidden is on the outer div: Bootstrap's d-flex would override it. -->
-          <div class="mt-2" id="aiAnnotateReview" hidden>
-            <div class="d-flex align-items-center gap-2 flex-wrap">
-              <button type="button" class="btn btn-primary btn-sm" id="aiAnnotateOpenReviewBtn"
-                      title="Opens the result over the page to look at it closely and accept or reject it.">Review Result</button>
-              <small class="text-muted" id="aiAnnotateReviewSummary"></small>
-            </div>
-          </div>
-        </div>
-    </details>
-
-    <details class="patch-tools-group patch-tools-section" id="goodRegionsSection">
-      <summary><span class="patch-tools-label">Good regions</span></summary>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="markGoodRegionBtn"
-                title="Navigate until the screen shows output you are happy with, then click. Marks one model output patch, the size of an annotation crop. Training holds the model to what it already predicts there, while your scribbles correct it elsewhere; a scribble inside a good region wins. Shown as the good_regions layer.">
-          Mark as Good
-        </button>
-        <span id="goodRegionCount" class="text-muted" style="font-size: 0.85rem;"></span>
-        <button type="button" class="btn btn-link btn-sm p-0" id="clearGoodRegionsBtn"
-                title="Remove all good regions from this session">clear</button>
-      </div>
-    </details>
   </div>
 
   <!-- Save action. server-only: MinIO and the disk are the server's. -->

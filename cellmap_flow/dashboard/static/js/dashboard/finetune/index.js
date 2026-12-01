@@ -91,4 +91,16 @@ function rememberOpenSections() {
       writeJSON(OPEN_SECTIONS_KEY, saved);
     });
   }
+  // The Train settings' All settings switch: the rarely changed fields
+  // (class "rare") show with it, kept the same way.
+  const all = document.getElementById("trainRareToggle");
+  const settings = document.getElementById("trainSettings");
+  const showRare = () => settings.classList.toggle("show-rare", all.checked);
+  all.checked = saved.trainRare === true;
+  showRare();
+  all.addEventListener("change", () => {
+    showRare();
+    saved.trainRare = all.checked;
+    writeJSON(OPEN_SECTIONS_KEY, saved);
+  });
 }

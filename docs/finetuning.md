@@ -117,7 +117,7 @@ The buttons are a shortcut to what the layer's **Draw** tab in the viewer has, a
 - For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own id, whole within the slice you paint it in, and background too. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
 - **0**, unpainted, is excluded from the loss during training.
 
-The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under **More tools**.
+The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under the brush, in **Patch on screen**; *Label it* is open at first.
 
 ### Label the patch on screen in one click
 
