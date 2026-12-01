@@ -1229,3 +1229,10 @@ details.more > .more-body {
   line-height: 1.25;
   margin-top: 0;
 }
+
+/* A switch that is off: Bootstrap draws its knob in black at a quarter
+   opacity, which the dark track hides. A light knob on a lighter track. */
+.form-switch .form-check-input:not(:checked) {
+  background-color: var(--border-hover);
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23e5e7eb'/%3e%3c/svg%3e");
+}
