@@ -60,7 +60,7 @@ Open the **Finetune** tab. It is one pane, in the order of the work, and it show
 Click **Start painting**. That is all it takes to begin:
 
 - **Model** is the model to finetune; it is already picked when one is running.
-- **Paint is kept in**, under the button, names the folder the paint and the finetuned models go to: the folder you used last, or the first time `~/cellmap_flow_finetune`. **Change** opens the folder's field under it. The training job reads it, so it has to be on a file system the cluster sees.
+- **Save paint to**, above the button, is the folder the paint and the finetuned models go to: the folder you used last, or the first time `~/cellmap_flow_finetune`. The training job reads it, so it has to be on a file system the cluster sees.
 - **or continue earlier paint** opens the list of earlier sessions instead (see below).
 - The click makes an empty annotation volume over the whole dataset (a sparse zarr, where each chunk maps to one training sample), starts a MinIO server to serve it to Neuroglancer, adds it to the viewer as the layer `annotation_vol-XXXX`, and readies the brush on **Object**. **Start painting** then makes way for the brush strip; *More* has **New empty paint layer** for another.
 

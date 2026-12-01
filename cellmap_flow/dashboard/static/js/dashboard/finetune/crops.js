@@ -151,33 +151,16 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     paintError.textContent = why;
     paintError.hidden = !why;
   };
-  // The folder the paint goes to, under the button (the server's page; the
-  // field itself shows under it on Change). The field
-  // says "change" when something other than typing fills it.
-  const paintWhere = document.getElementById("paintWhere");
-  if (paintWhere) {
-    // The folder's last two names (its last, when they are long), its whole
-    // path on hover: a path of the
-    // cluster's is longer than the panel is wide.
-    const showWhere = () => {
-      const path = outputPathInput.value.trim();
-      const names = path.split("/").filter(Boolean);
-      const tail = names.slice(-2).join("/");
-      paintWhere.textContent = !path ? "no folder yet" : names.length <= 2 ? path : `…/${tail.length <= 26 ? tail : names[names.length - 1]}`;
-      paintWhere.title = path;
-    };
-    outputPathInput.addEventListener("input", showWhere);
-    outputPathInput.addEventListener("change", showWhere);
-    setTimeout(showWhere, 0);
-    document.getElementById("paintWhereChange").addEventListener("click", (event) => {
-      event.preventDefault();
-      const edit = document.getElementById("paintFolderEdit");
-      edit.hidden = !edit.hidden;
-      event.currentTarget.setAttribute("aria-expanded", String(!edit.hidden));
-      event.currentTarget.textContent = edit.hidden ? "Change" : "Done";
-      if (!edit.hidden) outputPathInput.focus();
-    });
-  }
+  // The folder's field is narrower than a path of the cluster's: when it is
+  // not being typed in, it shows the path's end, which is the part that
+  // tells one folder from another, and the whole path on hover.
+  const showEnd = () => {
+    outputPathInput.title = outputPathInput.value;
+    if (document.activeElement !== outputPathInput) outputPathInput.scrollLeft = outputPathInput.scrollWidth;
+  };
+  for (const event of ["change", "blur"]) outputPathInput.addEventListener(event, showEnd);
+  document.getElementById("finetune-tab")?.addEventListener("shown.bs.tab", showEnd);
+  setTimeout(showEnd, 0);
   const made = (ok) => document.dispatchEvent(new CustomEvent(VOLUME_CREATED, { detail: { ok } }));
   createVolumeBtn.addEventListener("click", function() {
     const selectedModel = picker.selected();
@@ -196,7 +179,6 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     // no path to ask for (the field is hidden), and none is sent.
     const outputPath = browser ? "" : outputPathInput.value.trim();
     if (!outputPath && !browser) {
-      document.getElementById("paintFolderEdit").hidden = false;
       outputPathInput.focus();
       refused("Name a folder to keep the paint in, then click Start painting.");
       made(false);
