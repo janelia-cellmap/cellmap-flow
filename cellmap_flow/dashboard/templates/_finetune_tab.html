@@ -143,8 +143,9 @@
        as Which model to start from does, and sets its threshold and input
        window; the line under the buttons says what it, or Use this model,
        set, and the threshold's label marks a threshold the ranking set. -->
-  <div class="patch-tools mb-3 stage-paint" id="fillView">
-    <div class="patch-tools-title" title="Shortcuts that label what the viewer shows: from the model's prediction, all background, with an AI model, or marked as already right.">Fill in this view</div>
+  <details class="finetune-more remember-open mb-3 stage-paint" id="fillView">
+    <summary title="Shortcuts that label what the viewer shows: from the model's prediction, all background, with an AI model, or marked as already right.">Fill in this view</summary>
+  <div class="patch-tools finetune-more-body">
 
     <details class="patch-tools-group patch-tools-section" id="labelItSection">
       <summary><span class="patch-tools-label">Label it</span></summary>
@@ -353,6 +354,7 @@
       </div>
     </details>
   </div>
+  </details>
 
   {# 2 Train: the button, and below it the job's card once there is one
      (moved here from the training half by id; job-monitor.js). #}
