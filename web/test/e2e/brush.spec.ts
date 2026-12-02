@@ -97,6 +97,8 @@ test.describe("painting with Neuroglancer's brush", () => {
 
     // Fill arms Neuroglancer's flood fill, keeping what it paints.
     await page.locator("#brushTool").selectOption("fill");
+    await expect(page.locator("#brushSize")).toBeHidden();
+    await expect(page.locator("#brushMaxFill")).toHaveValue("10000");
     await expect(page.locator("#brushStatus")).toHaveText("Ctrl+click fills with background.");
     await expect(viewer.getByText("Flood fill tool").last()).toBeVisible();
 

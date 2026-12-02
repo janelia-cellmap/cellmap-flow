@@ -85,15 +85,16 @@ function armedKey(viewer, keys) {
  *   for painting, on the user's click;
  * - `radius`: the brush's radius, in voxels;
  * - `shape`: the brush's shape, "disk" (in the slice on screen) or "sphere";
+ * - `maxFill`: the most voxels one flood fill may fill;
  * - `action`: "undo" or "redo", the layer's last edit taken back or put back;
  * - `wait`: how long to wait for the viewer and the layer, in ms
  *   (BRIDGE_WAIT_MS if left out; 0 to ask only whether one is there now).
  * `getViewer()` gives the page's viewer, or undefined while it is loading.
- * Resolves to `{ok: true, value, radius, shape, armed}` (the layer's paint
- * value now, as a string, its brush, and the key of the paint tool that is
+ * Resolves to `{ok: true, value, radius, shape, maxFill, armed}` (the layer's
+ * paint value now, as a string, its brush and fill limit, and the key of the paint tool that is
  * active, null when none is) or `{ok: false, error}`.
  */
-export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, action, wait = BRIDGE_WAIT_MS }) {
+export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, maxFill, action, wait = BRIDGE_WAIT_MS }) {
   const deadline = Date.now() + wait;
   let layer;
   while (!(layer = paintLayer(getViewer(), name))) {
@@ -105,6 +106,7 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
     if (value !== undefined && value !== null) layer.setPaintValue(value);
     if (radius !== undefined && radius !== null) layer.brushRadius.value = Math.max(1, Math.round(Number(radius)));
     if (shape) layer.brushShape.value = BRUSH_SHAPES.indexOf(shape) === -1 ? layer.brushShape.value : BRUSH_SHAPES.indexOf(shape);
+    if (maxFill !== undefined && maxFill !== null && Number(maxFill) >= 1) layer.floodFillMaxVoxels.value = Math.round(Number(maxFill));
     if (arm) armTool(getViewer(), arm);
     if (action === "undo" || action === "redo") {
       // The layer's own Undo and Redo act on its first editing context.
@@ -115,6 +117,7 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
       value: String(layer.paintValue.value),
       radius: layer.brushRadius.value,
       shape: BRUSH_SHAPES[layer.brushShape.value],
+      maxFill: layer.floodFillMaxVoxels.value,
       armed: armedKey(getViewer(), ["A", "F"]) ?? null,
     };
   } catch (e) {

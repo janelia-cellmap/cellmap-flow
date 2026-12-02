@@ -95,6 +95,12 @@ export function initBrush({ log }) {
   const size = document.getElementById("brushSize");
   const sizeValue = document.getElementById("brushSizeValue");
   const id = document.getElementById("brushValue");
+  const maxFill = document.getElementById("brushMaxFill");
+  // The brush has a size; a fill has the most voxels it may fill.
+  const showToolFields = () => {
+    document.getElementById("brushSizeField").hidden = tool === "fill";
+    document.getElementById("brushMaxFillField").hidden = tool !== "fill";
+  };
 
   // The brush as the viewer has it now, which may have been set there.
   function showBrush(answer) {
@@ -103,6 +109,7 @@ export function initBrush({ log }) {
       sizeValue.textContent = String(answer.radius);
     }
     if (answer.shape && tool === "brush") toolSelect.value = answer.shape;
+    if (Number.isFinite(answer.maxFill)) maxFill.value = String(answer.maxFill);
   }
 
   function show(value, armed) {
@@ -140,6 +147,7 @@ export function initBrush({ log }) {
   for (const [kind, button] of Object.entries(buttons)) button.addEventListener("click", () => paint(kind));
   toolSelect.addEventListener("change", () => {
     tool = toolSelect.value === "fill" ? "fill" : "brush";
+    showToolFields();
     paint("same");
   });
 
@@ -158,6 +166,7 @@ export function initBrush({ log }) {
     sizeValue.textContent = size.value;
   });
   size.addEventListener("change", () => tell({ radius: Number(size.value) }));
+  maxFill.addEventListener("change", () => tell({ maxFill: Number(maxFill.value) }));
   document.getElementById("brushUndoBtn").addEventListener("click", () => tell({ action: "undo" }));
   document.getElementById("brushRedoBtn").addEventListener("click", () => tell({ action: "redo" }));
 
@@ -184,6 +193,7 @@ export function initBrush({ log }) {
     start: () => {
       tool = "brush";
       if (toolSelect.value === "fill") toolSelect.value = "disk";
+      showToolFields();
       objectId = OBJECT;
       return paint("object");
     },

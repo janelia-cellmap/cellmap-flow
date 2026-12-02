@@ -114,10 +114,18 @@
       </select>
     </div>
     <div class="brush-tools mt-2">
-      <label for="brushSize" class="mb-0">Size</label>
-      <input type="range" class="form-range" id="brushSize" min="1" max="40" step="1" value="3"
-             title="The brush's radius, in voxels of the paint layer.">
-      <span id="brushSizeValue" class="text-muted">3</span>
+      {# The brush's size, or, for Fill region, how far a fill may go. #}
+      <span class="brush-tools flex-grow-1" id="brushSizeField">
+        <label for="brushSize" class="mb-0">Size</label>
+        <input type="range" class="form-range" id="brushSize" min="1" max="40" step="1" value="3"
+               title="The brush's radius, in voxels of the paint layer.">
+        <span id="brushSizeValue" class="text-muted">3</span>
+      </span>
+      <span class="brush-tools flex-grow-1" id="brushMaxFillField" hidden>
+        <label for="brushMaxFill" class="mb-0" title="The most voxels one fill may fill. A fill that would pass it (a region that is not enclosed) fills nothing.">Max voxels</label>
+        <input type="number" class="form-control form-control-sm" id="brushMaxFill" min="1000" max="1000000" step="1000" value="10000" inputmode="numeric"
+               title="The most voxels one fill may fill, 1,000 to 1,000,000. A fill that would pass it (a region that is not enclosed) fills nothing.">
+      </span>
       <div class="btn-group btn-group-sm" role="group" aria-label="Undo and redo">
         <button type="button" class="btn btn-outline-secondary" id="brushUndoBtn" title="Take back the last stroke or fill.">Undo</button>
         <button type="button" class="btn btn-outline-secondary" id="brushRedoBtn" title="Put back what Undo took back.">Redo</button>

@@ -17,6 +17,7 @@ function paintLayer(writable = true) {
     paintValue: { value: 1n },
     brushRadius: { value: 3 },
     brushShape: { value: 0 },
+    floodFillMaxVoxels: { value: 10000 },
     setPaintValue(value: number) { this.paintValue.value = BigInt(value); },
   };
   return { layer, context };
@@ -44,11 +45,11 @@ it("sets the value, answers the write question and arms the brush, and a second 
   const { layer, context } = paintLayer();
   const viewer = viewerWith({ annotation_v: layer });
 
-  expect(await brush(() => viewer, { layer: "annotation_v", value: 2, arm: "A", confirm: true })).toEqual({ ok: true, value: "2", radius: 3, shape: "disk", armed: "A" });
+  expect(await brush(() => viewer, { layer: "annotation_v", value: 2, arm: "A", confirm: true })).toEqual({ ok: true, value: "2", radius: 3, shape: "disk", maxFill: 10000, armed: "A" });
   expect(context.hasUserConfirmedWriting).toBe(true);
   expect(viewer.globalToolBinder.activeTool_).toBeDefined();
 
-  expect(await brush(() => viewer, { value: 1, arm: "A", confirm: true })).toEqual({ ok: true, value: "1", radius: 3, shape: "disk", armed: "A" });
+  expect(await brush(() => viewer, { value: 1, arm: "A", confirm: true })).toEqual({ ok: true, value: "1", radius: 3, shape: "disk", maxFill: 10000, armed: "A" });
   expect(viewer.globalToolBinder.activeTool_).toBeDefined();  // not toggled off
   expect(viewer.activations).toBe(1);
 });
@@ -77,7 +78,7 @@ it("sets the brush's size and shape and takes the last edit back, arming nothing
   const { layer, context } = paintLayer();
   const viewer = viewerWith({ annotation_v: layer });
 
-  expect(await brush(() => viewer, { radius: 7.4, shape: "sphere", wait: 0 })).toEqual({ ok: true, value: "1", radius: 7, shape: "sphere", armed: null });
+  expect(await brush(() => viewer, { radius: 7.4, shape: "sphere", maxFill: 50000, wait: 0 })).toEqual({ ok: true, value: "1", radius: 7, shape: "sphere", maxFill: 50000, armed: null });
   await brush(() => viewer, { action: "undo", wait: 0 });
   expect([context.undone, viewer.activations, context.hasUserConfirmedWriting]).toEqual([1, 0, false]);
 });

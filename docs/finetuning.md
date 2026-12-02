@@ -98,7 +98,7 @@ What the brush paints is chosen with the buttons of the brush strip:
 
 Under them, **Object id** is which object *Object* paints. Most models read every object as the structure, so leave it at 2. A model that tells objects apart (affinities, Cellpose) needs an id for each object, and two objects that touch need two ids: step the field up for a separate object, and back to an id to go on with an object painted before.
 
-Then the brush itself: its **Tool** (*Brush: disk* paints in the slice on screen, *Brush: sphere* through the slices around it too, *Fill region* fills on a Ctrl+click), its **Size** (the radius in voxels), and **Undo** and **Redo**. A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
+Then the brush itself: its **Tool** (*Brush: disk* paints in the slice on screen, *Brush: sphere* through the slices around it too, *Fill region* fills on a Ctrl+click), its **Size** (the radius in voxels; for *Fill region*, **Max voxels**, the most one fill may fill), and **Undo** and **Redo**. A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
 
 The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 

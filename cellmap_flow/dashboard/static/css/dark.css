@@ -1193,6 +1193,10 @@ details.more > .more-body {
   gap: 8px;
 }
 
+.brush-tools[hidden] {
+  display: none;
+}
+
 .brush-tools .form-range {
   flex: 1 1 auto;
   min-width: 60px;
