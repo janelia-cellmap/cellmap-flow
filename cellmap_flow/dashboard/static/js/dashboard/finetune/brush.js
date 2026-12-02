@@ -85,17 +85,15 @@ export function initBrush({ log }) {
     background: document.getElementById("brushBackgroundBtn"),
     erase: document.getElementById("brushEraseBtn"),
   };
-  const tools = { brush: document.getElementById("brushToolBtn"), fill: document.getElementById("fillToolBtn") };
-  // The object the Object button paints, which the Object id field shows
-  // and New moves on: one past the largest this page has set.
+  // Tool: "disk" or "sphere" (the brush, in that shape) or "fill".
+  const toolSelect = document.getElementById("brushTool");
+  // The object the Object button paints, which the Object id field shows.
   let objectId = OBJECT;
-  let nextObject = OBJECT + 1;
   // What the buttons set last: the tool they arm, and what it paints.
   let tool = "brush";
   
   const size = document.getElementById("brushSize");
   const sizeValue = document.getElementById("brushSizeValue");
-  const shape = document.getElementById("brushShape");
   const id = document.getElementById("brushValue");
 
   // The brush as the viewer has it now, which may have been set there.
@@ -104,31 +102,29 @@ export function initBrush({ log }) {
       size.value = String(answer.radius);
       sizeValue.textContent = String(answer.radius);
     }
-    if (answer.shape) shape.value = answer.shape;
+    if (answer.shape && tool === "brush") toolSelect.value = answer.shape;
   }
 
   function show(value, armed) {
     row.hidden = false;
     const kind = value === ERASE ? "erase" : value === BACKGROUND ? "background" : "object";
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
-    for (const [name, button] of Object.entries(tools)) button.classList.toggle("active", armed && name === tool);
     if (value >= OBJECT) objectId = value;
-    if (value >= nextObject) nextObject = value + 1;
     id.value = String(objectId);
-    buttons.object.textContent = objectId === OBJECT ? "Object" : `Object ${objectId}`;
     const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : `object ${value}`;
     if (!armed) status.textContent = "Click Object or Background, then Ctrl+drag in the viewer.";
     else if (value === ERASE) status.textContent = tool === "fill" ? "Ctrl+click clears the region." : "The brush erases.";
     else status.textContent = tool === "fill" ? `Ctrl+click fills with ${what}.` : `The brush paints ${what}.`;
   }
 
-  // kind: "object", "background", "new" (the next id), "same" (what it
+  // kind: "object", "background", "erase", "same" (what it
   // paints now, for a change of tool alone), or an id typed.
   // Whether a button is lit as painting, which the viewer is asked about below.
   let lit = false;
   async function paint(kind) {
-    const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? objectId : kind === "new" ? nextObject : kind === "same" ? undefined : kind;
-    const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], confirm: true });
+    const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? objectId : kind === "same" ? undefined : kind;
+    const shape = tool === "brush" ? toolSelect.value : undefined;
+    const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], shape, confirm: true });
     lit = answer.ok;
     if (answer.ok) {
       show(Number(answer.value), true);
@@ -142,20 +138,17 @@ export function initBrush({ log }) {
   }
 
   for (const [kind, button] of Object.entries(buttons)) button.addEventListener("click", () => paint(kind));
-  for (const [name, button] of Object.entries(tools)) {
-    button.addEventListener("click", () => {
-      tool = name;
-      paint("same");
-    });
-  }
+  toolSelect.addEventListener("change", () => {
+    tool = toolSelect.value === "fill" ? "fill" : "brush";
+    paint("same");
+  });
 
-  // Size, shape, Undo and Redo: sent as they are, without arming anything.
+  // Size, Undo and Redo: sent as they are, without arming anything.
   async function tell(command) {
     const answer = await sendBrush({ ...command, wait: 0 });
     if (answer.ok) showBrush(answer);
     else log.add(`Brush: ${answer.error}`);
   }
-  document.getElementById("brushNewObjectBtn").addEventListener("click", () => paint("new"));
   id.addEventListener("change", () => {
     const typed = Number(id.value);
     if (Number.isInteger(typed) && typed >= OBJECT) paint(typed);
@@ -165,7 +158,6 @@ export function initBrush({ log }) {
     sizeValue.textContent = size.value;
   });
   size.addEventListener("change", () => tell({ radius: Number(size.value) }));
-  shape.addEventListener("change", () => tell({ shape: shape.value }));
   document.getElementById("brushUndoBtn").addEventListener("click", () => tell({ action: "undo" }));
   document.getElementById("brushRedoBtn").addEventListener("click", () => tell({ action: "redo" }));
 
@@ -191,6 +183,7 @@ export function initBrush({ log }) {
   return {
     start: () => {
       tool = "brush";
+      if (toolSelect.value === "fill") toolSelect.value = "disk";
       objectId = OBJECT;
       return paint("object");
     },

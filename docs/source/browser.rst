@@ -158,7 +158,7 @@ Finetuning in the browser
 
 With a model running, the Finetune tab's *Start painting* adds a paint layer to
 the viewer and readies the brush: Ctrl+drag paints, and *Object* and
-*Background* under the button choose what (*New*, beside *Object id*,
+*Background* under the button choose what (stepping *Object id* up
 gives a separate object an id of its own). Paint both on a few slices, as on the server
 (`docs/finetuning.md <https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/finetuning.md>`__).
 *Train*, under it, trains in the tab: the model's last layer, its output
@@ -289,7 +289,7 @@ its cut-off: for an affinity model on each channel, whose objects the
 Processing tab then offers as an *Optional* chain into a segmentation that
 joins neighbours above the same cut-off), and its cut-off becomes *Seed from
 Prediction*'s threshold, marked *set by ranking* beside the field until you
-change it; a line under *Label it*'s buttons says what was set. On the
+change it; a line in *Label it*'s settings says what was set. On the
 same grid the paint
 is copied voxel for voxel; on a finer one each painted voxel becomes the
 voxels it covers; on a coarser one each voxel takes the label of the painted
@@ -297,7 +297,7 @@ voxels inside it, and is left unpainted where they disagree (object against
 background in one voxel), which the status line counts. A stroke thinner
 than the coarser voxel still lands, a voxel wide.
 
-*Fit to Paint*, beside *Seed from Prediction*, does the same for the model
+*Fit to Paint*, in *Label it*'s settings, does the same for the model
 you already seed from (*Prediction from*), with no new volume and nothing
 served: it scores that model on your paint as a ranking would, sets *Seed
 from Prediction*'s threshold to the one that fits best, and stretches the

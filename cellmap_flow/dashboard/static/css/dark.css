@@ -1257,14 +1257,6 @@ details.more > .more-body {
   white-space: nowrap;
 }
 
-/* Fill in this view: the patch tools inside a section of the pane, which
-   draws the box. */
-.finetune-more-body.patch-tools {
-  background: none;
-  border: 0;
-  padding: 0;
-}
-
 /* A switch that is off: Bootstrap draws its knob in black at a quarter
    opacity, which the dark track hides. A light knob on a lighter track. */
 .form-switch .form-check-input:not(:checked) {

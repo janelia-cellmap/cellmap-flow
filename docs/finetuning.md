@@ -88,7 +88,7 @@ Painted regions are also shown in the viewer as bounding boxes through the `anno
 
 ## 3. Paint
 
-Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases, and so does the brush with **Erase** picked. **Fill**, beside **Brush** under the three buttons, fills an enclosed region on a Ctrl+click instead (with the brush, Ctrl+right-click does the same).
+Hold **Ctrl** and drag in the viewer to paint. **Ctrl+Shift+drag** erases, and so does the brush with **Erase** picked. **Fill region**, under **Tool**, fills an enclosed region on a Ctrl+click instead (with the brush, Ctrl+right-click does the same).
 
 What the brush paints is chosen with the buttons of the brush strip:
 
@@ -96,9 +96,9 @@ What the brush paints is chosen with the buttons of the brush strip:
 - **Background**: what is not the structure. The model needs both, and a few strokes of each are enough to start.
 - **Erase**: takes paint away.
 
-Under them, **Object id** is which object *Object* paints. Most models read every object as the structure, so leave it at 2. A model that tells objects apart (affinities, Cellpose) needs an id for each object, and two objects that touch need two ids: **New** moves to the next unused id, and typing an id goes back to an object painted before (the button then reads *Object 3*, say).
+Under them, **Object id** is which object *Object* paints. Most models read every object as the structure, so leave it at 2. A model that tells objects apart (affinities, Cellpose) needs an id for each object, and two objects that touch need two ids: step the field up for a separate object, and back to an id to go on with an object painted before.
 
-Then the brush itself: **Brush** or **Fill**, its shape (**Disk** paints in the slice on screen, **Sphere** through the slices around it too), its **Size** (the radius in voxels), and **Undo** and **Redo**. A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
+Then the brush itself: its **Tool** (*Brush: disk* paints in the slice on screen, *Brush: sphere* through the slices around it too, *Fill region* fills on a Ctrl+click), its **Size** (the radius in voxels), and **Undo** and **Redo**. A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
 
 The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 
@@ -116,18 +116,18 @@ The buttons are a shortcut to what the layer's **Draw** tab in the viewer has, a
 ### How the labels are read
 
 - A model with one target (a semantic model) reads **1** as background and every id from **2** up as the structure.
-- For **affinities models**, paint each object with its own id (*New*, beside *Object id*). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
+- For **affinities models**, paint each object with its own id (step *Object id* up for each). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
 - For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own id, whole within the slice you paint it in, and background too. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
 - **0**, unpainted, is excluded from the loss during training.
 
-The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under the brush, in **Fill in this view**, closed until you open it.
+The patch tools below (*Label it*, *AI-assisted annotation*, *Good regions*) are under the brush, in **Fill in this view**, each closed until you open it.
 
 ### Label the patch on screen in one click
 
 The **Fill in this view** panel acts on a box centred where the viewer looks: one model output patch, unless *Box (voxels)* under *Seed, split and box settings* says otherwise, or with *Field of view* ticked, what the viewer's panel shows. Every button fills or changes only that box, keeps what you painted, and re-reads the paint layer afterwards.
 
 - **Seed from Prediction** copies the prediction of the model picked in *Prediction from* (default: the volume model's latest finetune, else that model) into the unpainted voxels: an id per object (2 and up), background 1. Then fix it with the brush; that is much quicker than painting objects from nothing. An object you already painted part of keeps your id.
-- **Fit to Paint** scores the model picked in *Prediction from* on what you have painted and sets the threshold that fits your paint best, and the input window when stretching the raw fits it clearly better (see [Which model to start from](#which-model-to-start-from)). A line under the buttons says what it set. Nothing is painted, and no volume is made.
+- **Fit to Paint** scores the model picked in *Prediction from* on what you have painted and sets the threshold that fits your paint best, and the input window when stretching the raw fits it clearly better (see [Which model to start from](#which-model-to-start-from)). A line under it says what it set. Nothing is painted, and no volume is made.
 - **All Background** labels every unpainted voxel 1, for a region of false positives.
 - **Split Objects** gives each connected object an id of its own. To split a merge, paint a background wall through it in every slice it spans (in one slice with *Per z slice*). A stroke joining two objects merges them.
 - **Undo** takes back the last of these (up to 10), except voxels painted since.
@@ -180,7 +180,7 @@ Only the running ones and the ones added by hand start ticked, in both modes. On
 
 **Use this model** makes a ranked model the one to finetune: it is started as the Models tab's Add starts one, a volume is made for it in the same corrections folder (so the good regions stay), your paint is copied onto its grid, and its paint layer takes the old one's place. The old volume is retired, so the session has one volume, the new one: it is kept (on the server in `superseded/` in the corrections folder), but no longer listed, resumed, synced or drawn among the annotated regions. The input normalization the model was scored through becomes the session's before the model starts, so it is served through it (the raw is the dataset's, so every model reads it so); its postprocessing is set with it to show what was scored: the sigmoid its output needs (added for logits, taken away from an output that has one) and a threshold at the one fitted to your paint, unless the Processing tab has other steps, which are left as they are. For an affinity model that threshold is on each channel, the painted neighbours it calls joined, and its objects are one click away: the Processing tab offers, as an *Optional* line, the chain into a segmentation in the threshold's place (Sigmoid for logits, DefaultPostprocessor, AffinityPostprocessor), whose watershed joins neighbours above the same threshold (its `bias`, "joined above 0.076 (fitted to your paint)"), where without a ranking it joins them above 0.5. The best channel of a model of several becomes its *Channel* in the training form, and its layer shows that channel; and the threshold becomes *Seed from Prediction*'s, marked *set by ranking* beside the field; a line under the *Label it* buttons says what was set.
 
-**Fit to Paint**, beside *Seed from Prediction*, does the same for the model you already seed from (*Prediction from*), with no new volume and nothing started: it scores that model on your paint as a ranking would, sets *Seed from Prediction*'s threshold to the one that fits best, the input normalization it was scored through when that is not the session's already, and its *Channel* when none is picked. Paint a few strokes of object and background, fit, then seed: the seed is cut where your paint says. It asks `POST /api/finetune/rank/score` for the model's row, then `POST /api/finetune/rank/input-norm` with the row's `input_norm` when it is another.
+**Fit to Paint**, under *Seed, split and box settings*, does the same for the model you already seed from (*Prediction from*), with no new volume and nothing started: it scores that model on your paint as a ranking would, sets *Seed from Prediction*'s threshold to the one that fits best, the input normalization it was scored through when that is not the session's already, and its *Channel* when none is picked. Paint a few strokes of object and background, fit, then seed: the seed is cut where your paint says. It asks `POST /api/finetune/rank/score` for the model's row, then `POST /api/finetune/rank/input-norm` with the row's `input_norm` when it is another.
 
 ### Training configuration options
 

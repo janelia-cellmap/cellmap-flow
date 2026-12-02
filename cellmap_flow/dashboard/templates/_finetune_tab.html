@@ -99,23 +99,18 @@
     <div class="brush-tools mt-2">
       <label for="brushValue" class="mb-0" title="Which object the Object button paints. Most models read every object as the structure, so 2 is all they need. A model that tells objects apart (affinities, Cellpose) needs an id for each: two objects that touch need two ids.">Object id</label>
       <input type="number" class="form-control form-control-sm" id="brushValue" min="2" step="1" value="2" inputmode="numeric"
-             title="The object the Object button paints: 2 is the first, 3 the next. Type or step to an id to go back to an object painted before.">
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushNewObjectBtn"
-              title="Start a separate object: the next id not used yet. For a model that tells objects apart (affinities, Cellpose); any other model reads every object as the structure.">New</button>
+             title="The object the Object button paints: 2 is the first. Step up for a separate object, back down to go on with one painted before.">
+      <span class="text-muted small" title="Most models read every object as the structure: leave it at 2. Affinities and Cellpose models need an id for each object.">one per object</span>
     </div>
     {# The brush itself, as the layer's Draw tab has it: the tool, its shape
        and size, and the last edit taken back or put back. #}
     <div class="brush-tools mt-2">
-      <div class="btn-group btn-group-sm" role="group" aria-label="The tool that paints">
-        <button type="button" class="btn btn-outline-secondary" id="brushToolBtn"
-                title="Ctrl+drag paints a stroke. (Neuroglancer's brush, its key A.)">Brush</button>
-        <button type="button" class="btn btn-outline-secondary" id="fillToolBtn"
-                title="Ctrl+click fills the enclosed region under the pointer, in the slice on screen. (Neuroglancer's flood fill, its key F.)">Fill</button>
-      </div>
-      <select class="form-select form-select-sm" id="brushShape" aria-label="Brush shape"
-              title="Disk paints in the slice on screen alone; sphere paints through the slices around it too.">
-        <option value="disk">Disk</option>
-        <option value="sphere">Sphere</option>
+      <label for="brushTool" class="mb-0">Tool</label>
+      <select class="form-select form-select-sm" id="brushTool"
+              title="Brush: Ctrl+drag paints a stroke, a disk in the slice on screen or a sphere through the slices around it too. Fill: Ctrl+click fills the enclosed region under the pointer, in the slice on screen. (Neuroglancer's own tools, its keys A and F.)">
+        <option value="disk">Brush: disk</option>
+        <option value="sphere">Brush: sphere</option>
+        <option value="fill">Fill region</option>
       </select>
     </div>
     <div class="brush-tools mt-2">
@@ -129,7 +124,7 @@
       </div>
     </div>
     <div class="form-text d-block mt-1" id="brushStatus"></div>
-    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill</em> fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
+    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill region</em>, under Tool, fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
   </div>
 
   {# Under the brush, in the order they are reached for: the shortcuts for
@@ -148,11 +143,11 @@
        as Which model to start from does, and sets its threshold and input
        window; the line under the buttons says what it, or Use this model,
        set, and the threshold's label marks a threshold the ranking set. -->
-  <details class="finetune-more remember-open mb-3 stage-paint" id="fillView">
-    <summary title="Shortcuts that label what the viewer shows: from the model's prediction, all background, with an AI model, or marked as already right.">Fill in this view</summary>
-  <div class="patch-tools finetune-more-body">
+  <div class="patch-tools mb-3 stage-paint" id="fillView">
+    <div class="patch-tools-title" title="Shortcuts that label what the viewer shows: from the model's prediction, all background, with an AI model, or marked as already right.">Fill in this view</div>
 
-    <div class="patch-tools-group" id="labelItSection">
+    <details class="patch-tools-group patch-tools-section" id="labelItSection">
+      <summary><span class="patch-tools-label">Label it</span></summary>
       <div class="d-flex align-items-center gap-2 mb-2">
         <label class="text-muted mb-0 text-nowrap" for="seedModel" style="font-size: 0.85rem;">Prediction from</label>
         <select class="form-select form-select-sm" id="seedModel"
@@ -163,24 +158,19 @@
                 title="Fills the unpainted voxels of the patch from the chosen model's prediction, segmented by the settings' method (thresholded at the model's decision boundary unless they say otherwise): an id per object, background 1. Your strokes are kept. Then fix it with the brush. The viewer reloads to show it.">
           Seed from Prediction
         </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="fitToPaintBtn"
-                title="Scores the model chosen in Prediction from on your paint, as Which model to start from does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
-          Fit to Paint
-        </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="backgroundViewBtn"
                 title="Labels every unpainted voxel of the patch background (1), for a region of false positives. Your strokes are kept. The viewer reloads to show it.">
           All Background
-        </button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" id="undoViewLabelsBtn" disabled
-                title="Takes back the last Seed, All Background, Split or accepted AI annotation (up to 10): the patch goes back to what it held before. Voxels you have painted since are kept.">
-          Undo
         </button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="splitObjectsBtn"
                 title="Gives each connected object in the patch an id of its own, by the settings' connectivity. To split a merged object, paint a background wall through it in every slice it spans (in one slice, with Per z slice), then click: the two sides get their own ids. A stroke joining two objects merges them into one id. The viewer reloads to show it.">
           Split Objects
         </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="undoViewLabelsBtn" disabled
+                title="Takes back the last Seed, All Background, Split or accepted AI annotation (up to 10): the patch goes back to what it held before. Voxels you have painted since are kept.">
+          Undo
+        </button>
       </div>
-      <small class="d-block mt-1" id="fitToPaintStatus" role="status" hidden></small>
       <details class="patch-tools-settings" id="seedSettings">
         <summary>Seed, split and box settings</summary>
         <div class="d-flex align-items-center gap-2 mt-2">
@@ -216,8 +206,13 @@
           <input type="checkbox" class="form-check-input" id="seedPerSlice"
                  title="Objects are found in each z slice on its own, in 2D: every slice of an object gets its own id. For objects annotated or segmented slice by slice (Cellpose). For Split Objects, a wall painted in one slice then splits that slice.">
         </div>
+        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="fitToPaintBtn"
+                title="Scores the model chosen in Prediction from on your paint, as Which model to start from does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
+          Fit to Paint
+        </button>
+        <small class="d-block mt-1" id="fitToPaintStatus" role="status" hidden></small>
       </details>
-    </div>
+    </details>
 
     <!-- AI-assisted annotation: a hosted model labels one plane, reviewed before
          it is written (ai-annotate.js), and taken back by Label it's Undo. In
@@ -358,7 +353,6 @@
       </div>
     </details>
   </div>
-  </details>
 
   {# 2 Train: the button, and below it the job's card once there is one
      (moved here from the training half by id; job-monitor.js). #}
