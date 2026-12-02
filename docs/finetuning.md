@@ -94,9 +94,11 @@ What the brush paints is chosen with the buttons of the brush strip:
 
 - **Object**: the structure you want the model to find.
 - **Background**: what is not the structure. The model needs both, and a few strokes of each are enough to start.
-- **+ Object**: a separate object, with an id of its own. For a model that tells objects apart (affinities, Cellpose), two objects that touch need two ids; any other model reads every object id as the structure.
+- **Erase**: takes paint away.
 
-Under them are the brush's **Size** (its radius in voxels), **Undo** and **Redo**; *More brush options* has the **Id** painted (to go back to an object painted before) and the brush's shape (**Disk** paints in the slice on screen, **Sphere** through the slices around it too). A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
+Under them, **Object id** is which object *Object* paints. Most models read every object as the structure, so leave it at 2. A model that tells objects apart (affinities, Cellpose) needs an id for each object, and two objects that touch need two ids: **New** moves to the next unused id, and typing an id goes back to an object painted before (the button then reads *Object 3*, say).
+
+Then the brush itself: **Brush** or **Fill**, its shape (**Disk** paints in the slice on screen, **Sphere** through the slices around it too), its **Size** (the radius in voxels), and **Undo** and **Redo**. A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
 
 The lit button is what the brush paints now; the line under the buttons says it too. What you leave unpainted is ignored in training. Paint in as many places as you like across the dataset: only chunks with paint are used.
 
@@ -114,7 +116,7 @@ The buttons are a shortcut to what the layer's **Draw** tab in the viewer has, a
 ### How the labels are read
 
 - A model with one target (a semantic model) reads **1** as background and every id from **2** up as the structure.
-- For **affinities models**, paint each object with its own id (*+ Object*). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
+- For **affinities models**, paint each object with its own id (*New*, beside *Object id*). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
 - For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own id, whole within the slice you paint it in, and background too. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
 - **0**, unpainted, is excluded from the loss during training.
 

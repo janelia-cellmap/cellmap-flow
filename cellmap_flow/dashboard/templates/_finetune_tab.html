@@ -88,48 +88,47 @@
   <div class="brush-row mb-3" id="brushRow" hidden>
     <div class="btn-group" role="group" aria-label="What the brush paints">
       <button type="button" class="btn btn-outline-secondary" id="brushObjectBtn"
-              title="Paint the structure you want the model to find (paint value 2).">Object</button>
+              title="Paint the structure you want the model to find: the object in Object id below (2 unless you change it).">Object</button>
       <button type="button" class="btn btn-outline-secondary" id="brushBackgroundBtn"
               title="Paint what is not the structure (paint value 1). The model needs both.">Background</button>
       <button type="button" class="btn btn-outline-secondary" id="brushEraseBtn"
               title="Erase paint: the brush sets voxels back to unpainted (paint value 0). Ctrl+Shift+drag erases with any of the others.">Erase</button>
-      <button type="button" class="btn btn-outline-secondary" id="brushNewObjectBtn"
-              title="Paint a separate object, with an id of its own (3, 4, ...). For a model that tells objects apart (affinities, Cellpose): two objects that touch need two ids. Any other model reads every id from 2 up as the structure.">+ Object</button>
     </div>
-    <div class="btn-group btn-group-sm mt-2" role="group" aria-label="The tool that paints">
-      <button type="button" class="btn btn-outline-secondary" id="brushToolBtn"
-              title="Ctrl+drag paints a stroke. (Neuroglancer's brush, its key A.)">Brush</button>
-      <button type="button" class="btn btn-outline-secondary" id="fillToolBtn"
-              title="Ctrl+click fills the enclosed region under the pointer, in the slice on screen. (Neuroglancer's flood fill, its key F.)">Fill</button>
-    </div>
-    {# The brush itself, as the layer's Draw tab has it: size, shape, and
-       the last edit taken back or put back. #}
+    {# Which object "Object" paints. One id does for most models; a model
+       that tells objects apart wants an id for each. #}
     <div class="brush-tools mt-2">
-      <label for="brushSize" class="mb-0">Size</label>
-      <input type="range" class="form-range" id="brushSize" min="1" max="40" step="1" value="3"
-             title="The brush's radius, in voxels of the paint layer.">
-      <span id="brushSizeValue" class="text-muted">3</span>
+      <label for="brushValue" class="mb-0" title="Which object the Object button paints. Most models read every object as the structure, so 2 is all they need. A model that tells objects apart (affinities, Cellpose) needs an id for each: two objects that touch need two ids.">Object id</label>
+      <input type="number" class="form-control form-control-sm" id="brushValue" min="2" step="1" value="2" inputmode="numeric"
+             title="The object the Object button paints: 2 is the first, 3 the next. Type or step to an id to go back to an object painted before.">
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushNewObjectBtn"
+              title="Start a separate object: the next id not used yet. For a model that tells objects apart (affinities, Cellpose); any other model reads every object as the structure.">New</button>
     </div>
+    {# The brush itself, as the layer's Draw tab has it: the tool, its shape
+       and size, and the last edit taken back or put back. #}
     <div class="brush-tools mt-2">
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushUndoBtn" title="Take back the last stroke or fill.">Undo</button>
-      <button type="button" class="btn btn-outline-secondary btn-sm" id="brushRedoBtn" title="Put back what Undo took back.">Redo</button>
-    </div>
-    <div class="form-text d-block mt-1" id="brushStatus"></div>
-    {# Asked for less: the id painted, for going back to an object painted
-       before, and the brush's shape. #}
-    <details class="brush-more">
-      <summary title="Object id and brush shape">More brush options</summary>
-      <div class="brush-tools mt-1">
-      <label for="brushValue" class="mb-0" title="The id the brush paints: 1 is background, 2 and up are objects, an id each; 0 erases.">Id</label>
-      <input type="number" class="form-control form-control-sm" id="brushValue" min="0" step="1" value="2" inputmode="numeric"
-             title="The id the brush paints: 1 is background, 2 and up are objects, an id each; 0 erases. Object, Background and New object set it; type one to go back to an object painted before.">
+      <div class="btn-group btn-group-sm" role="group" aria-label="The tool that paints">
+        <button type="button" class="btn btn-outline-secondary" id="brushToolBtn"
+                title="Ctrl+drag paints a stroke. (Neuroglancer's brush, its key A.)">Brush</button>
+        <button type="button" class="btn btn-outline-secondary" id="fillToolBtn"
+                title="Ctrl+click fills the enclosed region under the pointer, in the slice on screen. (Neuroglancer's flood fill, its key F.)">Fill</button>
+      </div>
       <select class="form-select form-select-sm" id="brushShape" aria-label="Brush shape"
               title="Disk paints in the slice on screen alone; sphere paints through the slices around it too.">
         <option value="disk">Disk</option>
         <option value="sphere">Sphere</option>
       </select>
+    </div>
+    <div class="brush-tools mt-2">
+      <label for="brushSize" class="mb-0">Size</label>
+      <input type="range" class="form-range" id="brushSize" min="1" max="40" step="1" value="3"
+             title="The brush's radius, in voxels of the paint layer.">
+      <span id="brushSizeValue" class="text-muted">3</span>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Undo and redo">
+        <button type="button" class="btn btn-outline-secondary" id="brushUndoBtn" title="Take back the last stroke or fill.">Undo</button>
+        <button type="button" class="btn btn-outline-secondary" id="brushRedoBtn" title="Put back what Undo took back.">Redo</button>
       </div>
-    </details>
+    </div>
+    <div class="form-text d-block mt-1" id="brushStatus"></div>
     <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill</em> fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
   </div>
 

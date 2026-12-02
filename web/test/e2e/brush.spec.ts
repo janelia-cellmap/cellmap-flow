@@ -74,15 +74,15 @@ test.describe("painting with Neuroglancer's brush", () => {
     await page.locator("#brushSize").dispatchEvent("change");
     await expect(viewer.locator('input[type="number"]').last()).toHaveValue("9");
 
-    // An id typed is what the brush paints next (under More brush options).
-    await page.locator(".brush-more > summary").click();
+    // An object id typed is what Object paints next.
     await page.locator("#brushValue").fill("7");
     await page.locator("#brushValue").dispatchEvent("change");
     await expect(page.locator("#brushStatus")).toHaveText("The brush paints object 7.");
     await stroke(80);
     await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 2, 7]);
+    // Background leaves the object id, which Object goes back to.
     await page.locator("#brushBackgroundBtn").click();
-    await expect(page.locator("#brushValue")).toHaveValue("1");
+    await expect(page.locator("#brushValue")).toHaveValue("7");
 
     // Erase paints 0, which takes paint away: the same stroke again takes
     // most of object 7 with it (the viewer samples a drag as it comes, so two

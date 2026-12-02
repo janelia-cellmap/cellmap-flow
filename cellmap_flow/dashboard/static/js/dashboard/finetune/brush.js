@@ -1,6 +1,6 @@
-// What the brush paints, chosen in the dashboard: Object, Background, New
-// object. Each button sets the paint layer's value and arms the brush in the
-// viewer, so painting is a click here and a Ctrl+drag there, with no paint
+// What the brush paints, chosen in the dashboard: Object (the id in the
+// Object id field), Background, Erase. Each button sets the paint layer's
+// value and arms the brush in the viewer, so painting is a click here and a Ctrl+drag there, with no paint
 // value to remember, no key, and no "write to this source?" to answer.
 //
 // The viewer is told through lib/viewer-bridge.js, not through its state (a
@@ -83,11 +83,12 @@ export function initBrush({ log }) {
   const buttons = {
     object: document.getElementById("brushObjectBtn"),
     background: document.getElementById("brushBackgroundBtn"),
-    new: document.getElementById("brushNewObjectBtn"),
     erase: document.getElementById("brushEraseBtn"),
   };
   const tools = { brush: document.getElementById("brushToolBtn"), fill: document.getElementById("fillToolBtn") };
-  // The id New object gives next: one past the largest this page has set.
+  // The object the Object button paints, which the Object id field shows
+  // and New moves on: one past the largest this page has set.
+  let objectId = OBJECT;
   let nextObject = OBJECT + 1;
   // What the buttons set last: the tool they arm, and what it paints.
   let tool = "brush";
@@ -108,11 +109,13 @@ export function initBrush({ log }) {
 
   function show(value, armed) {
     row.hidden = false;
-    const kind = value === ERASE ? "erase" : value === BACKGROUND ? "background" : value === OBJECT ? "object" : "new";
+    const kind = value === ERASE ? "erase" : value === BACKGROUND ? "background" : "object";
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
     for (const [name, button] of Object.entries(tools)) button.classList.toggle("active", armed && name === tool);
+    if (value >= OBJECT) objectId = value;
     if (value >= nextObject) nextObject = value + 1;
-    id.value = String(value);
+    id.value = String(objectId);
+    buttons.object.textContent = objectId === OBJECT ? "Object" : `Object ${objectId}`;
     const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : `object ${value}`;
     if (!armed) status.textContent = "Click Object or Background, then Ctrl+drag in the viewer.";
     else if (value === ERASE) status.textContent = tool === "fill" ? "Ctrl+click clears the region." : "The brush erases.";
@@ -124,7 +127,7 @@ export function initBrush({ log }) {
   // Whether a button is lit as painting, which the viewer is asked about below.
   let lit = false;
   async function paint(kind) {
-    const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? OBJECT : kind === "new" ? nextObject : kind === "same" ? undefined : kind;
+    const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? objectId : kind === "new" ? nextObject : kind === "same" ? undefined : kind;
     const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], confirm: true });
     lit = answer.ok;
     if (answer.ok) {
@@ -152,9 +155,11 @@ export function initBrush({ log }) {
     if (answer.ok) showBrush(answer);
     else log.add(`Brush: ${answer.error}`);
   }
+  document.getElementById("brushNewObjectBtn").addEventListener("click", () => paint("new"));
   id.addEventListener("change", () => {
     const typed = Number(id.value);
-    if (Number.isInteger(typed) && typed >= 0) paint(typed);
+    if (Number.isInteger(typed) && typed >= OBJECT) paint(typed);
+    else id.value = String(objectId);
   });
   size.addEventListener("input", () => {
     sizeValue.textContent = size.value;
@@ -186,6 +191,7 @@ export function initBrush({ log }) {
   return {
     start: () => {
       tool = "brush";
+      objectId = OBJECT;
       return paint("object");
     },
   };
