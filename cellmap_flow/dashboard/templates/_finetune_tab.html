@@ -373,6 +373,70 @@
     </div>
     <div class="finetune-note mt-2" id="trainSummary"><span id="trainSummaryText"></span></div>
   </div>
+{# Under Train, as it is the question before a first Train: is this the model
+   to finetune? Needs paint, so it shows once there is some. #}
+{# Which model to start from (rank.js), the models the page can run ranked
+   by how well each one's prediction already matches the session volume's
+   paint (web/src/backend/routes/rank.ts in the browser,
+   dashboard/routes/finetune/rank_routes.py on a server). The results
+   are a list, a model to a row with its scores on a line under its name, as
+   the dashboard's column is too narrow for a table of them; each row's
+   threshold and input window line up as two columns. The card starts
+   closed and opens and closes from its header (rank.js keeps it as the
+   user left it, and lists the models when it is open): the
+   heading is inline, without the tab's underline under it, so the marker
+   sits beside it; the header's border is the body's top, so a closed card
+   has one line; and the card clips the header's square corners. #}
+<!-- Which Model to Start From Card -->
+<div class="card mt-3 mb-3 stage-paint" id="rankCard" style="overflow: hidden;">
+  <details id="rankSection">
+    <summary class="card-header border-bottom-0" style="cursor: pointer;">
+      <h5 class="d-inline" style="border-bottom: 0;">Which model to start from</h5>
+    </summary>
+    <div class="card-body" style="border-top: 1px solid var(--border);">
+      <div class="text-muted small mb-2">Ranks models by how well each one already matches your paint.
+        <details class="more"><summary aria-label="More">i</summary><span class="more-body">Use it to pick the best one to finetune. {% if mode == "browser" %}Listed as the Models tab lists them: the ones served now, cellmap's, the Hugging Face repos you added, your finetunes; the ticked ones are scored.{% else %}Listed as the Models tab lists them: the ones running, the CellMap catalog, cellmap's Hugging Face models and the BioImage Zoo; the ticked ones are scored, and one not running is started on the cluster for its score, then stopped.{% endif %}</span></details></div>
+      {# The models as the Models tab lists them, made of the same pieces
+         (js/shared/model-list.js): rank.js puts each in a section for the
+         Models tab section it is under (the candidates' group), the
+         running ones' first, with the tab's rows; the Hugging Face and zoo
+         sections with the tab's search bar and Refresh, and the zoo's with
+         its EM only, 2D and 3D (the zoo is server-only); and under them the
+         tab's Add a model (POST /api/finetune/rank/add resolves a reference
+         as POST /api/models/resolve does). The ticks are the ranking's own,
+         the models Rank scores: a ticked model stays in view whatever its
+         section's search, and a section's header says how many it has
+         ticked. #}
+      <small class="d-flex flex-wrap align-items-baseline column-gap-2 text-muted mb-1">
+        <span>Tick
+          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="rankTickAll" title="Tick every model shown in the sections open">all (shown)</button> /
+          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="rankTickNone" title="Untick every model, in every section">none</button></span>
+        <span class="form-check mb-0"><input class="form-check-input" type="checkbox" id="rankTickedOnly">
+          <label class="form-check-label" for="rankTickedOnly" title="Show only the models ticked, the ones Rank scores">Ticked only</label></span>
+        <span id="rankTickedCount"></span>
+      </small>
+      <div class="accordion mb-2" id="rankSections"></div>
+      <div class="add-model mb-1" id="rankAdd"></div>
+      <div class="form-text text-muted d-block mb-2">Cellpose models are not ranked. <details class="more"><summary aria-label="More">i</summary><span class="more-body">They predict flows, not objects and background.</span></details></div>
+      <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+        <button type="button" class="btn btn-primary" id="rankBtn" disabled
+                title="Scores each ticked model shown in turn on the voxels you painted. {% if mode == "browser" %}A model not served yet is downloaded and run for its score, which can take up to a minute each{% else %}A model not running is started on the cluster for its score and stopped after, which waits for a GPU each{% endif %}; only the running ones and the ones added start ticked; the Models tab and the viewer are left as they were.">
+          Rank models
+        </button>
+        <button type="button" class="btn btn-outline-danger" id="rankStopBtn" hidden
+                title="Stop once the model being scored now is done; its score and the ones before it stay.">
+          Stop
+        </button>
+      </div>
+      <small class="d-block text-muted" id="rankStatus" role="status"></small>
+      <div class="mt-2" id="rankResults" hidden>
+        <div class="form-text text-muted mb-1">Match: how much of your paint the model already gets right. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Objects and background count equally (50% is guessing, 100% is all of it). Use this model makes it the model to finetune, with the row's threshold, input normalization and channel.</span></details></div>
+        <ol class="list-unstyled mb-1" id="rankRows"></ol>
+        <div class="small text-warning" id="rankLittlePaint" hidden>Little paint: paint in two or three places for a clearer ranking. <details class="more"><summary aria-label="More">i</summary><span class="more-body">With little paint, scores a few points apart are effectively tied.</span></details></div>
+      </div>
+    </div>
+  </details>
+</div>
 {# The Train settings, in a dialog over the page: the gear under Train opens
    it, and so does the first Train of a model, as the question "train with
    these?" (train-review.js). The wrapper carries the id and data-training
@@ -1286,76 +1350,5 @@
 </form>
 </div><!-- End of the paint half (crops) -->
 
-<!-- Below the two steps: Which model to start from -->
-{# data-training (browser mode): what the Training field picked, "head" or
-   "full"; web/src/browser.css shows the fields of that one (head-only,
-   full-only, and the server's Batch Size for the whole network, full-also),
-   and training-form.js sets it. #}
-<div id="trainingMore">
-
-{# Which model to start from (rank.js), the models the page can run ranked
-   by how well each one's prediction already matches the session volume's
-   paint (web/src/backend/routes/rank.ts in the browser,
-   dashboard/routes/finetune/rank_routes.py on a server). The results
-   are a list, a model to a row with its scores on a line under its name, as
-   the dashboard's column is too narrow for a table of them; each row's
-   threshold and input window line up as two columns. The card starts
-   closed and opens and closes from its header (rank.js keeps it as the
-   user left it, and lists the models when it is open): the
-   heading is inline, without the tab's underline under it, so the marker
-   sits beside it; the header's border is the body's top, so a closed card
-   has one line; and the card clips the header's square corners. #}
-<!-- Which Model to Start From Card -->
-<div class="card mb-3" id="rankCard" style="overflow: hidden;">
-  <details id="rankSection">
-    <summary class="card-header border-bottom-0" style="cursor: pointer;">
-      <h5 class="d-inline" style="border-bottom: 0;">Which model to start from</h5>
-    </summary>
-    <div class="card-body" style="border-top: 1px solid var(--border);">
-      <div class="text-muted small mb-2">Ranks models by how well each one already matches your paint.
-        <details class="more"><summary aria-label="More">i</summary><span class="more-body">Use it to pick the best one to finetune. {% if mode == "browser" %}Listed as the Models tab lists them: the ones served now, cellmap's, the Hugging Face repos you added, your finetunes; the ticked ones are scored.{% else %}Listed as the Models tab lists them: the ones running, the CellMap catalog, cellmap's Hugging Face models and the BioImage Zoo; the ticked ones are scored, and one not running is started on the cluster for its score, then stopped.{% endif %}</span></details></div>
-      {# The models as the Models tab lists them, made of the same pieces
-         (js/shared/model-list.js): rank.js puts each in a section for the
-         Models tab section it is under (the candidates' group), the
-         running ones' first, with the tab's rows; the Hugging Face and zoo
-         sections with the tab's search bar and Refresh, and the zoo's with
-         its EM only, 2D and 3D (the zoo is server-only); and under them the
-         tab's Add a model (POST /api/finetune/rank/add resolves a reference
-         as POST /api/models/resolve does). The ticks are the ranking's own,
-         the models Rank scores: a ticked model stays in view whatever its
-         section's search, and a section's header says how many it has
-         ticked. #}
-      <small class="d-flex flex-wrap align-items-baseline column-gap-2 text-muted mb-1">
-        <span>Tick
-          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="rankTickAll" title="Tick every model shown in the sections open">all (shown)</button> /
-          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" id="rankTickNone" title="Untick every model, in every section">none</button></span>
-        <span class="form-check mb-0"><input class="form-check-input" type="checkbox" id="rankTickedOnly">
-          <label class="form-check-label" for="rankTickedOnly" title="Show only the models ticked, the ones Rank scores">Ticked only</label></span>
-        <span id="rankTickedCount"></span>
-      </small>
-      <div class="accordion mb-2" id="rankSections"></div>
-      <div class="add-model mb-1" id="rankAdd"></div>
-      <div class="form-text text-muted d-block mb-2">Cellpose models are not ranked. <details class="more"><summary aria-label="More">i</summary><span class="more-body">They predict flows, not objects and background.</span></details></div>
-      <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-        <button type="button" class="btn btn-primary" id="rankBtn" disabled
-                title="Scores each ticked model shown in turn on the voxels you painted. {% if mode == "browser" %}A model not served yet is downloaded and run for its score, which can take up to a minute each{% else %}A model not running is started on the cluster for its score and stopped after, which waits for a GPU each{% endif %}; only the running ones and the ones added start ticked; the Models tab and the viewer are left as they were.">
-          Rank models
-        </button>
-        <button type="button" class="btn btn-outline-danger" id="rankStopBtn" hidden
-                title="Stop once the model being scored now is done; its score and the ones before it stay.">
-          Stop
-        </button>
-      </div>
-      <small class="d-block text-muted" id="rankStatus" role="status"></small>
-      <div class="mt-2" id="rankResults" hidden>
-        <div class="form-text text-muted mb-1">Match: how much of your paint the model already gets right. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Objects and background count equally (50% is guessing, 100% is all of it). Use this model makes it the model to finetune, with the row's threshold, input normalization and channel.</span></details></div>
-        <ol class="list-unstyled mb-1" id="rankRows"></ol>
-        <div class="small text-warning" id="rankLittlePaint" hidden>Little paint: paint in two or three places for a clearer ranking. <details class="more"><summary aria-label="More">i</summary><span class="more-body">With little paint, scores a few points apart are effectively tied.</span></details></div>
-      </div>
-    </div>
-  </details>
-</div>
-
-</div><!-- End of what follows: the ranking -->
 </div><!-- End of the pane -->
 {# The tab's script is static/js/dashboard/finetune/ (index.js), which dashboard/main.js starts. #}
