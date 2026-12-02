@@ -46,7 +46,15 @@ export function createLossPlot(canvas, summary) {
     const flat = maxLoss - minLoss < 1e-9;
     const half = Math.max(Math.abs(maxLoss) * 0.05, 1e-6);
     const axisMin = flat ? minLoss - half : minLoss;
-    const axisMax = flat ? maxLoss + half : maxLoss;
+    // A loss that drops fast at first flattens everything after it into one
+    // line. Once the first quarter of the epochs stands that far above the
+    // rest (three times their span), the axis fits the rest, and the first
+    // ones run off the top; the summary says from where.
+    const settled = points.slice(Math.max(1, Math.floor(points.length / 4)));
+    const settledMax = Math.max(...settled.map(p => p.loss));
+    const settledSpan = Math.max(settledMax - minLoss, Math.abs(minLoss) * 0.01, 1e-6);
+    const zoomed = points.length >= 4 && maxLoss - minLoss > 3 * settledSpan;
+    const axisMax = flat ? maxLoss + half : zoomed ? minLoss + settledSpan * 1.15 : maxLoss;
     const minEpoch = points[0].epoch;
     const maxEpoch = points[points.length - 1].epoch;
     const pad = 48;
@@ -100,7 +108,11 @@ export function createLossPlot(canvas, summary) {
       ctx.fillText(label, pad - 6 - labelW, y + 3);
     }
 
-    // Line
+    // Line, cut off at the top of the chart where it runs off the axis.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad, pad - 2, chartW + 6, chartH + 6);
+    ctx.clip();
     ctx.strokeStyle = colorAccent;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -120,6 +132,11 @@ export function createLossPlot(canvas, summary) {
     ctx.beginPath();
     ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+    if (zoomed) {
+      ctx.fillStyle = colorMuted;
+      ctx.fillText(`from ${maxLoss.toFixed(4)}, off scale`, pad + 6, pad - 6);
+    }
 
     summary.textContent = `Epoch ${last.epoch}: ${last.loss.toFixed(6)} (min ${minLoss.toFixed(6)})`;
   }
