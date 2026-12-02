@@ -273,23 +273,29 @@ def grid_change(model_name, model_config, corrections_dir):
     ``corrections_dir`` takes its paint carried onto the model's grid first:
     ``(carry, refusal)``, with nothing changed either way.
 
-    ``carry`` is None when the model trains on the volume as it is: the
-    volume is the model's own, or its grid is the model's too
-    (portable/volume.py same_grid: a finetune of its model, any model of the
-    same sizes), or there is no volume with a grid to compare (one a
-    dashboard before this one registered, which trains as it did). Else it
+    ``carry`` is None when the model trains on the volume as it is: its grid
+    is the model's (portable/volume.py same_grid: the model it was made for,
+    a finetune of it, any model of the same sizes), or there is no volume
+    with a grid to compare (one a dashboard before this one registered,
+    which trains as it did). The volume being the model's by name is not
+    enough: a model started again at another voxel size (Run at) keeps its
+    name, and trained on the old grid's paint and data while it was served
+    on the new one. Else it
     is what ``carry_onto_model`` takes after the model's name and config,
     ``(geometry, from_id, from_volume)``. The model's grid is the volume a
     Create Volume for it would plan now, on the session's dataset; its sizes
     are its server's or the geometry cache's (geometry_cache.known_geometry),
     never the model built here (see rank_routes._served_geometry).
     ``refusal`` is ``(response, 400)`` when neither knows them yet: its
-    server has not answered."""
+    server has not answered. The volume's own model then trains on it as it
+    is, as it did before its grid was compared."""
     from_id, volume = session_store().session_volume(str(corrections_dir))
     from_grid = volume and volume_grid(volume)
-    if not from_grid or volume.get("model_name") == model_name:
+    if not from_grid:
         return None, None
     geometry = known_geometry(model_name, model_config)
+    if geometry is None and volume.get("model_name") == model_name:
+        return None, None
     if geometry is None:
         painted_on = f"{volume['model_name']}'s grid" if volume.get("model_name") else "the raw's grid"
         return None, (jsonify({"success": False, "error": (

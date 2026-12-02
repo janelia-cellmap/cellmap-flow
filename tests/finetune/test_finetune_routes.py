@@ -338,7 +338,8 @@ def test_submit_asks_which_channel_a_model_of_classes_trains(submit, monkeypatch
 
 
 @pytest.mark.parametrize("painted_for", [pytest.param("a", id="another model's volume"),
-                                         pytest.param(None, id="painted before any model")])
+                                         pytest.param(None, id="painted before any model"),
+                                         pytest.param("m", id="its own volume, from before it ran at another size")])
 @pytest.mark.parametrize("answered", [pytest.param(True, id="carried onto its grid"),
                                       pytest.param(False, id="its grid not known: refused")])
 def test_submit_with_a_model_on_another_grid_carries_the_paint_first(client, tmp_path, ome_zarr, monkeypatch, answered,
@@ -349,7 +350,9 @@ def test_submit_with_a_model_on_another_grid_carries_the_paint_first(client, tmp
     out), or one painted before any model was running (on the raw's grid,
     which submit refused, so a running model had to be ranked and used
     first), and "m", whose server answers with a 2D model's blocks, or has
-    not answered yet."""
+    not answered yet. Or the volume is "m"'s own, made when it had the 3D
+    sizes: mito_aff_unet_setup_16, started again at 16 nm, trained on its
+    64 nm volume and was served at 16 nm."""
     from cellmap_flow.dashboard.routes.finetune import annotation_core, common, training
     from cellmap_flow.finetune.session.manifest import read_manifest
     from cellmap_flow.finetune.session.volume import create_volume_zarr, open_labels, plan_paint_volume, plan_volume
@@ -390,6 +393,10 @@ def test_submit_with_a_model_on_another_grid_carries_the_paint_first(client, tmp
     response = client.post("/api/finetune/submit", json={"model_name": "m", "corrections_path": str(corrections)})
     manifest = read_manifest(str(corrections))
 
+    if not answered and painted_for == "m":
+        # Its own volume and no sizes to compare: trained as it is.
+        assert response.status_code == 200 and asked and list(session.annotation_volumes) == ["vol-a"]
+        return
     if not answered:
         # Nothing changed: the volume, the manifest and the job are as they were.
         assert response.status_code == 400 and not asked
