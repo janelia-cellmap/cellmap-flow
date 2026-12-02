@@ -20,7 +20,7 @@
 // - job-monitor.js: submit, the status poll, Restart (and Shift+R, which
 //   restarts from the viewer), Stop Early, Cancel, and the job restored
 //   after a reload, with job-card.js (the Training Status card),
-//   log-stream.js (the Training Logs text), loss-plot.js (the loss plot)
+//   log-stream.js (the Training log text), loss-plot.js (the loss plot)
 //   and publish.js (Publish to Hugging Face);
 // - rank.js: Which model to start from, the models ranked by how well each
 //   one already matches the paint.

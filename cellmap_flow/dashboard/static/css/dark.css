@@ -1137,6 +1137,29 @@ details.more > .more-body {
   border-bottom: 0;
 }
 
+/* A step folds from its heading. */
+.finetune-step-section > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.finetune-step-section > summary::-webkit-details-marker {
+  display: none;
+}
+.finetune-step-section > summary .finetune-step::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+.finetune-step-section:not([open]) > summary .finetune-step::after {
+  content: "▸";
+}
+.finetune-quiet-section > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
 .finetune-step-number {
   display: inline-flex;
   align-items: center;

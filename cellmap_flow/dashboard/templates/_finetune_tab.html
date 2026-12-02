@@ -21,7 +21,8 @@
   <div id="crops">
 
 <form id="finetuneForm">
-  <h5 class="finetune-step"><span class="finetune-step-number">1</span> Paint</h5>
+  <details class="finetune-step-section remember-open" id="paintStepSection" open>
+  <summary><h5 class="finetune-step"><span class="finetune-step-number">1</span> Paint</h5></summary>
   <!-- Model Selection (conditionally shown) -->
   <div id="modelSelectionDiv" class="mb-3">
     <label for="modelSelect" class="form-label">Model</label>
@@ -364,9 +365,12 @@
   </div>
   </details>
 
+  </details>
+
   {# 2 Train: the button, and below it the job's card once there is one
      (moved here from the training half by id; job-monitor.js). #}
-  <h5 class="finetune-step"><span class="finetune-step-number">2</span> Train</h5>
+  <details class="finetune-step-section remember-open" id="trainStepSection" open>
+  <summary><h5 class="finetune-step"><span class="finetune-step-number">2</span> Train</h5></summary>
   <div class="mb-3" id="trainStep">
     {# Train, with the gear to its settings beside it and, under them, what
        it will train with (train-review.js). job-monitor.js's restartFromKey;
@@ -1078,31 +1082,30 @@
         </div>
       </div>
     </div>
-  </div>
-</div>
-
-<!-- Live Training Logs Card. stage-job: shown once a job exists. -->
-<div class="card mb-3 stage-job">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h5>Training Logs</h5>
-    <div class="form-check form-switch">
-      <input class="form-check-input" type="checkbox" id="autoScrollLogs" checked>
-      <label class="form-check-label" for="autoScrollLogs">Auto-scroll</label>
-    </div>
-  </div>
-  <div class="card-body">
-    <div class="mb-3">
+    {# The loss at each epoch (loss-plot.js), and under it the job's own
+       log (log-stream.js), closed until asked for: the dashboard's log bar
+       at the foot of the page has the dashboard's lines. #}
+    <div class="mt-3">
       <div class="d-flex justify-content-between align-items-center mb-1">
         <small class="text-muted">Loss vs Epoch</small>
         <small id="lossPlotSummary" class="text-muted">No loss data yet</small>
       </div>
       <canvas id="lossPlotCanvas" style="width: 100%; height: 180px; border: 1px solid var(--border); border-radius: var(--radius-sm);"></canvas>
     </div>
-    <textarea id="trainingLogs" class="form-control font-monospace" rows="10" readonly
-              style="font-size: 15px; white-space: pre;">No training job running...
-    </textarea>
+    <details class="finetune-quiet-section remember-open mt-2" id="trainingLogSection">
+      <summary>Training log</summary>
+      <div class="form-check form-switch mt-2">
+        <input class="form-check-input" type="checkbox" id="autoScrollLogs" checked>
+        <label class="form-check-label" for="autoScrollLogs">Auto-scroll</label>
+      </div>
+      <textarea id="trainingLogs" class="form-control font-monospace mt-1" rows="10" readonly
+                style="font-size: 15px; white-space: pre;">No training job running...
+      </textarea>
+    </details>
   </div>
 </div>
+
+  </details>
 
   <details class="finetune-more remember-open mb-3" id="moreTools">
     <summary>More</summary>
@@ -1170,6 +1173,17 @@
   </div>
   {% endif %}
 
+      <!-- Log Output -->
+  <div class="mt-3 mb-3">
+    <label class="form-label" for="finetuneLog">What this tab did</label>
+    <textarea
+      id="finetuneLog"
+      class="form-control"
+      rows="4"
+      readonly
+      style="color: var(--text-muted); font-size: 15px; background-color: var(--bg-input); border: 1px solid var(--border);"
+    ></textarea>
+  </div>
     </div>
   </details>
 
@@ -1344,17 +1358,6 @@
     <div id="minioStatusContent"></div>
   </div>
 
-  <!-- Log Output -->
-  <div class="mt-3 mb-3">
-    <label class="form-label">Log</label>
-    <textarea
-      id="finetuneLog"
-      class="form-control"
-      rows="4"
-      readonly
-      style="color: var(--text-muted); font-size: 15px; background-color: var(--bg-input); border: 1px solid var(--border);"
-    ></textarea>
-  </div>
 </form>
 </div><!-- End of the paint half (crops) -->
 
