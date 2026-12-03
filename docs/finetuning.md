@@ -55,7 +55,7 @@ This starts the dashboard with your dataset and model loaded into the Neuroglanc
 
 ## 2. Start painting
 
-Open the **Finetune** tab. It is one pane, in the order of the work, and it shows what the moment takes: before there is paint, the model and **Start painting**; once there is a paint layer, the brush strip (which stays at the top of the panel as you scroll) and *Fill in this view*; **2 Train**; once a job exists, its status and logs; then *More* and *Which model to start from*.
+Open the **Finetune** tab. It is one pane, in the order of the work, and it shows what the moment takes: before there is paint, the model and **Start painting**; once there is a paint layer, the brush strip (which stays at the top of the panel as you scroll) and *Fill in this view*; then **Which model to start from** (optional) and **Train**, with a job's status and logs inside it once one exists; then *More*. Each is a box that folds from its heading, numbered in order.
 
 Click **Start painting**. That is all it takes to begin:
 
@@ -160,13 +160,13 @@ The **AI annotate** panel sends one 2D plane around the point under the mouse (*
 
 ## 4. Train
 
-Click **Train**, under **2 Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button with the loss plot and the live log below it; if a job fails, the card says why.
+Open the **Train** step and click **Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button with the loss plot and the live log below it; if a job fails, the card says why.
 
 The defaults are a good start, and the line under the button says what they are ("20 epochs · rate 0.0001 · LoRA 64 · margin loss"). The first **Train** of a model opens the **Train settings** dialog to show them, with its own **Train** to go ahead; after that, Train, Train again and Shift+R start at once. **Settings**, beside the line, opens the dialog at any time, and *Don't show this before training* stops it opening by itself. The dialog shows the settings changed most; its **Advanced** switch shows the rest. They are described below.
 
 ### Which model to start from
 
-A finetune has least to learn from the model that already gets most of your paint right, and that is not always the one the volume was made for. The Finetune tab's **Which model to start from**, under **Train** once there is paint, ranks models by how well each one's prediction matches the volume's paint: open the card (it starts closed, and stays as you leave it), tick the models, press **Rank models**, and each is scored in turn and listed best first. The browser app ranks the same way, with the same code (`cellmap_flow/portable/rank.py`). Each row gives:
+A finetune has least to learn from the model that already gets most of your paint right, and that is not always the one the volume was made for. The Finetune tab's **Which model to start from**, an optional step between Paint and Train once there is paint, ranks models by how well each one's prediction matches the volume's paint: open the step (it starts closed, and stays as you leave it), tick the models, press **Rank models**, and each is scored in turn and listed best first. The browser app ranks the same way, with the same code (`cellmap_flow/portable/rank.py`). Each row gives:
 
 - **Match**, which ranks them: the share of painted objects the model calls object and the share of painted background it calls background, multiplied and square-rooted (their geometric mean). Each share is of its own class, so paint that is mostly background does not tilt it, and a model has to get both right: one that calls everything background matches 0%, and one that finds half the objects with the background all right matches 71%. Beside it are the two shares.
 - **Threshold**: each model is scored at the threshold that fits your paint best, not only at its own boundary, probability 0.5. A model that sees the objects but calls a little too much or too little at 0.5 is then ranked as it would be once its threshold is set. The row gives that threshold as a probability, as *Seed from Prediction* takes it, with the match at 0.5 beside it when the two differ.

@@ -88,7 +88,10 @@ function followStages() {
   const card = document.getElementById("trainingStatusCard");
   const follow = () => {
     pane.toggleAttribute("data-painting", !strip.hidden);
-    pane.toggleAttribute("data-job", card.style.display !== "none");
+    const job = card.style.display !== "none";
+    // Train starts folded; a job's card is inside it, so a job opens it.
+    if (job && !pane.hasAttribute("data-job")) document.getElementById("trainStepSection").open = true;
+    pane.toggleAttribute("data-job", job);
   };
   new MutationObserver(follow).observe(strip, { attributes: true, attributeFilter: ["hidden"] });
   new MutationObserver(follow).observe(card, { attributes: true, attributeFilter: ["style"] });

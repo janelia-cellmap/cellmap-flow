@@ -224,7 +224,7 @@ A finetune has least to learn from the model that already gets most of your
 paint right, and that is not always the one the volume was made for. The
 Finetune tab's *Which model to start from* ranks the models the browser can
 run, those finetuned in it among them, by how well each one's prediction
-matches the volume's paint: open the card (it starts closed, and stays as you
+matches the volume's paint: open the step (it starts closed, and stays as you
 leave it), tick the models, press *Rank models*, and each is scored in turn,
 a few seconds to half a minute each, and listed best first.
 

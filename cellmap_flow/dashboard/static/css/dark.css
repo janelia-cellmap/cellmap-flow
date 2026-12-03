@@ -1127,14 +1127,39 @@ details.more > .more-body {
   top: calc(var(--tabs-h, 0px) + var(--apply-h, 0px));
 }
 
-/* The Finetune tab's two steps, 1 Paint and 2 Train: a numbered heading
-   each, so the order of the work reads at a glance. */
+/* The Finetune tab's steps (Paint, Which model to start from, Train) and More: a box
+   each with its heading, so what belongs to a step is plainly inside it.
+   The numbers count the steps that show (the ranking waits for paint). */
+#finetuneTabContent {
+  counter-reset: finetune-step;
+}
+.finetune-step-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  margin-bottom: 12px;
+}
+.finetune-step-section[open] {
+  padding-bottom: 12px;
+}
 .finetune-step {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 18px 0 10px;
+  margin: 0;
+  padding: 10px 0;
   border-bottom: 0;
+}
+.finetune-step-number::before {
+  counter-increment: finetune-step;
+  content: counter(finetune-step);
+}
+.finetune-step-optional {
+  color: var(--text-muted);
+  font-size: 0.75em;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 /* A step folds from its heading. */

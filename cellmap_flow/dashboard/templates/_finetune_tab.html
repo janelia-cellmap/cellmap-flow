@@ -22,7 +22,7 @@
 
 <form id="finetuneForm">
   <details class="finetune-step-section remember-open" id="paintStepSection" open>
-  <summary><h5 class="finetune-step"><span class="finetune-step-number">1</span> Paint</h5></summary>
+  <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Paint</h5></summary>
   <!-- Model Selection (conditionally shown) -->
   <div id="modelSelectionDiv" class="mb-3">
     <label for="modelSelect" class="form-label">Model</label>
@@ -367,45 +367,22 @@
 
   </details>
 
-  {# 2 Train: the button, and below it the job's card once there is one
-     (moved here from the training half by id; job-monitor.js). #}
-  <details class="finetune-step-section remember-open" id="trainStepSection" open>
-  <summary><h5 class="finetune-step"><span class="finetune-step-number">2</span> Train</h5></summary>
-  <div class="mb-3" id="trainStep">
-    {# Train, with the gear to its settings beside it and, under them, what
-       it will train with (train-review.js). job-monitor.js's restartFromKey;
-       the server's routes/finetune/restart_key.py and the browser's
-       web/src/backend/routes/finetune.ts bind the key over the viewer. #}
-    <div class="d-flex gap-2">
-      <button type="button" class="btn btn-primary btn-lg flex-grow-1" id="startFinetuningBtn"
-              title="Trains the model on your paint and shows the result as a new layer. Then paint where it is still wrong and click Train again, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under Train settings, below; the defaults are a good start.">
-        Train
-      </button>
-      <button type="button" class="btn btn-outline-secondary btn-lg" id="trainSettingsBtn" title="Train settings" aria-label="Train settings">&#9881;</button>
-    </div>
-    <div class="finetune-note mt-2" id="trainSummary"><span id="trainSummaryText"></span></div>
-  </div>
-{# Under Train, as it is the question before a first Train: is this the model
-   to finetune? Needs paint, so it shows once there is some. #}
+{# Its own step between Paint and Train, as it is the question before a
+   first Train: is this the model to finetune? Optional, and it needs paint,
+   so it shows once there is some (the step numbers count what shows). #}
 {# Which model to start from (rank.js), the models the page can run ranked
    by how well each one's prediction already matches the session volume's
    paint (web/src/backend/routes/rank.ts in the browser,
    dashboard/routes/finetune/rank_routes.py on a server). The results
    are a list, a model to a row with its scores on a line under its name, as
    the dashboard's column is too narrow for a table of them; each row's
-   threshold and input window line up as two columns. The card starts
+   threshold and input window line up as two columns. The step starts
    closed and opens and closes from its header (rank.js keeps it as the
-   user left it, and lists the models when it is open): the
-   heading is inline, without the tab's underline under it, so the marker
-   sits beside it; the header's border is the body's top, so a closed card
-   has one line; and the card clips the header's square corners. #}
-<!-- Which Model to Start From Card -->
-<div class="card mt-3 mb-3 stage-paint" id="rankCard" style="overflow: hidden;">
-  <details id="rankSection">
-    <summary class="card-header border-bottom-0" style="cursor: pointer;">
-      <h5 class="d-inline" style="border-bottom: 0;">Which model to start from</h5>
-    </summary>
-    <div class="card-body" style="border-top: 1px solid var(--border);">
+   user left it, and lists the models when it is open). #}
+<div class="stage-paint" id="rankCard">
+  <details class="finetune-step-section" id="rankSection">
+    <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Which model to start from <span class="finetune-step-optional">optional</span></h5></summary>
+    <div>
       <div class="text-muted small mb-2">Ranks models by how well each one already matches your paint.
         <details class="more"><summary aria-label="More">i</summary><span class="more-body">Use it to pick the best one to finetune. {% if mode == "browser" %}Listed as the Models tab lists them: the ones served now, cellmap's, the Hugging Face repos you added, your finetunes; the ticked ones are scored.{% else %}Listed as the Models tab lists them: the ones running, the CellMap catalog, cellmap's Hugging Face models and the BioImage Zoo; the ticked ones are scored, and one not running is started on the cluster for its score, then stopped.{% endif %}</span></details></div>
       {# The models as the Models tab lists them, made of the same pieces
@@ -449,6 +426,24 @@
     </div>
   </details>
 </div>
+  {# Train, the last step: the button, and below it the job's card once there is one
+     (moved here from the training half by id; job-monitor.js). #}
+  <details class="finetune-step-section remember-open" id="trainStepSection">
+  <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Train</h5></summary>
+  <div class="mb-3" id="trainStep">
+    {# Train, with the gear to its settings beside it and, under them, what
+       it will train with (train-review.js). job-monitor.js's restartFromKey;
+       the server's routes/finetune/restart_key.py and the browser's
+       web/src/backend/routes/finetune.ts bind the key over the viewer. #}
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-primary btn-lg flex-grow-1" id="startFinetuningBtn"
+              title="Trains the model on your paint and shows the result as a new layer. Then paint where it is still wrong and click Train again, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under Train settings, below; the defaults are a good start.">
+        Train
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-lg" id="trainSettingsBtn" title="Train settings" aria-label="Train settings">&#9881;</button>
+    </div>
+    <div class="finetune-note mt-2" id="trainSummary"><span id="trainSummaryText"></span></div>
+  </div>
 {# The Train settings, in a dialog over the page: the gear under Train opens
    it, and so does the first Train of a model, as the question "train with
    these?" (train-review.js). The wrapper carries the id and data-training
@@ -1107,9 +1102,9 @@
 
   </details>
 
-  <details class="finetune-more remember-open mb-3" id="moreTools">
-    <summary>More</summary>
-    <div class="finetune-more-body">
+  <details class="finetune-step-section remember-open" id="moreTools">
+    <summary><h5 class="finetune-step">More</h5></summary>
+    <div>
   {% if mode == "browser" %}
   <div class="mb-2">
     <span class="form-label d-block">Where the paint is kept</span>
