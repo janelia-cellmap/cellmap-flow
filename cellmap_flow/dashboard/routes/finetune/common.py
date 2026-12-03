@@ -119,6 +119,11 @@ def ensure_corrections_storage(output_path):
     return session_path, corrections_dir
 
 
+# Where the paint and the finetuned models go until the user names a folder:
+# under the home directory, which the cluster's nodes see too.
+DEFAULT_OUTPUT_PATH = os.path.join(os.path.expanduser("~"), "cellmap_flow_finetune")
+
+
 def load_user_prefs():
     try:
         if os.path.exists(USER_PREFS_FILE):

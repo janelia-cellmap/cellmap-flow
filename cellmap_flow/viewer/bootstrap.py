@@ -16,6 +16,7 @@ import worldarray as wa
 
 from cellmap_flow.utils.address import this_machine_ip
 from cellmap_flow.viewer import VIEWER_AXES
+from cellmap_flow.viewer.bridge import install_viewer_bridge
 from cellmap_flow.viewer.layers import raw_layer
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,8 @@ def new_viewer(dataset_path, *, scales=None, raw=None, raw_name="data", layers=N
     else:
         dimensions = viewer_space(["z", "y", "x"], scales)
     neuroglancer.set_server_bind_address("0.0.0.0")
+    # Before the first viewer: its page carries the dashboard's bridge script.
+    install_viewer_bridge()
     viewer = neuroglancer.Viewer()
     with viewer.txn() as s:
         s.gpu_memory_limit = GPU_MEMORY_LIMIT

@@ -18,7 +18,7 @@ import { readJSON, writeJSON } from "../../lib/stored.js";
 import { getAnswer, offerNewVolume, postAnswer, reloadViewer } from "./requests.js";
 import { pickedChannel } from "./training-form.js";
 
-// log: the Annotation Crops panel's log.
+// log: the Finetune tab's log.
 export function initLabelIt({ log }) {
   // what: "seed the view", say, for the log; describe(d): the log line for an
   // answer that changed labels. A box too large to label without asking is

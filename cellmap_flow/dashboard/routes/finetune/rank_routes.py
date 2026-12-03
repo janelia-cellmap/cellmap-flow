@@ -30,7 +30,7 @@ tab's ranking (static/js/dashboard/finetune/rank.js) works the same in both.
   same Python): a running model through its server, any other started for
   the score alone (``entry``, the candidate's, says how to build it; a zoo
   model is served from its own environment, as the Models tab serves it;
-  ``queue``, the Training tab's GPU queues ticked, says where, else the
+  ``queue``, the Finetune tab's GPU queues ticked, says where, else the
   Models tab's) and stopped after, so a ranking leaves the Models tab and
   the cluster as they were. The model is read through its own input
   normalization (what its start sets: its declaration, or the CellMap
@@ -567,7 +567,7 @@ def _model_config(name, entry):
 def _serving(name, config, queue):
     """``(host, job)``: the running server of ``name``, or one started now for
     a score (its job, to stop after), as the dashboard starts any model, on
-    ``queue``, the Training tab's GPU queues ticked (the Models tab's when
+    ``queue``, the Finetune tab's GPU queues ticked (the Models tab's when
     none are given)."""
     from cellmap_flow.dashboard.services.launch import running_names
     from cellmap_flow.serving.launch import launch

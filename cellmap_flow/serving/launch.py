@@ -4,7 +4,7 @@ command line it runs.
 ``launch(model, data_path, ...)`` is what every launcher calls:
 ``cellmap_flow infer <type>``, ``cellmap_flow yaml`` and ``add --run``, the
 dashboard's Models tab (its catalog, Hugging Face, zoo and Cellpose picks,
-Add a model, and a model ticked again) and the Training tab's ranking. It
+Add a model, and a model ticked again) and the Finetune tab's ranking. It
 applies the one data path and scale rule (``config.yaml.resolve_data_path``),
 falls back to the saved launcher settings for the queues and charge group,
 builds the command and starts the job (``jobs.launch.start_hosts``), which

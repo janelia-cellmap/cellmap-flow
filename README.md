@@ -41,7 +41,7 @@
 - **Pre- and postprocessing.** Input normalizers and postprocessing steps
   (thresholds, watersheds, instance ids, Cellpose masks) are chained in the
   dashboard and redrawn as soon as you apply them.
-- **Which model to start from.** Paint a few objects and some background, and
+- **Rank models.** Paint a few objects and some background, and
   the models are ranked by how well each one already matches the paint.
 - **Finetune in place.** Paint where a model is wrong and train it: with LoRA
   or the whole network on the cluster, or in the browser on your GPU. The

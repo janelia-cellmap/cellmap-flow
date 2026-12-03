@@ -100,7 +100,7 @@ class SessionStore:
 
         The manifest first, not the last registered alone: the registry can
         hold several volumes of a session, in the order they were registered
-        (by New Volume, a resume, the periodic sync's listing of MinIO), and
+        (by Start painting, a resume, the periodic sync's listing of MinIO), and
         only the manifest says which one training reads. By the registry
         alone, Rank could score one volume while training read another and
         Use this model carried from a third. The manifest is read on every

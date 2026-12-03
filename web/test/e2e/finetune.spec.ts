@@ -42,7 +42,7 @@ test.describe("finetuning in the browser", () => {
 
       // The Finetune tab, as the user reaches it: its model picker fills from
       // the served model (so the tab's script has started, which in browser
-      // mode happens long after the page was parsed), and New Volume makes
+      // mode happens long after the page was parsed), and Start painting makes
       // the volume and puts its paint layer in the viewer, selected.
       const models = await api<{ models: { name: string; finetune_modes: string[] }[] }>(page, "/api/finetune/models");
       expect(models.models).toHaveLength(1);

@@ -1,4 +1,4 @@
-// Which model to start from: the models the page can run, ranked by how well
+// Rank models: the models the page can run, ranked by how well
 // each one's prediction already matches the paint of the session's volume, so
 // the one finetuned is the one with the least to learn. GET
 // /api/finetune/rank/candidates lists them with the volume, and POST
@@ -29,7 +29,7 @@
 // normalization the session's, the model served, a new volume made for it
 // with the paint carried onto its grid, that volume the session's and its
 // paint layer in the viewer. The model picker (models.js pickModel) and the
-// Annotation Crops panel's volume buttons (crops.js sessionVolumeChanged)
+// Finetune tab's volume buttons (crops.js sessionVolumeChanged)
 // follow, and a binary model's row's channel (channel_index, the channel
 // that matched best) becomes its Channel in the training form
 // (training-form.js pickChannel), shown once the model is picked if it
@@ -433,7 +433,7 @@ export function initRank({ form }) {
     showCandidates();
     showResults();
     if (!volume) {
-      return { ready: false, message: "No annotation volume yet: make one with New Volume (Annotation Crops tab), paint on it, then rank.", tone: "muted" };
+      return { ready: false, message: "No annotation volume yet: click Start painting, paint on it, then rank.", tone: "muted" };
     }
     if (!volume.painted_chunks) {
       return { ready: false, message: `Nothing is painted in ${volume.id} yet: paint background (1) and objects (2 and up), then rank.`, tone: "muted" };
@@ -1021,16 +1021,12 @@ export function initRank({ form }) {
     say(`${status.textContent} Stopping after this one.`);
   });
 
-  // Listed while the card is open: when the Training tab is shown or the
-  // card opened there, and on Rank. While Rank waits for paint, also as the
+  // Listed while the card is open: when it is opened (a card kept open
+  // lists as the page loads, the toggle firing then too), and on Rank. While Rank waits for paint, also as the
   // pointer comes onto the card: the paint is made in the viewer beside it.
   // Once listed, again whenever the models served may have changed, for the
   // Show buttons, and when a model comes into the tab unserved (the browser
   // mode's Kept in this browser). A closed card lists nothing.
-  const trainingPane = document.getElementById("training");
-  document.getElementById("training-tab").addEventListener("shown.bs.tab", () => {
-    if (section.open) refresh();
-  });
   document.getElementById("rankCard").addEventListener("pointerenter", () => {
     if (section.open && rankBtn.disabled && !running && switching === null && !fitting) refresh();
   });
@@ -1044,6 +1040,6 @@ export function initRank({ form }) {
   if (typeof open === "boolean") section.open = open;
   section.addEventListener("toggle", () => {
     writeJSON(OPEN_KEY, section.open);
-    if (section.open && trainingPane.classList.contains("active")) refresh();
+    if (section.open) refresh();
   });
 }
