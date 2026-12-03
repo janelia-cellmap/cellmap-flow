@@ -96,7 +96,7 @@ export interface VolumeOptions { id?: string; now?: Date }
  * finest not coarser than it), as the server's raw_level opens it; with no
  * voxel size, the level the viewer shows at a screen pixel of `pixelNm`
  * (shownVoxelSize; null, the finest). Its model_name and model_id are null:
- * it is on no model's grid, so Which model to start from's Use this model,
+ * it is on no model's grid, so Rank models' Use this model,
  * or training's submit for the model picked, carries its paint onto one.
  * Refused with the Python's sentence for a voxel size it cannot plan at. */
 export async function planPaintVolume(infer: Pick<Inference, "python">, dataset: DatasetInfo, voxelSize: number[] | null, chain: Chain, options: VolumeOptions & { pixelNm?: number | null } = {}): Promise<PaintVolume> {

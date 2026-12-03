@@ -80,7 +80,7 @@
                title="The voxel size to paint at: one number for all three axes, or z, y, x. The raw's levels are offered; another size covers the raw in voxels of that size. Blank: the level the viewer shows now (the finest, without a viewer).">
         <datalist id="volumeVoxelSizes"></datalist>
       </div>
-      <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Train</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Which model to start from</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
+      <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Train</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Rank models</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
     </div>
     <div class="finetune-note mt-1"><a href="#" class="finetune-quiet" id="resumePaintLink" title="Copy and continue the paint of an earlier session.">Continue earlier paint instead</a></div>
   </div>
@@ -151,7 +151,7 @@
        an accepted AI annotation in both. What only the browser's AI panel has
        (the credentials, a typed model id) is in browser-only blocks. Fit to
        Paint (rank.js) scores the model Prediction from names on the paint,
-       as Which model to start from does, and sets its threshold and input
+       as Rank models does, and sets its threshold and input
        window; the line under the buttons says what it, or Use this model,
        set, and the threshold's label marks a threshold the ranking set. -->
   <details class="finetune-more remember-open mb-3 stage-paint" id="fillView">
@@ -219,7 +219,7 @@
                  title="Objects are found in each z slice on its own, in 2D: every slice of an object gets its own id. For objects annotated or segmented slice by slice (Cellpose). For Split Objects, a wall painted in one slice then splits that slice.">
         </div>
         <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="fitToPaintBtn"
-                title="Scores the model chosen in Prediction from on your paint, as Which model to start from does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
+                title="Scores the model chosen in Prediction from on your paint, as Rank models does, and sets what fits the paint best: Seed from Prediction's threshold, and, where the raw under the paint spans few grey levels and stretching it scores clearly better, the input normalization stretched to it. No volume is made and the paint stays as it is.">
           Fit to Paint
         </button>
         <small class="d-block mt-1" id="fitToPaintStatus" role="status" hidden></small>
@@ -445,7 +445,7 @@
    first Train: is this the model to finetune? Optional. It shows from the
    start, so the three steps are always in sight, and says when there is
    no paint to rank on yet. #}
-{# Which model to start from (rank.js), the models the page can run ranked
+{# Rank models (rank.js), the models the page can run ranked
    by how well each one's prediction already matches the session volume's
    paint (web/src/backend/routes/rank.ts in the browser,
    dashboard/routes/finetune/rank_routes.py on a server). The results
@@ -456,7 +456,7 @@
    user left it, and lists the models when it is open). #}
 <div id="rankCard">
   <details class="finetune-step-section" id="rankSection">
-    <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Which model to start from <span class="finetune-step-optional">optional</span></h5></summary>
+    <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Rank models <span class="finetune-step-optional">optional</span></h5></summary>
     <div>
       <div class="text-muted small mb-2">Ranks models by how well each one already matches your paint.
         <details class="more"><summary aria-label="More">i</summary><span class="more-body">Use it to pick the best one to finetune. {% if mode == "browser" %}Listed as the Models tab lists them: the ones served now, cellmap's, the Hugging Face repos you added, your finetunes; the ticked ones are scored.{% else %}Listed as the Models tab lists them: the ones running, the CellMap catalog, cellmap's Hugging Face models and the BioImage Zoo; the ticked ones are scored, and one not running is started on the cluster for its score, then stopped.{% endif %}</span></details></div>

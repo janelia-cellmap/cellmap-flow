@@ -1,4 +1,4 @@
-// Which model to start from: the models the page can run, ranked by how well
+// Rank models: the models the page can run, ranked by how well
 // each one's prediction already matches the paint of the session's volume, so
 // the one finetuned is the one with the least to learn. GET
 // /api/finetune/rank/candidates lists them with the volume, and POST

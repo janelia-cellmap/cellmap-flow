@@ -141,7 +141,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
 
   // Create annotation volume (sparse, full dataset): on the picked model's
   // grid, or with no model, on the raw's grid at the voxel size typed (blank:
-  // the level on screen), a volume Which model to start from's Use this
+  // the level on screen), a volume Rank models' Use this
   // model later copies onto a model's grid to train.
   const createVolumeBtn = document.getElementById("createVolumeBtn");
   // What the click came to, for what offered it (requests.js offerNewVolume).
@@ -214,7 +214,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
           }
           log.add(`  Paint with Ctrl+drag in the viewer; Object and Background choose what the brush paints`);
           if (data.model_name === null) {
-            log.add(`  For no model yet: to train, rank the models under Which model to start from and click Use this model, which copies this paint onto its grid`);
+            log.add(`  For no model yet: to train, open Rank models, rank them and click Use this model, which copies this paint onto its grid`);
           }
 
           if (!browser) {

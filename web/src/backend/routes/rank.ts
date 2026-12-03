@@ -1,4 +1,4 @@
-// Which model to start from: the Finetune tab ranks the models the browser
+// Rank models: the Finetune tab ranks the models the browser
 // can run by how well each one's prediction already matches the session
 // volume's paint (cellmap_flow/portable/rank.py says how a model is scored:
 // the Python both modes run, called here in the engine's Pyodide worker
