@@ -78,7 +78,7 @@ export function initFinetuneTab() {
 }
 
 // What the pane shows goes by the moment (dark.css: stage-start, stage-paint,
-// stage-job, stage-not-start): data-painting once the brush strip shows
+// stage-job, stage-not-start, stage-idle): data-painting once the brush strip shows
 // (brush.js shows it when the viewer has a layer to paint in), data-job once
 // the Training card does (job-card.js). Both are read off those elements, so
 // nothing that shows them needs to know.

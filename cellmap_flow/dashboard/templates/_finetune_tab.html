@@ -506,6 +506,10 @@
   <details class="finetune-step-section remember-open" id="trainStepSection">
   <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Train</h5></summary>
   <div class="mb-3" id="trainStep">
+    {# Until there is paint to train on (or a job from before), Train is
+       dimmed and this says what comes first. It still works: a folder of
+       paint from before trains without a paint layer in the viewer. #}
+    <div class="finetune-note stage-idle mb-2">Paint first: Train learns from your paint. Click Start painting in step 1.</div>
     {# Train, with the gear to its settings beside it and, under them, what
        it will train with (train-review.js). job-monitor.js's restartFromKey;
        the server's routes/finetune/restart_key.py and the browser's

@@ -1287,6 +1287,17 @@ details.more > .more-body {
   display: none !important;
 }
 
+/* Nothing to train on yet: no paint layer and no job. stage-idle shows only
+   then, and Train is dimmed (still clickable: a folder of paint from before
+   trains without a layer in the viewer). */
+#finetuneTabContent[data-painting] .stage-idle,
+#finetuneTabContent[data-job] .stage-idle {
+  display: none !important;
+}
+#finetuneTabContent:not([data-painting]):not([data-job]) #startFinetuningBtn {
+  opacity: 0.5;
+}
+
 /* The brush strip stays at the top of the panel while the pane scrolls
    under it: the brush and Undo are a glance away from the viewer whatever
    else is open. Under the dashboard's own tab bar, which is sticky too. */
