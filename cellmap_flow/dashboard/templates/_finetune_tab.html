@@ -11,7 +11,7 @@
    takes (finetune/index.js keeps data-painting and data-job on the pane,
    dark.css shows and hides by them): before there is paint, the model and
    Start painting; with a paint layer, the brush strip (held at the top of
-   the panel), Fill in this view and Paint layers and files; Which model to
+   the panel), Fill in this view and Manage paint; Which model to
    start from; Train, its settings in a dialog (the gear, and the first
    Train of a model: finetune/train-review.js) and, once a job exists, its
    status and logs; then the tab's log. Each is a box that folds. It was two sub-tabs, Annotation Crops and
@@ -49,7 +49,7 @@
   </details>
 
   <!-- Primary actions: start or resume an annotation volume. stage-start:
-       gone once there is a paint layer (Paint layers and files has New empty paint layer). -->
+       gone once there is a paint layer (Manage paint has New empty paint layer). -->
   <div class="mb-2 stage-start">
     {# Where the paint goes, in its field above the button: most people set
        it, so it is not behind a link. server-only: a path on the server's
@@ -371,7 +371,7 @@
      another layer, earlier paint, where it has been, saving and taking it
      out. Closed until wanted; most sessions never open it. #}
   <details class="finetune-more remember-open mb-1" id="paintLayers">
-    <summary title="Another paint layer, earlier paint, and saving or taking out this one.">Paint layers and files</summary>
+    <summary title="Another paint layer, earlier paint, and saving or taking out this one.">Manage paint</summary>
     <div class="finetune-more-body">
   {% if mode == "browser" %}
   <div class="mb-2">

@@ -55,7 +55,7 @@ This starts the dashboard with your dataset and model loaded into the Neuroglanc
 
 ## 2. Start painting
 
-Open the **Finetune** tab. It is one pane, in the order of the work, and it shows what the moment takes: before there is paint, the model and **Start painting**; once there is a paint layer, the brush strip (which stays at the top of the panel as you scroll) and *Fill in this view*; then **Which model to start from** (optional) and **Train**, with a job's status and logs inside it once one exists; then the tab's *Log*. *Paint layers and files*, closed at the foot of Paint, has what is done to the paint as a whole: another layer, earlier paint, saving it. Each is a box that folds from its heading, numbered in order.
+Open the **Finetune** tab. It is one pane, in the order of the work, and it shows what the moment takes: before there is paint, the model and **Start painting**; once there is a paint layer, the brush strip (which stays at the top of the panel as you scroll) and *Fill in this view*; then **Which model to start from** (optional) and **Train**, with a job's status and logs inside it once one exists; then the tab's *Log*. *Manage paint*, closed at the foot of Paint, has what is done to the paint as a whole: another layer, earlier paint, saving it. Each is a box that folds from its heading, numbered in order.
 
 Click **Start painting**. That is all it takes to begin:
 
@@ -73,7 +73,7 @@ You can paint before choosing a model. With no model loaded, a **Voxel size (nm)
 If you already have a prior annotation session:
 
 1. Set **Keep the paint in** to the root directory where you want the resumed session to be created.
-2. Open **Paint layers and files**, in Paint, and click **Resume Existing Volume**.
+2. Open **Manage paint**, in Paint, and click **Resume Existing Volume**.
 3. In the modal, scan the directory containing existing timestamped finetuning sessions.
 4. Select a session and click **Load Selected**.
 
@@ -81,7 +81,7 @@ This copies the chosen session's volume, the one it trains on, and its good regi
 
 ### Save annotations to disk
 
-While you are painting in Neuroglancer, edits are served through MinIO. They are copied to the folder by themselves, every 30 seconds and when you click **Train**. **Save paint now**, under *Paint layers and files*, copies them at once, say before you close the dashboard.
+While you are painting in Neuroglancer, edits are served through MinIO. They are copied to the folder by themselves, every 30 seconds and when you click **Train**. **Save paint now**, under *Manage paint*, copies them at once, say before you close the dashboard.
 
 Painted regions are also shown in the viewer as bounding boxes through the `annotated_regions` layer.
 
