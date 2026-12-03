@@ -18,6 +18,9 @@ export function initVolumeGrid() {
   const field = document.getElementById("volumeVoxelSize");
   const choices = document.getElementById("volumeVoxelSizes");
   const modelSelect = document.getElementById("modelSelect");
+  // With a model picked, Paint says whose grid the paint lies on: the picker
+  // itself is under Train.
+  const note = document.getElementById("paintGridNote");
 
   // The raw's levels as the field's choices: "8" for an isotropic level,
   // "40, 8, 8" (z, y, x) for another.
@@ -34,6 +37,9 @@ export function initVolumeGrid() {
   // the levels that answer lists.
   let asked = 0;
   function follow() {
+    const picked = modelSelect.selectedOptions[0];
+    note.hidden = !picked;
+    if (picked) note.textContent = `You paint on the grid of ${picked.textContent.trim()}, the model under Train.`;
     if (modelSelect.options.length) {
       row.hidden = true;
       return;
@@ -49,6 +55,7 @@ export function initVolumeGrid() {
       .catch(() => {});
   }
   new MutationObserver(follow).observe(modelSelect, { childList: true });
+  modelSelect.addEventListener("change", follow);
   follow();
 
   return {

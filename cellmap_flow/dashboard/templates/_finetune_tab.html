@@ -24,30 +24,6 @@
 <form id="finetuneForm">
   <details class="finetune-step-section remember-open" id="paintStepSection" open>
   <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Paint</h5></summary>
-  <!-- Model Selection (conditionally shown) -->
-  <div id="modelSelectionDiv" class="mb-3">
-    <label for="modelSelect" class="form-label">Model</label>
-    <div class="d-flex gap-2">
-      <select class="form-select" id="modelSelect">
-        <!-- Populated by JavaScript -->
-      </select>
-      <button type="button" class="btn btn-outline-secondary" id="refreshModelsBtn" title="Refresh model list">
-        &#x21bb;
-      </button>
-    </div>
-    {# Browser mode only: what trains here (web/src/finetune), since it is not
-       the server's LoRA finetune of the whole network. #}
-    {% if mode == "browser" %}
-    <div class="form-text d-block mt-1" id="browserFinetuneNote">Trains the model's last layer on your paint, on this machine. <details class="more"><summary aria-label="More">i</summary><span class="more-body">In the browser, finetuning trains the model's last layer (its output convolution) on the voxels you paint; the rest of the network stays as it was. Paint some background and some objects on a few slices, then train.</span></details></div>
-    {% endif %}
-  </div>
-
-  <!-- Model Info Display -->
-  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
-    <summary>Model details</summary>
-    <div id="modelInfoContent"></div>
-  </details>
-
   <!-- Primary actions: start or resume an annotation volume. stage-start:
        gone once there is a paint layer (Manage paint has New empty paint layer). -->
   <div class="mb-2 stage-start">
@@ -82,6 +58,9 @@
       </div>
       <div class="form-text text-muted d-block mt-1">No model is loaded, so you paint on the raw's grid. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Once a model is running, <em>Train</em> copies the paint onto its grid and trains on that. To choose which model, rank them on your paint under <em>Rank models</em>; <em>Use this model</em> copies the paint the same way.</span></details></div>
     </div>
+    {# With a model picked (under Train), whose grid the paint lies on
+       (finetune/volume-grid.js). #}
+    <div class="form-text text-muted d-block mt-2" id="paintGridNote" hidden></div>
     <div class="finetune-note mt-1"><a href="#" class="finetune-quiet" id="resumePaintLink" title="Copy and continue the paint of an earlier session.">Continue earlier paint instead</a></div>
   </div>
 
@@ -514,6 +493,30 @@
        it will train with (train-review.js). job-monitor.js's restartFromKey;
        the server's routes/finetune/restart_key.py and the browser's
        web/src/backend/routes/finetune.ts bind the key over the viewer. #}
+  {# The model Train trains: the one running, or the one Rank models
+     chose. Here, not under Paint, since painting needs none. #}
+  <div id="modelSelectionDiv" class="mb-3">
+    <label for="modelSelect" class="form-label">Model to train</label>
+    <div class="d-flex gap-2">
+      <select class="form-select" id="modelSelect">
+        <!-- Populated by JavaScript -->
+      </select>
+      <button type="button" class="btn btn-outline-secondary" id="refreshModelsBtn" title="Refresh model list">
+        &#x21bb;
+      </button>
+    </div>
+    {# Browser mode only: what trains here (web/src/finetune), since it is not
+       the server's LoRA finetune of the whole network. #}
+    {% if mode == "browser" %}
+    <div class="form-text d-block mt-1" id="browserFinetuneNote">Trains the model's last layer on your paint, on this machine. <details class="more"><summary aria-label="More">i</summary><span class="more-body">In the browser, finetuning trains the model's last layer (its output convolution) on the voxels you paint; the rest of the network stays as it was. Paint some background and some objects on a few slices, then train.</span></details></div>
+    {% endif %}
+  </div>
+
+  <!-- Model Info Display -->
+  <details id="modelInfo" class="mb-2 p-2 border rounded" style="display: none;">
+    <summary>Model details</summary>
+    <div id="modelInfoContent"></div>
+  </details>
     <div class="d-flex gap-2">
       <button type="button" class="btn btn-primary btn-lg flex-grow-1" id="startFinetuningBtn"
               title="Trains the model on your paint and shows the result as a new layer. Then paint where it is still wrong and click Train again, or press Shift+R over the viewer: the same job trains again on the paint as it is now. What it trains with is under Train settings, below; the defaults are a good start.">
