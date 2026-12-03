@@ -44,8 +44,9 @@ dependencies = [
     # Serves the predictions (serving/chunkmirage_server.py). From PyPI by
     # version, not from git by commit: PyPI refuses an upload whose
     # dependencies name a URL, so a git pin would keep cellmap-flow from
-    # being released. 0.1.0a7 was built from chunkmirage's commit 95bc1df,
-    # which web/chunkmirage.lock pins the browser app's engine to. It is the
+    # being released. 0.1.0a7 was built from chunkmirage's commit 95bc1df;
+    # web/chunkmirage.lock pins the browser app's engine to a later commit
+    # (5b9b5a1, for a browser-only fix). 0.1.0a7 is the
     # first with an op's block_phase and blend, which a model declaring an
     # overlap may set (the MIA exports' corner and ramp), and it takes any
     # worldarray from 0.10 below 1. Naming a pre-release in the lower bound
