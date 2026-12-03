@@ -11,9 +11,10 @@
    takes (finetune/index.js keeps data-painting and data-job on the pane,
    dark.css shows and hides by them): before there is paint, the model and
    Start painting; with a paint layer, the brush strip (held at the top of
-   the panel) and Fill in this view; 2 Train, its settings in a dialog (the
-   gear, and the first Train of a model: finetune/train-review.js); once a
-   job exists, its status and logs; then More, and Which model to start from. It was two sub-tabs, Annotation Crops and
+   the panel), Fill in this view and Paint layers and files; Which model to
+   start from; Train, its settings in a dialog (the gear, and the first
+   Train of a model: finetune/train-review.js) and, once a job exists, its
+   status and logs; then the tab's log. Each is a box that folds. It was two sub-tabs, Annotation Crops and
    Training. The id crops stays on the pane's form and training on the
    settings' wrapper, for the styles and scripts that scope by them (the
    training fields' data-training, web/src/browser.css). #}
@@ -48,16 +49,17 @@
   </details>
 
   <!-- Primary actions: start or resume an annotation volume. stage-start:
-       gone once there is a paint layer (More has New empty paint layer). -->
+       gone once there is a paint layer (Paint layers and files has New empty paint layer). -->
   <div class="mb-2 stage-start">
     {# Where the paint goes, in its field above the button: most people set
        it, so it is not behind a link. server-only: a path on the server's
        file system; the browser keeps the paint in its own store, and its
-       page has the field only for the scripts that read it. crops.js shows
-       the path's end, the part that tells one folder from another. #}
+       page has the field only for the scripts that read it. A cluster path
+       is wider than the panel, so the field wraps to show all of it
+       (crops.js fits its height). #}
     <div class="mb-2 server-only" id="paintFolderEdit">
       <label for="outputPath" class="form-label">Save paint to <details class="more"><summary aria-label="More">i</summary><span class="more-body">A folder for the paint and the finetuned models. Filled in with the folder used last, or a folder in your home directory the first time. The training job reads it, so it has to be on a file system the cluster sees.</span></details></label>
-      <input type="text" class="form-control" id="outputPath" placeholder="/path/to/a/folder">
+      <textarea class="form-control path-field" id="outputPath" rows="1" spellcheck="false" placeholder="/path/to/a/folder"></textarea>
     </div>
     <div class="d-grid">
       <button type="button" class="btn btn-primary btn-lg" id="createVolumeBtn">
@@ -365,11 +367,84 @@
   </div>
   </details>
 
+  {# The paint's layers and files, in Paint as they are about the paint:
+     another layer, earlier paint, where it has been, saving and taking it
+     out. Closed until wanted; most sessions never open it. #}
+  <details class="finetune-more remember-open mb-1" id="paintLayers">
+    <summary title="Another paint layer, earlier paint, and saving or taking out this one.">Paint layers and files</summary>
+    <div class="finetune-more-body">
+  {% if mode == "browser" %}
+  <div class="mb-2">
+    <span class="form-label d-block">Where the paint is kept</span>
+    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>Download paint (zarr)</em>, below, is there to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
+  </div>
+  {% endif %}
+    <div class="mb-3 stage-not-start">
+      <button type="button" class="btn btn-outline-secondary" id="newPaintLayerBtn" title="Another new, empty layer to paint in, for the model picked. The paint so far stays in its own layer and folder.">New empty paint layer</button>
+    </div>
+    <div class="mb-3">
+      <label class="form-label fw-bold mb-1">Carry on with paint from before</label>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+      <button type="button" class="btn btn-outline-secondary" id="loadExistingVolumeBtn" title="Copy and continue an existing annotation volume from a previous session">
+        Resume Existing Volume
+      </button>
+      {# server-only: the crops are zarrs on the server's disks. #}
+      <button type="button" class="btn btn-outline-secondary server-only" id="openLoadCropsBtn" title="Bulk-load externally annotated zarr crops from a YAML manifest (paste or load from file)">
+        Load Crops from YAML
+      </button>
+      </div>
+    </div>
+
+  <!-- Annotated-region boxes, on demand only -->
+  <div class="mb-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="showAnnotatedRegionsBtn"
+            title="Redraws the annotated_regions boxes. Not automatic on purpose: updating any layer makes neuroglancer rebuild all of them, which drops the draw tool you have selected and can lose a stroke you just painted. Click it when you want to see where you have been, not while painting.">
+      Redraw Annotated Regions
+    </button>
+    <span id="annotatedRegionCount" class="ms-2 text-muted" style="font-size: 0.85rem;"></span>
+    <div class="form-text text-muted d-block mt-1">Draws a box in the viewer around each region annotated so far. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Only when you click, and not while painting: it drops the selected draw tool.</span></details></div>
+  </div>
+
+  <!-- Save action. server-only: MinIO and the disk are the server's. -->
+  <div class="mb-2 server-only">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="saveAnnotationsBtn" title="Copies the paint to its folder now, without waiting for the next automatic save">
+      Save paint now
+    </button>
+    <small class="form-text text-muted d-block mt-1">Paint is saved to its folder by itself, every 30 seconds and at Train. <details class="more"><summary aria-label="More">i</summary><span class="more-body">This saves it at once, say before closing the dashboard.</span></details></small>
+  </div>
+
+  {# Browser mode only: the paint is kept in this browser already (IndexedDB,
+     behind the service worker), so there is nothing to save; it can be taken
+     out as a zarr, or thrown away. crops.js points both at the volume once
+     one exists (Start painting, or Resume Existing Volume); until then the link
+     has no target and the button is disabled. The page fetches the link on a
+     click (web/src/rebase.ts), as the Export Config link, and the service
+     worker relays the GET to the in-page backend. #}
+  {% if mode == "browser" %}
+  <div class="mb-2" id="browserVolumeActions">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <a class="btn btn-outline-secondary disabled" id="downloadVolumeBtn" role="button" aria-disabled="true" tabindex="-1" download
+         title="The annotation volume as a zip of its zarr: what the server's finetune reads, and zarr-python">
+        Download paint (zarr)
+      </a>
+      <button type="button" class="btn btn-outline-danger" id="deleteVolumeBtn" disabled
+              title="Removes the volume's paint from this browser and its layer from the viewer. Download it first to keep it.">
+        Delete volume
+      </button>
+    </div>
+    <div class="form-text text-muted d-block mt-1">The paint stays in this browser until you delete it. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Download it to keep it elsewhere or to train on the server.</span></details></div>
+  </div>
+  {% endif %}
+
+    </div>
+  </details>
+
   </details>
 
 {# Its own step between Paint and Train, as it is the question before a
-   first Train: is this the model to finetune? Optional, and it needs paint,
-   so it shows once there is some (the step numbers count what shows). #}
+   first Train: is this the model to finetune? Optional. It shows from the
+   start, so the three steps are always in sight, and says when there is
+   no paint to rank on yet. #}
 {# Which model to start from (rank.js), the models the page can run ranked
    by how well each one's prediction already matches the session volume's
    paint (web/src/backend/routes/rank.ts in the browser,
@@ -379,7 +454,7 @@
    threshold and input window line up as two columns. The step starts
    closed and opens and closes from its header (rank.js keeps it as the
    user left it, and lists the models when it is open). #}
-<div class="stage-paint" id="rankCard">
+<div id="rankCard">
   <details class="finetune-step-section" id="rankSection">
     <summary><h5 class="finetune-step"><span class="finetune-step-number"></span> Which model to start from <span class="finetune-step-optional">optional</span></h5></summary>
     <div>
@@ -1103,71 +1178,8 @@
   </details>
 
   <details class="finetune-step-section remember-open" id="moreTools">
-    <summary><h5 class="finetune-step">More</h5></summary>
+    <summary><h5 class="finetune-step">Log</h5></summary>
     <div>
-  {% if mode == "browser" %}
-  <div class="mb-2">
-    <span class="form-label d-block">Where the paint is kept</span>
-    <div class="form-text text-muted d-block">In this browser, in its own storage for this site. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Not in a folder: it stays until you delete it. <em>More tools</em> has <em>Download paint (zarr)</em> to take it out, for the server's finetune or zarr-python, and <em>Delete volume</em>.</span></details></div>
-  </div>
-  {% endif %}
-    <div class="mb-3 stage-not-start">
-      <button type="button" class="btn btn-outline-secondary" id="newPaintLayerBtn" title="Another new, empty layer to paint in, for the model picked. The paint so far stays in its own layer and folder.">New empty paint layer</button>
-    </div>
-    <div class="mb-3">
-      <label class="form-label fw-bold mb-1">Carry on with paint from before</label>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-      <button type="button" class="btn btn-outline-secondary" id="loadExistingVolumeBtn" title="Copy and continue an existing annotation volume from a previous session">
-        Resume Existing Volume
-      </button>
-      {# server-only: the crops are zarrs on the server's disks. #}
-      <button type="button" class="btn btn-outline-secondary server-only" id="openLoadCropsBtn" title="Bulk-load externally annotated zarr crops from a YAML manifest (paste or load from file)">
-        Load Crops from YAML
-      </button>
-      </div>
-    </div>
-
-  <!-- Annotated-region boxes, on demand only -->
-  <div class="mb-2">
-    <button type="button" class="btn btn-outline-secondary btn-sm" id="showAnnotatedRegionsBtn"
-            title="Redraws the annotated_regions boxes. Not automatic on purpose: updating any layer makes neuroglancer rebuild all of them, which drops the draw tool you have selected and can lose a stroke you just painted. Click it when you want to see where you have been, not while painting.">
-      Redraw Annotated Regions
-    </button>
-    <span id="annotatedRegionCount" class="ms-2 text-muted" style="font-size: 0.85rem;"></span>
-    <div class="form-text text-muted d-block mt-1">Draws a box in the viewer around each region annotated so far. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Only when you click, and not while painting: it drops the selected draw tool.</span></details></div>
-  </div>
-
-  <!-- Save action. server-only: MinIO and the disk are the server's. -->
-  <div class="mb-2 server-only">
-    <button type="button" class="btn btn-outline-secondary" id="saveAnnotationsBtn" title="Save all annotations from MinIO to local disk">
-      Save Annotations to Disk
-    </button>
-    <small class="form-text text-muted d-block mt-1">Copies the annotations from MinIO to disk.</small>
-  </div>
-
-  {# Browser mode only: the paint is kept in this browser already (IndexedDB,
-     behind the service worker), so there is nothing to save; it can be taken
-     out as a zarr, or thrown away. crops.js points both at the volume once
-     one exists (Start painting, or Resume Existing Volume); until then the link
-     has no target and the button is disabled. The page fetches the link on a
-     click (web/src/rebase.ts), as the Export Config link, and the service
-     worker relays the GET to the in-page backend. #}
-  {% if mode == "browser" %}
-  <div class="mb-2" id="browserVolumeActions">
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-      <a class="btn btn-outline-secondary disabled" id="downloadVolumeBtn" role="button" aria-disabled="true" tabindex="-1" download
-         title="The annotation volume as a zip of its zarr: what the server's finetune reads, and zarr-python">
-        Download paint (zarr)
-      </a>
-      <button type="button" class="btn btn-outline-danger" id="deleteVolumeBtn" disabled
-              title="Removes the volume's paint from this browser and its layer from the viewer. Download it first to keep it.">
-        Delete volume
-      </button>
-    </div>
-    <div class="form-text text-muted d-block mt-1">The paint stays in this browser until you delete it. <details class="more"><summary aria-label="More">i</summary><span class="more-body">Download it to keep it elsewhere or to train on the server.</span></details></div>
-  </div>
-  {% endif %}
-
       <!-- Log Output -->
   <div class="mt-3 mb-3">
     <label class="form-label" for="finetuneLog">What this tab did</label>

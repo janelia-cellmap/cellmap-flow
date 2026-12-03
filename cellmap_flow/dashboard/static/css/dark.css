@@ -1353,3 +1353,11 @@ details.more > .more-body {
   padding-left: 4px;
   padding-right: 4px;
 }
+
+/* Save paint to: a path wraps anywhere, and the field is as tall as it
+   takes (crops.js), so the whole path shows. */
+.path-field {
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

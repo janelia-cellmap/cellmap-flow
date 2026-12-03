@@ -151,16 +151,18 @@ export function initCrops({ log, picker, form, grid, brushes }) {
     paintError.textContent = why;
     paintError.hidden = !why;
   };
-  // The folder's field is narrower than a path of the cluster's: when it is
-  // not being typed in, it shows the path's end, which is the part that
-  // tells one folder from another, and the whole path on hover.
-  const showEnd = () => {
-    outputPathInput.title = outputPathInput.value;
-    if (document.activeElement !== outputPathInput) outputPathInput.scrollLeft = outputPathInput.scrollWidth;
+  // The folder's field is narrower than a path of the cluster's, so it wraps
+  // and grows to show all of the path: no end of it is cut off. A path is one
+  // line, so a typed or pasted line break is dropped.
+  const fitPath = () => {
+    if (/[\r\n]/.test(outputPathInput.value)) outputPathInput.value = outputPathInput.value.replace(/[\r\n]+/g, "");
+    outputPathInput.style.height = "auto";
+    if (outputPathInput.scrollHeight) outputPathInput.style.height = `${outputPathInput.scrollHeight + 2}px`;
   };
-  for (const event of ["change", "blur"]) outputPathInput.addEventListener(event, showEnd);
-  document.getElementById("finetune-tab")?.addEventListener("shown.bs.tab", showEnd);
-  setTimeout(showEnd, 0);
+  for (const event of ["input", "change"]) outputPathInput.addEventListener(event, fitPath);
+  document.getElementById("finetune-tab")?.addEventListener("shown.bs.tab", fitPath);
+  new ResizeObserver(fitPath).observe(outputPathInput.parentElement);
+  setTimeout(fitPath, 0);
   const made = (ok) => document.dispatchEvent(new CustomEvent(VOLUME_CREATED, { detail: { ok } }));
   createVolumeBtn.addEventListener("click", function() {
     const selectedModel = picker.selected();

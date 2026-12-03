@@ -598,6 +598,7 @@ export function initTrainingForm() {
       // The folder used last, or the first time the server's suggestion, so
       // that Start painting works without a path typed.
       outputPathInput.value = (d.prefs && d.prefs.outputPath) || d.default_output_path || "";
+      outputPathInput.dispatchEvent(new Event("input"));
       outputPathInput.dispatchEvent(new Event("change"));
     })
     .catch(() => {});
