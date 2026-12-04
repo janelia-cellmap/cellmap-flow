@@ -90,6 +90,9 @@ def _switch(job, path):
         if refusal:
             job.switch_error = refusal
             return refusal, None
+        # A newer Open's mark (switch_all), waiting on this lock, is put back
+        # when this switch is answered.
+        marked = getattr(job, "switching_to", None)
         job.switching_to = path
         try:
             # The address the dashboard reaches the server by: a finetune
@@ -97,7 +100,7 @@ def _switch(job, path):
             answer = client.switch_dataset(getattr(job, "control_url", None) or job.host, path,
                                            getattr(job, "control_token", None))
         finally:
-            job.switching_to = None
+            job.switching_to = None if marked == path else marked
         if answer.get("success"):
             job.dataset_path, job.switch_error = path, None
             info = answer.get("model_info")
@@ -149,6 +152,13 @@ def switch_all(path, viewer) -> threading.Thread:
     """
     session = get_session()
     jobs = [job for job in list(session.jobs) if getattr(job, "host", None)]
+    # Marked as switching from now, not from when its server is asked: a job
+    # waiting its turn behind MAX_PARALLEL_SWITCHES others, or for the new
+    # dataset's levels to be read, would otherwise be listed as "not on this
+    # volume", and a Submit meanwhile would stop it and start it again.
+    for job in jobs:
+        if getattr(job, "dataset_path", None) != path:
+            job.switching_to = path
     thread = threading.Thread(target=_switch_all, args=(session, path, viewer, jobs), daemon=True,
                               name="switch-dataset")
     thread.start()
@@ -162,12 +172,17 @@ def _switch_all(session, path, viewer, jobs):
         return session.dataset_path == path and session.viewer is viewer
 
     def one(job):
-        with _lock_of(job):
-            # Checked once the job's earlier switch is answered: a newer
-            # Open's is asked instead of this one.
-            if not still_open():
-                return _SUPERSEDED
-            error, info = _switch(job, path)
+        try:
+            with _lock_of(job):
+                # Checked once the job's earlier switch is answered: a newer
+                # Open's is asked instead of this one.
+                if not still_open():
+                    return _SUPERSEDED
+                error, info = _switch(job, path)
+        finally:
+            # switch_all's mark, unless a newer Open has put its own.
+            if getattr(job, "switching_to", None) == path:
+                job.switching_to = None
         # Not for a model stopped while its server switched (its ✕).
         if error is None and still_open() and any(j is job for j in session.jobs):
             try:
