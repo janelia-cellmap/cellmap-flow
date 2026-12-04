@@ -102,6 +102,15 @@ sw.addEventListener("fetch", (event) => {
   // would answer one token's request with another's answer, or with a
   // write token that has expired.
   if (req.method !== "GET" || req.destination !== "" || req.cache === "no-store" || metadata(url) || req.headers.has("authorization")) return;
+  // Neuroglancer's S3 reader adds ?neuroglancer=<random> to every read, so
+  // that no cache answers it. The store keys by URL: with the parameter each
+  // chunk the viewer read was stored under a key nothing asks for again,
+  // pushing out the ones the model's reader shares with it. Read without it.
+  if (url.searchParams.has("neuroglancer")) {
+    url.searchParams.delete("neuroglancer");
+    event.respondWith(fromStore(new Request(url.href, req)));
+    return;
+  }
   event.respondWith(fromStore(req));
 });
 
