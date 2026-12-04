@@ -87,13 +87,12 @@ minio-client = "*"
 # The neuroglancer fork below has no wheel: it is built at install, a C++
 # extension among it, with the environment's compiler (CXXFLAGS above). That
 # compiler used to arrive with the CUDA toolkit, which nothing else needed.
-# On a Mac, Apple's command-line tools build it.
-cxx-compiler = "*"
-
-[feature.finetune.target.win-64.dependencies]
-# As on Linux, to build the fork. On Windows the package only finds and
-# activates Microsoft's compiler, which has to be on the machine: the "Build
-# Tools for Visual Studio" with the C++ workload (docs/install.md).
+# On a Mac, Apple's command-line tools build it. On Windows, Microsoft's
+# "Build Tools for Visual Studio" (the C++ workload), which setuptools finds
+# where they are installed; conda's cxx-compiler is not used there: its
+# activation told the build to take the compiler from PATH
+# (DISTUTILS_USE_SDK), where pixi's build of a PyPI package did not have it
+# ("cl.exe ... The system cannot find the file specified").
 cxx-compiler = "*"
 
 [feature.finetune.pypi-dependencies]

@@ -20,7 +20,8 @@ run`` runs a command in it:
    pixi install
    pixi run cellmap_flow view -d /path/to/dataset.zarr
 
-It installs on Linux (x86-64) and on Apple-silicon Macs. On a Mac:
+It installs on Linux (x86-64), on Apple-silicon Macs and on Windows (x86-64).
+On a Mac:
 
 - **Compiler:** install Apple's command-line tools first (``xcode-select
   --install``). The neuroglancer fork used for painting annotations is compiled
@@ -30,7 +31,21 @@ It installs on Linux (x86-64) and on Apple-silicon Macs. On a Mac:
   Apple's GPU, much more slowly than on the cluster: Cellpose-SAM takes about
   35 s for a chunk of 8 slices, so open one x–y panel rather than four, and for
   Cellpose consider ``slices_per_chunk: 1``.
-- **CUDA:** it is Linux-only.
+- **CUDA:** it is for Linux and Windows.
+
+On Windows, in PowerShell or the command prompt (the commands are the same):
+
+- **GPU:** an NVIDIA card with a current driver. Nothing else of CUDA's is
+  installed by hand: the PyTorch that ``pixi install`` brings carries it.
+  Without such a card everything runs on the CPU, slowly.
+- **Compiler:** install Microsoft's `Build Tools for Visual Studio
+  <https://visualstudio.microsoft.com/visual-cpp-build-tools/>`_ with the
+  *Desktop development with C++* workload first. The neuroglancer fork used
+  for painting annotations is compiled during ``pixi install``.
+- **Model servers:** as on a Mac, there is no cluster to submit jobs to: the
+  dashboard runs each model's server, and training, on the machine itself.
+- **Paths:** a volume on disk is given as Windows writes it
+  (``-d D:\data\volume.zarr\raw``).
 
 Model families whose dependencies clash with the default environment
 (fly_organelles checkpoints, BioImage Model Zoo models, Cellpose 4) run in a
