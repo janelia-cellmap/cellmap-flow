@@ -33,6 +33,11 @@ logger = logging.getLogger(__name__)
 
 WORKERS_ENV = "CELLMAP_FLOW_POSTPROCESS_WORKERS"
 
+# The most workers started without being asked for by WORKERS_ENV. Off LSF the
+# cores a process may use are the machine's: three models on a 96-core
+# workstation would start 288 Python processes.
+MAX_WORKERS = 16
+
 _lock = threading.Lock()
 _executor = None
 _broken = False
@@ -41,7 +46,7 @@ _broken = False
 def worker_count() -> int:
     """How many worker processes to run: ``WORKERS_ENV``, else the cores this
     job may use (the smaller of the cores the process is allowed on and the
-    slots LSF gave it), and none when that is one."""
+    slots LSF gave it) up to MAX_WORKERS, and none when that is one."""
     asked = os.environ.get(WORKERS_ENV)
     if asked is not None:
         try:
@@ -55,7 +60,7 @@ def worker_count() -> int:
     slots = os.environ.get("LSB_DJOB_NUMPROC", "")
     if slots.isdigit() and int(slots) > 0:
         cores = min(cores, int(slots))
-    return cores if cores > 1 else 0
+    return min(cores, MAX_WORKERS) if cores > 1 else 0
 
 
 def _pool():
@@ -95,7 +100,9 @@ def warm(step: dict):
     try:
         for _ in range(worker_count()):
             pool.submit(_built, step_json)
-    except (BrokenProcessPool, RuntimeError) as e:
+    except (BrokenProcessPool, RuntimeError, OSError) as e:
+        # OSError: a process could not be started (the user's process limit,
+        # no memory).
         logger.warning(f"Could not start the postprocessing workers: {e}")
 
 
@@ -111,7 +118,7 @@ def run(step: dict, post, block, **kwargs):
         return post(block, **kwargs)
     try:
         return pool.submit(_work, json.dumps(step, sort_keys=True), np.asarray(block), kwargs).result()
-    except BrokenProcessPool as e:
+    except (BrokenProcessPool, OSError) as e:  # OSError: a worker could not be started
         with _lock:
             if not _broken:
                 logger.warning(f"The postprocessing workers stopped ({e}); steps run in the server's own process "
