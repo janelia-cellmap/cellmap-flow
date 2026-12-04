@@ -58,7 +58,7 @@ export const EXAMPLE_DATASET_URL = "https://janelia-cosem-datasets.s3.amazonaws.
 /** What Neuroglancer's default page puts on its window: its state, its
  * layers (for a segmentation layer's equivalence sets, changed in place),
  * where the pointer is, and its key bindings. The names are Neuroglancer's
- * public ones (viewer.ts), checked against the fork's bundle: `mouseState`
+ * public ones (viewer.ts), checked against Neuroglancer's bundle: `mouseState`
  * is its MouseSelectionState (`position`, a Float32Array of voxel
  * coordinates in the viewer's coordinate space, empty until the pointer
  * has been over a panel; `active` while it is over one), `inputEventBindings

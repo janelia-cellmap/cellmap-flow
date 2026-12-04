@@ -5,7 +5,7 @@
 // own static files (cellmap_flow/dashboard/static), which are shared with the
 // Flask app and must not be bundled or rewritten.
 //
-// localNeuroglancer: when web/ng/ holds a Neuroglancer build (the fork that
+// localNeuroglancer: when web/ng/ holds a Neuroglancer build (Neuroglancer that
 // paints, built by scripts/fetch-neuroglancer.sh), serve it under /ng/ in
 // development and copy it into the build; otherwise do nothing, and
 // vite.config.ts relays /ng/ from appspot instead.

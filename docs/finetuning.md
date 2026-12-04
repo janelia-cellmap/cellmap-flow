@@ -19,7 +19,7 @@ install command below refers to the checkout.
 ```bash
 mamba create -n cellmap-flow-finetune python=3.11 minio-server minio-client -c conda-forge -y
 mamba activate cellmap-flow-finetune
-pip install git+https://github.com/briossant/neuroglancer@feature/voxel-annotation
+pip install git+https://github.com/google/neuroglancer@78255dd0457c4e5f4ba1c9bfc1b116aefc4dab01
 pip install -e ".[finetune]"
 ```
 
@@ -30,14 +30,16 @@ pip install -e ".[finetune]"
   upstream stopped publishing prebuilt community server binaries, so
   `dl.min.io` returns `410 Gone` and the GitHub releases carry no server
   assets. Conda-forge still builds it from source.
-- **Neuroglancer** (voxel-annotation fork) — adds the voxel-level painting
-  tools and the S3 write support they depend on. Upstream Neuroglancer has
-  neither, and the fork is not published to PyPI. Note that it keeps
-  upstream's version number, so a version check cannot tell them apart; if
-  painting tools are missing from the Draw tab, you have the upstream build.
+- **Neuroglancer** (a commit of its `master`) — has the voxel-level painting
+  tools and the S3 write support they depend on. They were merged into
+  Neuroglancer in November 2026 but are in no release yet, so the copy on
+  PyPI (2.41.2) has neither. The commit keeps that version number, so a
+  version check cannot tell them apart; if painting tools are missing from
+  the Draw tab, you have the PyPI build. Installing it builds it, which needs
+  Node.js and a C++ compiler.
 - **LoRA/PEFT dependencies** — for parameter-efficient finetuning.
 
-The fork has to be installed as a separate step rather than being listed in
+Until a release has the tools, it has to be installed as a separate step rather than being listed in
 `pyproject.toml`'s `[project.optional-dependencies]`, because a PEP 508 direct
 git reference there would make the published PyPI package unuploadable.
 

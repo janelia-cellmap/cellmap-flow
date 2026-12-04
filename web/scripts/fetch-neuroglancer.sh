@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the Neuroglancer fork that paints (briossant/neuroglancer, branch
-# feature/voxel-annotation, upstream PR google/neuroglancer#858) at the commit
+# Build the Neuroglancer that paints (google/neuroglancer's master, which has
+# the voxel-editing tools since #858 but no release with them yet) at the commit
 # web/neuroglancer.lock names, and put its browser client in web/ng/.
 # vite.config.ts serves that directory at /ng/ in development (instead of
 # relaying upstream Neuroglancer from appspot, which has no painting tools)
@@ -19,7 +19,7 @@
 # The build happens in a temporary directory and is moved into web/ng/ only
 # when it succeeds: vite.config.ts takes a web/ng/ that exists as a complete
 # build, so a half-built one would leave development without a viewer.
-# Needs Node >= 22.18 (the fork's engines field), git, and a few minutes:
+# Needs Node >= 22.18 (Neuroglancer's engines field), git, and a few minutes:
 # its npm ci installs rspack and friends, about 700 MB.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
@@ -45,7 +45,7 @@ git -C "$src" fetch -q --depth 1 origin "$sha"
 git -C "$src" checkout -q FETCH_HEAD
 echo "neuroglancer $(git -C "$src" rev-parse --short HEAD) cloned; building the client"
 
-# The fork's own build. Playwright is a devDependency for its tests, and its
+# Neuroglancer's own build. Playwright is a devDependency for its tests, and its
 # browser download is not needed to build.
 (
   cd "$src"

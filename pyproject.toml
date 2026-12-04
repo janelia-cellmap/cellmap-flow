@@ -88,11 +88,11 @@ finetune = [
     "tensorboard",           # Training curves; lora_trainer silently skips logging without it
     # MinIO server and client are required for annotations but not available on PyPI.
     # Install via conda-forge: mamba install minio-server minio-client -c conda-forge
-    # Painting needs the neuroglancer fork with the voxel-annotation tools
-    # (google/neuroglancer#858, not on PyPI; a URL here would make this
+    # Painting needs neuroglancer's voxel-editing tools (google/neuroglancer#858,
+    # merged but not yet in a PyPI release; a URL here would make this
     # package unpublishable). pixi installs it; with pip, install the commit
     # pixi.toml pins: pip install
-    # git+https://github.com/briossant/neuroglancer@fae54db8c667176a602a34f0d9d1028956009836
+    # git+https://github.com/google/neuroglancer@78255dd0457c4e5f4ba1c9bfc1b116aefc4dab01
 ]
 
 # AI-assisted annotation in the finetune tab (docs/ai_annotate.md): the
