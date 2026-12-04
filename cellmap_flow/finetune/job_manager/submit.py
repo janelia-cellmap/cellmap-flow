@@ -427,7 +427,15 @@ def module_command(model_config, module: str, args: List[str], log_file: Path) -
     # sys.path, so a job started from inside another cellmap-flow checkout
     # ran that checkout's trainer instead of the installed one (and failed on
     # the flags it did not know).
-    command = shell_join([*_python_argv(model_config, module), *args])
+    argv = [*_python_argv(model_config, module), *args]
+    if os.name == "nt":
+        # No bash, and no LSF either: launch() splits this line and starts
+        # it with no shell. The tee runs the trainer itself and exits as it
+        # does (jobs/synced_tee.py); local.run sets PYTHONUNBUFFERED, and a
+        # Windows program finds its environment's libraries without a
+        # loader path.
+        return shell_join([TEE_PYTHON, "-P", SYNCED_TEE, str(log_file), "--", *argv])
+    command = shell_join(argv)
 
     # Put this interpreter's own lib directory first on the loader path.
     #
@@ -503,7 +511,9 @@ def launch(job_name: str, command: str, queue: Optional[str], charge_group: Opti
             # Give it an argv list with an explicit shell instead -- the
             # list form skips run_locally's shlex.split entirely.
             lsf_job = run_locally(
-                command=["bash", "-c", command],
+                # On Windows the line has no shell syntax in it
+                # (module_command): run_locally splits it and starts that.
+                command=command if os.name == "nt" else ["bash", "-c", command],
                 name=job_name,
                 # The command tees its own output to training_log.txt;
                 # a second copy under ~/.cellmap_flow/server_logs is noise.

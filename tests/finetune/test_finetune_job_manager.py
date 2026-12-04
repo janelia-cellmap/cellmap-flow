@@ -88,6 +88,7 @@ def pixi_manifest(tmp_path, monkeypatch):
     return write
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("kind", ["pixi", "directory"])
 def test_a_model_in_its_own_environment_is_trained_there(submit, pixi_manifest, tmp_path, kind):
     manifest = pixi_manifest()
@@ -105,6 +106,7 @@ def test_a_model_in_its_own_environment_is_trained_there(submit, pixi_manifest, 
     assert decode_model_entry(entry)["env"] == env
 
 
+@pytest.mark.posix
 def test_a_trainer_that_fails_fails_its_job(submit, monkeypatch, tmp_path):
     """The trainer's output is piped through tee, and a pipeline's status was
     tee's: a trainer that exited 1 was DONE to LSF, and its job COMPLETED. Here
@@ -157,6 +159,7 @@ def test_a_job_that_has_not_started_moves_to_the_next_queue_ticked(submit, monke
     assert "--queue gpu_h100 gpu_h200" in run.command, "the served finetune may run on either"
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("override", [pytest.param(False, id="its own checkpoint"),
                                       pytest.param(True, id="a checkpoint override")])
 def test_the_trainer_builds_a_fly_model_as_the_dashboard_has_it(submit, tmp_path, override):

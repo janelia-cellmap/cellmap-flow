@@ -133,7 +133,7 @@ def test_each_kind_of_reference_resolves_to_its_model_type(tmp_path, online, ref
     _models_on_disk(tmp_path)
     online.hf.update(HUB)
     resolved = resolve(ref.format(tmp=tmp_path))
-    expected = json.loads(json.dumps(expected).replace("{tmp}", str(tmp_path)))
+    expected = json.loads(json.dumps(expected).replace("{tmp}", json.dumps(str(tmp_path))[1:-1]))
     assert [resolved.type, resolved.params, resolved.name, resolved.needs] == expected
 
 

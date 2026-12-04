@@ -125,6 +125,7 @@ markers = [
     "gpu: needs a CUDA device (skipped without one)",
     "lsf: submits real LSF jobs (skipped without bsub)",
     "minio: needs the minio and mc binaries (skipped without them)",
+    "posix: about a POSIX shell line, signal or file permission (skipped on Windows)",
     "network: needs internet access (opt in with CELLMAP_FLOW_NETWORK_TESTS=1)",
     "slow: takes more than a few seconds",
 ]

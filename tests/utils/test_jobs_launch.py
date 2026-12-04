@@ -9,6 +9,7 @@ reported; LSF itself is never called.
 import collections
 import json
 import logging
+import os
 import signal
 import subprocess
 import threading
@@ -181,11 +182,13 @@ def test_the_cleanup_handler_kills_a_job_still_waiting_to_start(monkeypatch):
 
 def test_the_cleanup_handlers_cover_the_terminal_going_away(monkeypatch):
     """SIGHUP: the terminal closed, its connection dropped, or the
-    interactive LSF session the dashboard ran in ended."""
+    interactive LSF session the dashboard ran in ended. On Windows, which
+    has no SIGHUP, a closed console arrives as SIGBREAK."""
     installed = {}
     monkeypatch.setattr(launch.signal, "signal", lambda signum, handler: installed.setdefault(signum, handler))
     assert launch.install_cleanup_handlers()
-    assert {signal.SIGINT, signal.SIGTERM, signal.SIGHUP} <= set(installed)
+    gone = signal.SIGBREAK if os.name == "nt" else signal.SIGHUP
+    assert {signal.SIGINT, signal.SIGTERM, gone} <= set(installed)
 
 
 # --- installing a server's environment before submitting it -----------------------

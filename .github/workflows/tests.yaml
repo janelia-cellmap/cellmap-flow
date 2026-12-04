@@ -150,6 +150,38 @@ jobs:
       - name: A zoo model description loads in the bioimageio environment
         run: ~/.pixi/bin/pixi run --frozen -e bioimageio python tests/smoke/zoo_description.py
 
+  windows:
+    name: Windows, pixi test environment
+    # Nothing else runs on Windows, where there is no bash, no POSIX signals
+    # or process groups, and a path has a drive letter and backslashes. The
+    # test environment has the finetune feature, so this also builds the
+    # neuroglancer fork with Microsoft's compiler, which the runner has. No
+    # GPU here: torch is the CUDA build the lockfile pins for Windows, running
+    # on the CPU.
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PIXI_CACHE_DIR: D:\pixi-cache
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pixi
+        shell: pwsh
+        run: |
+          $env:PIXI_VERSION = "v0.80.0"
+          iwr -useb https://pixi.sh/install.ps1 | iex
+          "$HOME\.pixi\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - uses: actions/cache@v4
+        with:
+          path: D:\pixi-cache
+          key: pixi-windows-${{ hashFiles('pixi.lock') }}
+          restore-keys: pixi-windows-
+      - name: Install the test environment
+        run: pixi install --locked -e test
+      - name: Test
+        run: >
+          pixi run --frozen -e test python -m pytest -n auto
+          -m "not gpu and not lsf and not minio and not network"
+
   web:
     name: browser mode (web/)
     runs-on: ubuntu-latest

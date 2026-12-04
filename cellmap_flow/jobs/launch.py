@@ -285,7 +285,7 @@ def cleanup_handler(signum: int, frame) -> None:
 
 
 def install_cleanup_handlers() -> bool:
-    """Kill the tracked jobs on Ctrl+C, SIGTERM or SIGHUP. Returns whether installed.
+    """Kill the tracked jobs on Ctrl+C, SIGTERM or SIGHUP (on Windows SIGBREAK). Returns whether installed.
 
     SIGHUP is what a dashboard gets when its terminal goes: the window is
     closed, the connection to it drops, or the interactive LSF session it
@@ -300,9 +300,11 @@ def install_cleanup_handlers() -> bool:
     if threading.current_thread() is not threading.main_thread():
         logger.debug("Not on the main thread; leaving signal handlers alone")
         return False
-    signal.signal(signal.SIGINT, cleanup_handler)  # Handle Ctrl+C
-    signal.signal(signal.SIGTERM, cleanup_handler)  # Handle termination
-    signal.signal(signal.SIGHUP, cleanup_handler)  # The terminal went away
+    # SIGHUP: the terminal went away. Windows has none; there closing the
+    # console window, or Ctrl+Break, arrives as SIGBREAK.
+    for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), cleanup_handler)
     return True
 
 

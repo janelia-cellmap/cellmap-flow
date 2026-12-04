@@ -22,6 +22,14 @@ from cellmap_flow.models import envs, registry
 from cellmap_flow.models.configs.base import ModelConfig
 from cellmap_flow.models.models_config import FinetuneModelConfig, ScriptModelConfig
 from cellmap_flow.serving import launch
+from pathlib import Path
+
+
+def make_python(directory):
+    """An environment's python in ``directory``, where this platform has it."""
+    python = Path(envs.env_python(directory))
+    python.parent.mkdir(parents=True, exist_ok=True)
+    python.write_text("")
 
 MANIFEST = """
 [pypi-dependencies]
@@ -53,8 +61,7 @@ def manifest(tmp_path, monkeypatch):
 @pytest.fixture
 def venv(tmp_path):
     """A directory environment: one with a bin/python."""
-    (tmp_path / "my env" / "bin").mkdir(parents=True)
-    (tmp_path / "my env" / "bin" / "python").write_text("")
+    make_python(tmp_path / "my env")
     return str(tmp_path / "my env")
 
 
@@ -84,7 +91,7 @@ def test_a_directory_env_serves_with_its_own_python_in_one_lsf_line(venv):
     command = launch.server_command(model, "/d/raw.zarr", resample=True)
     assert "'" not in command
     assert shlex.split(command) == [
-        f"{venv}/bin/python", "-P", "-m", "cellmap_flow.cli.main", "serve",
+        envs.env_python(venv), "-P", "-m", "cellmap_flow.cli.main", "serve",
         "--model", '{"type":"script","script_path":"/s.py","name":"cp"}', "-d", "/d/raw.zarr", "--resample",
     ]
 
@@ -194,7 +201,7 @@ def test_an_alias_is_a_directory_env_by_name_and_wins_over_pixi(manifest, venv, 
     assert explicit.to_dict()["env"] == "cellpose4"
     defaulted = cellpose4_type(script_path="/s.py", name="cp")
     for model in (explicit, defaulted):
-        assert launch.server_argv(model, "/d")[:5] == [f"{venv}/bin/python", "-P", "-m", "cellmap_flow.cli.main",
+        assert launch.server_argv(model, "/d")[:5] == [envs.env_python(venv), "-P", "-m", "cellmap_flow.cli.main",
                                                        "serve"]
     assert envs.lib_dir("cellpose4") == f"{venv}/lib" and envs.finetune_problem("cellpose4") is None
     assert not caplog.records, "an alias is installed already"
