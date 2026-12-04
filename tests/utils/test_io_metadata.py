@@ -124,7 +124,7 @@ def at_url(tmp_path, monkeypatch):
 
     def url(scheme, path, bucket=None):
         root = {"http": f"{endpoint}/web", "s3": "s3://" + (bucket or "bkt"), "gs": "gs://" + (bucket or "bkt")}[scheme]
-        return path.replace(str(tmp_path), root, 1)
+        return path.replace(str(tmp_path), root, 1).replace(os.sep, "/")
 
     yield url
     server.shutdown()

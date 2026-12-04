@@ -64,6 +64,22 @@ PYTORCH_ENABLE_MPS_FALLBACK = "1"
 # libomp.dylib already initialized").
 libopenblas = { version = "*", build = "pthreads*" }
 
+[target.win-64.activation.env]
+# Windows' Python reads and writes text in the machine's code page unless
+# told otherwise (before 3.15), not UTF-8: the dashboard's templates and
+# scripts, which have characters outside it, failed to load ("'charmap'
+# codec can't decode byte 0x8f").
+PYTHONUTF8 = "1"
+
+[target.win-64.dependencies]
+# OpenBLAS, as on Linux and the Mac. conda-forge's Windows default is MKL,
+# which loads llvm-openmp's libomp.dll with numpy; PyTorch's wheel loads
+# Intel's libiomp5md.dll, and with two OpenMP runtimes in one process the
+# second aborts it ("OMP: Error #15: Initializing libomp.dll, but found
+# libiomp5md.dll already initialized").
+libblas = { version = "*", build = "*openblas" }
+libopenblas = { version = "*", build = "pthreads*" }
+
 [target.win-64.pypi-dependencies]
 # PyPI's torch wheel for Windows is built without CUDA: with it every model
 # would serve and train on the CPU. PyTorch's own index has the CUDA builds;

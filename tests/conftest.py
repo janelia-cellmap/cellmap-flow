@@ -21,6 +21,7 @@ import tempfile
 from types import SimpleNamespace
 
 os.environ["HOME"] = tempfile.mkdtemp(prefix="cellmap_flow_test_home_")
+os.environ["USERPROFILE"] = os.environ["HOME"]  # what "~" is on Windows
 
 # A process has one libstdc++, the first one anything loads. torch's pip
 # wheel finds it on the system's library path, while numpy, zarr and the
@@ -58,6 +59,7 @@ _REQUIREMENTS = {
     "finetune": (lambda: _can_import("peft"), "peft is not importable"),
     "gpu": (_has_cuda, "no CUDA device"),
     "lsf": (lambda: shutil.which("bsub") is not None, "bsub not found"),
+    "posix": (lambda: os.name != "nt", "about a POSIX shell, signal or file permission, which Windows has none of"),
     "minio": (
         lambda: shutil.which("minio") is not None and shutil.which("mc") is not None,
         "minio/mc binaries not found",
