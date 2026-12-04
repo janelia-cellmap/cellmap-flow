@@ -128,10 +128,20 @@ export function initBrush({ log }) {
   // paints now, for a change of tool alone), or an id typed.
   // Whether a button is lit as painting, which the viewer is asked about below.
   let lit = false;
+  // The layers this page made for painting (start), kept for the tab so a
+  // reload knows them still: Neuroglancer's "write to this source?" is
+  // answered for these alone, never for a layer made writable some other way.
+  const MADE_KEY = "cellmap-flow.paint-layers-made";
+  let made;
+  try {
+    made = new Set(JSON.parse(sessionStorage.getItem(MADE_KEY) || "[]"));
+  } catch {
+    made = new Set();
+  }
   async function paint(kind) {
     const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? objectId : kind === "same" ? undefined : kind;
     const shape = tool === "brush" ? toolSelect.value : undefined;
-    const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], shape, confirm: true });
+    const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], shape, confirm: [...made] });
     lit = answer.ok;
     if (answer.ok) {
       show(Number(answer.value), true);
@@ -190,7 +200,15 @@ export function initBrush({ log }) {
   }, 3000);
 
   return {
-    start: () => {
+    start: (layerName) => {
+      if (layerName) {
+        made.add(layerName);
+        try {
+          sessionStorage.setItem(MADE_KEY, JSON.stringify([...made]));
+        } catch {
+          // Kept for this page alone.
+        }
+      }
       tool = "brush";
       if (toolSelect.value === "fill") toolSelect.value = "disk";
       showToolFields();

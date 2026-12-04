@@ -56,6 +56,14 @@ function paintLayer(viewer, name) {
   return writable(selected) || [...manager.managedLayers].reverse().map(writable).find(Boolean);
 }
 
+/** Whether `confirm` (see `brush`) answers the write question for `layer`. */
+function confirmed(viewer, layer, confirm) {
+  if (confirm === true) return true;
+  if (!Array.isArray(confirm)) return false;
+  const managed = [...viewer.layerManager.managedLayers].find((each) => each.layer === layer);
+  return Boolean(managed) && confirm.includes(managed.name);
+}
+
 /** Make the tool bound to `key` the active one. Neuroglancer's own
  * activation toggles: asked for the tool that is active already, it turns
  * it off, and for a key nothing is bound to, it turns the active one off.
@@ -81,8 +89,10 @@ function armedKey(viewer, keys) {
  * - `value`: the paint value to set (a number or a decimal string), if any;
  * - `arm`: the key the brush is bound to ("A"), to make it the active tool;
  * - `confirm`: answer Neuroglancer's "write to this source?" for this layer,
- *   so that the first stroke paints. For a layer the dashboard itself made
- *   for painting, on the user's click;
+ *   so that the first stroke paints: the names of the layers the dashboard
+ *   itself made for painting, and the layer is answered for only if it is
+ *   one of them (a layer made writable by hand, or one of a pasted state,
+ *   keeps Neuroglancer's question); true answers for whichever it is;
  * - `radius`: the brush's radius, in voxels;
  * - `shape`: the brush's shape, "disk" (in the slice on screen) or "sphere";
  * - `maxFill`: the most voxels one flood fill may fill;
@@ -102,7 +112,7 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
     await pause(100);
   }
   try {
-    if (confirm) for (const context of layer.editingContexts.values()) context.hasUserConfirmedWriting = true;
+    if (confirmed(getViewer(), layer, confirm)) for (const context of layer.editingContexts.values()) context.hasUserConfirmedWriting = true;
     if (value !== undefined && value !== null) layer.setPaintValue(value);
     if (radius !== undefined && radius !== null) layer.brushRadius.value = Math.max(1, Math.round(Number(radius)));
     if (shape) layer.brushShape.value = BRUSH_SHAPES.indexOf(shape) === -1 ? layer.brushShape.value : BRUSH_SHAPES.indexOf(shape);

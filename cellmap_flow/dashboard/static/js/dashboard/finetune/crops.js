@@ -128,7 +128,7 @@ export function initCrops({ log, picker, form, grid, brushes }) {
         if (data.success) {
           log.add(`✓ Layer added: ${data.layer_name}`);
           // Ready to paint: the brush armed on Object (brush.js).
-          brushes.start();
+          brushes.start(data.layer_name);
         } else {
           log.add(`✗ Error adding layer: ${data.error}`);
         }
