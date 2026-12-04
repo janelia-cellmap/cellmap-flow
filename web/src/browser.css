@@ -17,7 +17,7 @@
   display: none !important;
 }
 
-/* The Finetune tab's Training Configuration pairs its fields in two columns
+/* The Finetune tab's Train settings pairs its fields in two columns
    (Bootstrap's col-md-6, half the row from 768px up). In browser mode one of
    most pairs is server-only, which would leave the other at half width beside
    a gap: each field left takes the row. */

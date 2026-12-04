@@ -213,7 +213,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
   // model that offers the whole network has its tile sides with them
   // (full_training), which models.js and training-form.js show. And the
   // open dataset's levels' voxel sizes (raw_voxel_sizes, finest first, as
-  // the server answers them), which New Volume offers for a volume painted
+  // the server answers them), which Start painting offers for a volume painted
   // before any model (volume-grid.js).
   router.get("/api/finetune/models", async (_req, _params, ctx) => {
     const models = await Promise.all(ctx.infer.served().map(async (s) => {
@@ -438,7 +438,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
 
   // POST /api/finetune/submit: a job on the session's volume. Refused, in
   // the order the tab can act on, without a volume (needs_volume: the tab
-  // offers New Volume), with nothing painted, for a model not served,
+  // offers Start painting), with nothing painted, for a model not served,
   // without a dataset, with a loss that needs a server (the head's: the
   // whole network has its own), a model of several channels trained one at
   // a time without the channel picked, or a pick it cannot take
@@ -461,7 +461,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
     const volumeId = ctx.session.state.paintVolume;
     const volume = volumeId ? await readVolume(ctx.paint, volumeId) : null;
     if (!volume) {
-      return json(400, { success: false, error: "No annotation volume in this session: create one (New Volume) or resume one first.", needs_volume: true });
+      return json(400, { success: false, error: "No annotation volume in this session: create one (Start painting) or resume one first.", needs_volume: true });
     }
     const painted = (await paintedChunkIndices(ctx.paint, volume.id)).length;
     if (!painted) {

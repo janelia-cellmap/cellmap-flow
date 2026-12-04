@@ -156,17 +156,17 @@ predictions is kept in memory and offered as a zip of the ``.zarr`` folders.
 Finetuning in the browser
 -------------------------
 
-With a model running, the Finetune tab's *New Volume* adds a paint layer to
-the viewer, selected, on its Draw tab: paint background (value 1) and the
-objects (2 and up) on a few slices with the brush (``A``) and flood fill
-(``F``), as on the server
+With a model running, the Finetune tab's *Start painting* adds a paint layer to
+the viewer and readies the brush: Ctrl+drag paints, and *Object* and
+*Background* under the button choose what (stepping *Object id* up
+gives a separate object an id of its own). Paint both on a few slices, as on the server
 (`docs/finetuning.md <https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/finetuning.md>`__).
-On the tab's Training panel,
-*Start Finetuning* trains in the tab: the model's last layer, its output
+*Train*, under it, trains in the tab: the model's last layer, its output
 convolution, is fitted on the voxels you painted, from the model's own
 weights, in seconds on any machine; the job card and the loss plot follow it.
 With *Auto-serve* on, the finetuned model takes the layer over as soon as it
-is trained. Paint where it is still wrong and train again (*Restart* trains
+is trained. Paint where it is still wrong and train again (*Train again*, which
+the Train button reads once the job waits for a restart, trains
 again from the model's own weights on all the paint as it is then, with the
 form's values as they are then, as the server's does: a round never builds on
 the one before). Once the
@@ -175,17 +175,17 @@ asking first, so painting and training again need not leave the viewer; it
 says in the tab's logs what it did, or why there was nothing to restart. A
 restart's model replaces the one before it, its layer included, and the one
 before is deleted from the browser: a job keeps its latest model only, as the
-server serves only a job's latest iteration, and a new *Start Finetuning*
-makes a new one beside it.
+server serves only a job's latest iteration. To make a new one beside it,
+cancel the job and click *Train*.
 
-You can also paint before any model is running. *New Volume* then shows a
+You can also paint before any model is running. *Start painting* then shows a
 *Voxel size (nm)* field that offers the dataset's levels and takes any size
 you type (one number, or z, y, x); left blank, it uses the level the viewer
 shows when you click. The volume lies on the raw's grid at that size, in
 64-voxel chunks, with no model recorded, as on the server. *Seed from
 Prediction* and *Fit to Paint* work on it with the model picked under
 *Prediction from* (or the only one served). It is on no model's grid, so
-*Start Finetuning* first copies the paint onto the grid of the model it
+*Train* first copies the paint onto the grid of the model it
 trains, and trains on that new volume; the old one is kept. Ranking first is
 not needed. To choose which model, rank them on the paint under *Which model
 to start from* (below); *Use this model* copies the paint the same way.
@@ -196,7 +196,7 @@ above 0 or pick a preset; with *Ease down to a tenth over the run* ticked,
 the default, each run eases it down along half a cosine to a tenth of it by
 its last step, as on the server, and unticked every step takes it), the loss
 (BCE by default, MSE or margin; Dice scores whole patches and needs the
-server), label smoothing, class balance, and *Anchor to Original* and
+server), label smoothing, class balance, and *Stay close to original* and
 *Anchor Where*, which keep the layer
 close to the model's own output where you painted nothing: the loss adds the
 weight times the mean squared distance of the layer's logits from the
@@ -217,14 +217,14 @@ new shapes; that is a finetune of the whole network, which the server mode
 runs on the cluster, and whose result the browser can serve as any other
 model. The models can train their whole network in the browser too (below).
 
-Which model to start from
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Rank models
+~~~~~~~~~~~
 
 A finetune has least to learn from the model that already gets most of your
 paint right, and that is not always the one the volume was made for. The
-Training panel's *Which model to start from* ranks the models the browser can
+Finetune tab's *Rank models* ranks the models the browser can
 run, those finetuned in it among them, by how well each one's prediction
-matches the volume's paint: open the card (it starts closed, and stays as you
+matches the volume's paint: open the step (it starts closed, and stays as you
 leave it), tick the models, press *Rank models*, and each is scored in turn,
 a few seconds to half a minute each, and listed best first.
 
@@ -289,7 +289,7 @@ its cut-off: for an affinity model on each channel, whose objects the
 Processing tab then offers as an *Optional* chain into a segmentation that
 joins neighbours above the same cut-off), and its cut-off becomes *Seed from
 Prediction*'s threshold, marked *set by ranking* beside the field until you
-change it; a line under *Label it*'s buttons says what was set. On the
+change it; a line in *Label it*'s settings says what was set. On the
 same grid the paint
 is copied voxel for voxel; on a finer one each painted voxel becomes the
 voxels it covers; on a coarser one each voxel takes the label of the painted
@@ -297,7 +297,7 @@ voxels inside it, and is left unpainted where they disagree (object against
 background in one voxel), which the status line counts. A stroke thinner
 than the coarser voxel still lands, a voxel wide.
 
-*Fit to Paint*, beside *Seed from Prediction*, does the same for the model
+*Fit to Paint*, in *Label it*'s settings, does the same for the model
 you already seed from (*Prediction from*), with no new volume and nothing
 served: it scores that model on your paint as a ranking would, sets *Seed
 from Prediction*'s threshold to the one that fits best, and stretches the
@@ -308,7 +308,7 @@ Training the whole network
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Each model's manifest on Hugging Face says how it can be trained, and the
-Training panel offers just that. For the 2D students (``setup_53_2d`` and
+Finetune tab offers just that. For the 2D students (``setup_53_2d`` and
 ``setup_54_2d``) and the 3D models (``setup_53``, ``setup_54``, ``setup_55``,
 ``setup_56``, ``setup_61`` and ``setup_67``) it offers both, so a *Training*
 choice appears at the top of the panel: *Last layer*, as above, or *Whole
@@ -317,7 +317,7 @@ network*: every weight of the model trains on your paint, with
 (WebGPU), from a training graph Marwan Zouinkhi exported beside each model.
 The weights trained are written back into the model's ``.onnx``, which is
 then served, kept, downloaded and restarted as a last-layer finetune
-is; switching between the two needs a new *Start Finetuning*. A model served
+is; switching between the two needs a new *Train*. A model served
 from an int8 file offers neither (its weights are quantized and cannot be
 written): serve its fp32 or fp16 file to finetune it.
 
@@ -445,7 +445,7 @@ lines' loss reads
 against two marks: 0.69 for the default class-balanced BCE is guessing, and
 about 0.20 with label smoothing of 0.1 is the paint fitted exactly.
 
-The *Patch on screen* tools label the box centred where the viewer looks, or
+The *Fill in this view* tools label the box centred where the viewer looks, or
 with *Field of view* what the viewer's panel shows, as on the server (`docs/finetuning.md <https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/finetuning.md>`__):
 *Seed from Prediction* copies a model's
 prediction into the unpainted voxels, an id per object and background 1, for
@@ -459,7 +459,7 @@ computed for the viewer. Its methods are *Threshold + components* for any
 model and *Mutex watershed* for an affinity model; the server's *Distance
 watershed* and *Model's instances* fit outputs no browser model has.
 
-AI-assisted annotation is in the tab too, under *Patch on screen*: hover over
+AI-assisted annotation is in the tab too, under *Fill in this view*: hover over
 a structure and press ``Shift+G`` (or click *Annotate at View Centre*), and
 one plane of raw EM goes to a Gemini image model asked to paint it; the
 review opens over the page, *Accept* writes the mask into the paint volume as

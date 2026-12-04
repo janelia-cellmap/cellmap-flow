@@ -213,7 +213,7 @@ says how to use it, and `ARCHITECTURE.md` ("Run on a region") how it works.
 ## Finetuning in the browser
 
 The Finetune tab works as it does on the server, with the browser in the
-server's and MinIO's places. *New Volume* plans an annotation volume over the
+server's and MinIO's places. *Start painting* plans an annotation volume over the
 open dataset on the grid the model's predictions are served on
 (`src/finetune/volume.ts`, the port of `finetune/session/volume.py`: one chunk
 per model output block, labels 0 unpainted, 1 background, 2 and up objects)
@@ -226,7 +226,7 @@ viewer is Neuroglancer's writable zarr source on
 you paint there, as it PUTs to MinIO in server mode. Chunks are uncompressed,
 so nothing decodes anything.
 
-*Start Finetuning* trains the model's head (`src/finetune/`): the last 1×1
+*Train* trains the model's head (`src/finetune/`): the last 1×1
 convolution of the ONNX graph, found by walking back from the output
 (`onnx-head.ts`), is given its input tensor as a second output
 (`onnx-proto.ts` splices the graph at protobuf field level, no dependency),

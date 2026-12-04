@@ -1,16 +1,17 @@
-// The brush itself, in the Neuroglancer the app embeds (web/neuroglancer.lock):
-// a new annotation volume, Shift+A for the brush its layer binds to A, a
-// Ctrl+drag over the viewer, "Yes" to Neuroglancer's question about writing,
-// a second Ctrl+drag, and the stroke arrives at the paint route as a PUT and
-// reads back with painted voxels in it. finetune.spec.ts writes its chunk
-// itself, so it passes whatever the viewer can do; this is the test that
-// fails when a bump of the lock renames a tool, moves the Draw tab or changes
-// how the viewer writes.
+// Painting as a new user does it, in the Neuroglancer the app embeds
+// (web/neuroglancer.lock): Start painting, then a Ctrl+drag over the viewer
+// paints an object, with no key pressed and no question answered; Background,
+// and the next Ctrl+drag paints background. Each stroke arrives at the paint
+// route as a PUT and reads back with its value in it. finetune.spec.ts writes
+// its chunk itself, so it passes whatever the viewer can do; this is the test
+// that fails when a bump of the lock renames a tool, changes how the viewer
+// writes, or moves what the dashboard reaches for in it
+// (static/js/lib/viewer-bridge.js).
 //
 // Opt-in with E2E=1 (see playwright.config.ts): it reads a public dataset
 // from S3 and a model from Hugging Face. The model computes nothing the test
 // waits for, so it takes well under a minute.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const DATASET =
   process.env.E2E_DATASET ??
@@ -18,10 +19,15 @@ const DATASET =
 /** The 2D mito student, as finetune.spec.ts: the volume is made on its grid. */
 const MODEL = process.env.E2E_FINETUNE_MODEL ?? "setup_53_2d";
 
+/** The label values in the chunk at `path`, as the page reads it back. */
+async function valuesIn(page: Page, path: string): Promise<number[]> {
+  return page.evaluate(async (path) => [...new Set(new Uint8Array(await (await fetch(path)).arrayBuffer()))].sort(), path);
+}
+
 test.describe("painting with Neuroglancer's brush", () => {
   test.skip(process.env.E2E !== "1", "set E2E=1 to run the end-to-end tests (needs the network)");
 
-  test("a Ctrl+drag with the brush writes the stroke to the paint store", async ({ page }) => {
+  test("Start painting, then a Ctrl+drag paints an object; Background, then background", async ({ page }) => {
     await page.goto(`./?dataset=${encodeURIComponent(DATASET)}&model=${MODEL}`);
     await expect(page.locator('html[data-session="restored"]')).toBeAttached({ timeout: 180_000 });
 
@@ -29,40 +35,78 @@ test.describe("painting with Neuroglancer's brush", () => {
     await expect(page.locator("#modelSelect option")).toHaveCount(1, { timeout: 60_000 });
     await expect(page.locator("#createVolumeBtn")).toBeEnabled({ timeout: 60_000 });
     await page.locator("#createVolumeBtn").click();
-    await expect(page.locator("#finetuneLog")).toHaveValue(/Created annotation volume/, { timeout: 60_000 });
+    // The brush is armed on Object once the layer is in the viewer.
+    await expect(page.locator("#brushObjectBtn")).toHaveClass(/active/, { timeout: 60_000 });
+    await expect(page.locator("#brushStatus")).toHaveText("The brush paints object.");
+    // With a layer to paint in, Start painting makes way for the brush strip.
+    await expect(page.locator("#createVolumeBtn")).toBeHidden();
 
     const viewer = page.frameLocator("#my_iframe");
-    // The layer is selected with its panel on the Draw tab, where the brush is.
-    await expect(viewer.getByRole("button", { name: "Random" })).toBeVisible({ timeout: 60_000 });
-
-    const panel = viewer.locator(".neuroglancer-rendered-data-panel").first();
-    const box = (await panel.boundingBox())!;
+    const box = (await viewer.locator(".neuroglancer-rendered-data-panel").first().boundingBox())!;
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    const stroke = async () => {
-      await page.mouse.move(x - 30, y);
+    /** A Ctrl+drag `dy` below the panel's centre; the chunk it was written to. */
+    const stroke = async (dy: number) => {
+      const written = page.waitForRequest((r) => r.method() === "PUT" && /\/paint\/vol-[^/]+\/annotation\/s0\/[\d.]+$/.test(new URL(r.url()).pathname), { timeout: 60_000 });
+      await page.mouse.move(x - 30, y + dy);
       await page.keyboard.down("Control");
       await page.mouse.down();
-      await page.mouse.move(x + 30, y + 10, { steps: 12 });
+      await page.mouse.move(x + 30, y + dy + 10, { steps: 12 });
       await page.mouse.up();
       await page.keyboard.up("Control");
+      return new URL((await written).url()).pathname;
     };
 
-    // Shift+A activates the tool bound to A. The first stroke only asks
-    // whether to write, and is dropped; the one after "Yes" paints.
-    // (A click first, so that the key goes to the viewer's frame.)
-    await page.mouse.click(x, y);
-    await page.keyboard.press("Shift+A");
-    await stroke();
-    await viewer.getByRole("button", { name: "Yes" }).click({ timeout: 30_000 });
+    // The first stroke paints: no Shift+A, and no "write to this source?".
+    const chunk = await stroke(0);
+    await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 2]);
 
-    const written = page.waitForRequest((r) => r.method() === "PUT" && /\/paint\/vol-[^/]+\/annotation\/s0\/[\d.]+$/.test(new URL(r.url()).pathname), { timeout: 120_000 });
-    await stroke();
-    const chunk = new URL((await written).url()).pathname;
+    await page.locator("#brushBackgroundBtn").click();
+    await expect(page.locator("#brushBackgroundBtn")).toHaveClass(/active/);
+    await stroke(40);
+    await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 1, 2]);
 
-    const painted = await page.evaluate(async (path) => {
-      const response = await fetch(path);
-      return { status: response.status, nonzero: new Uint8Array(await response.arrayBuffer()).some((v) => v !== 0) };
-    }, chunk);
-    expect(painted).toEqual({ status: 200, nonzero: true });
+    // Undo takes the background stroke back, in the viewer and in the store.
+    await page.locator("#brushUndoBtn").click();
+    await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 2]);
+
+    // The size is the viewer's brush size.
+    await page.locator("#brushSize").fill("9");
+    await page.locator("#brushSize").dispatchEvent("change");
+    await expect(viewer.locator('input[type="number"]').last()).toHaveValue("9");
+
+    // An object id typed is what Object paints next.
+    await page.locator("#brushValue").fill("7");
+    await page.locator("#brushValue").dispatchEvent("change");
+    await expect(page.locator("#brushStatus")).toHaveText("The brush paints object 7.");
+    await stroke(80);
+    await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 2, 7]);
+    // Background leaves the object id, which Object goes back to.
+    await page.locator("#brushBackgroundBtn").click();
+    await expect(page.locator("#brushValue")).toHaveValue("7");
+
+    // Erase paints 0, which takes paint away: the same stroke again takes
+    // most of object 7 with it (the viewer samples a drag as it comes, so two
+    // drags alike need not cover the very same voxels).
+    const sevens = () => page.evaluate(async (path) => new Uint8Array(await (await fetch(path)).arrayBuffer()).filter((v) => v === 7).length, chunk);
+    const painted = await sevens();
+    await page.locator("#brushEraseBtn").click();
+    await expect(page.locator("#brushStatus")).toHaveText("The brush erases.");
+    await stroke(80);
+    await expect.poll(sevens).toBeLessThan(painted / 2);
+    await page.locator("#brushBackgroundBtn").click();
+
+    // Fill arms Neuroglancer's flood fill, keeping what it paints.
+    await page.locator("#brushTool").selectOption("fill");
+    await expect(page.locator("#brushSize")).toBeHidden();
+    await expect(page.locator("#brushMaxFill")).toHaveValue("10000");
+    await expect(page.locator("#brushStatus")).toHaveText("Ctrl+click fills with background.");
+    await expect(viewer.getByText("Flood fill tool").last()).toBeVisible();
+
+    // The first Train of a model shows what it will train with, in the
+    // settings dialog, instead of starting; the line under Train says it too.
+    await expect(page.locator("#trainSummaryText")).toContainText("epochs");
+    await page.locator("#startFinetuningBtn").click();
+    await expect(page.locator("#trainSettingsModal")).toBeVisible();
+    await expect(page.locator("#trainConfirmBtn")).toHaveText("Train");
   });
 });

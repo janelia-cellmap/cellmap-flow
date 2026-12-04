@@ -104,14 +104,26 @@ export function createJobCard(lossPlot) {
     progressBar.textContent = `Not serving: the job is ${job.status}`;
   }
 
+  // The Train button under "2 Train" does what the card offers: while the
+  // job waits for a restart it reads Train again and restarts it
+  // (job-monitor.js), otherwise it starts a job. Its label is left alone
+  // while it is busy (setBusy puts back the label it had), and set again
+  // when that ends (trainLabel).
+  const trainBtn = $("startFinetuningBtn");
+  function trainLabel() {
+    if (!trainBtn.disabled) trainBtn.textContent = offersRestart ? "Train again" : "Train";
+  }
+
   function showRestart(job) {
     offersRestart = restartable(job);
     restartBtn.style.display = offersRestart ? "inline-block" : "none";
+    trainLabel();
   }
 
   function hideRestart() {
     offersRestart = false;
     restartBtn.style.display = "none";
+    trainLabel();
   }
 
   function resetProgressBarToWaiting() {
@@ -158,11 +170,23 @@ export function createJobCard(lossPlot) {
       : "";
   }
 
+  // Why the job failed, on the card itself: the last line of its log that
+  // says so, shown while the status is FAILED. The log is under the card,
+  // but a failure should not need looking for.
+  const failure = $("jobFailure");
+  let problem = "";
+  function showFailure() {
+    failure.hidden = shownStatus !== "FAILED" || !problem;
+    failure.textContent = problem;
+  }
+
   function showStatus(status) {
     shownStatus = status;
     const badge = $("jobStatus");
     badge.textContent = status;
     badge.className = "badge bg-" + (STATUS_COLORS[status] || "secondary");
+    if (status !== "FAILED" && TERMINAL.indexOf(status) === -1) problem = "";
+    showFailure();
   }
 
   // The epoch a job's status reports, if the bar takes it; says whether it did.
@@ -214,6 +238,7 @@ export function createJobCard(lossPlot) {
     // whether it offers Restart (the job can take one: restartable).
     status: () => shownStatus,
     offersRestart: () => offersRestart,
+    trainLabel,
 
     // A job just submitted, before its first status answer.
     submitted(jobId, modelName, outputType) {
@@ -295,6 +320,10 @@ export function createJobCard(lossPlot) {
     // A line of the job's log: restarts, their progress, and the epochs.
     logLine(line) {
       if (!line) return;
+      if (/\b(failed|error|traceback|exception)\b/i.test(line)) {
+        problem = line.trim().slice(0, 400);
+        showFailure();
+      }
 
       if (line.includes("RESTARTING_TRAINING")) {
         restarting();

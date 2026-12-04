@@ -164,7 +164,7 @@ function renderInputNormAdvice(m, box, wanted) {
       const div = document.createElement("div");
       div.className = "alert py-1 px-2 " + (assumed ? "alert-secondary" : "alert-success");
       div.innerHTML = "<small><strong>Input normalization "
-                    + (assumed ? "matches the assumed range" : "looks right")
+                    + (assumed ? "matches the assumed range" : "matches what the model declares")
                     + "</strong> for <code>" + esc(m.model || "model") + "</code>: "
                     + esc(names.join(" → ")) + ".</small>" + more(sug.reason && "<small>" + esc(sug.reason) + "</small>");
       setTimeout(function () { hideAdvice(key); }, CONFIRM_BANNER_MS);

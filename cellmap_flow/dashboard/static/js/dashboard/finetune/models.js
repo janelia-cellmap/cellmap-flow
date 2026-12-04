@@ -1,4 +1,4 @@
-// The model picker at the top of the Annotation Crops panel: the served
+// The model picker at the top of the Finetune tab: the served
 // models that can be finetuned (/api/finetune/models), and the one picked.
 import { esc, setHint } from "../../lib/dom.js";
 import { listen, MODELS_CHANGED_EVENT } from "../../lib/events.js";
@@ -29,7 +29,7 @@ export function pickModel(name) {
   if (pickWhenListed) pickWhenListed(name);
 }
 
-// New Volume lays the volume on the picked model's grid. While the model
+// Start painting lays the volume on the picked model's grid. While the model
 // has a status instead of sizes there is no server to ask for that grid, and
 // the route (resolve_model_geometry) would build the model in the dashboard
 // itself, so the button waits, saying why, until the sizes are listed. With
@@ -45,7 +45,7 @@ function holdNewVolume(model) {
 // it: the Channel (a model of several channels that trains one at a time),
 // and the browser's Training field or the server's LoRA ranks. With no
 // model (the last one removed, by its layer's trash button say) the info is
-// hidden: left up, it named a model that was gone beside New Volume's "No
+// hidden: left up, it named a model that was gone beside Start painting's "No
 // model is loaded".
 function displayModelInfo(model) {
   holdNewVolume(model);
@@ -113,7 +113,7 @@ function applyFinetuneModes(modes, refusal) {
   }
 }
 
-// log: the Annotation Crops panel's log. savedModelName: the pick saved with
+// log: the Finetune tab's log. savedModelName: the pick saved with
 // the form, preferred on the first load.
 // Returns { selected() }: the picked model's entry, or null if none.
 export function initModelPicker({ log, savedModelName }) {

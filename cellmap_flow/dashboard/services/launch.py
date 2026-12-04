@@ -135,8 +135,8 @@ def _reported(launch):
 def run_model(config, st_data, queue=None):
     """Start ``config``'s inference server, in its environment, and add its
     layer with ``st_data``, the session's layer blob. The one launcher behind
-    Submit, Add a model and the Training tab's Use this model, which gives
-    the Training tab's GPU queues as ``queue`` (the Models tab's otherwise).
+    Submit, Add a model and the Finetune tab's Use this model, which gives
+    the Finetune tab's GPU queues as ``queue`` (the Models tab's otherwise).
 
     A model that runs at the raw data's own voxel size is set to run at the
     finest of the session's raw first (at_native_voxel_size). A chain with

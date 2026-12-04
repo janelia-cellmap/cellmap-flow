@@ -1,4 +1,4 @@
-// The Annotation Crops panel's work on a session's annotations: a new
+// The Finetune tab's work on a session's annotations: a new
 // annotation volume, crops loaded from a YAML manifest, the annotated-region
 // boxes, and saving the annotations to disk. In the browser mode (lib/page-data
 // isBrowserMode) the volume needs no output path, and in place of the save
@@ -33,7 +33,7 @@ export function sessionVolumeChanged(volumeId) {
 }
 
 // log: the panel's log; picker: the model picker; form: the training form
-// (its state is saved once a volume exists); grid: New Volume's voxel size
+// (its state is saved once a volume exists); grid: Start painting's voxel size
 // for a volume painted before any model (volume-grid.js).
 // Returns { addToViewer(cropId, neuroglancerUrl), volumeReady(volumeId) }.
 // addToViewer shows an annotation volume in the viewer, as the layer
@@ -42,7 +42,7 @@ export function sessionVolumeChanged(volumeId) {
 // it sparse_annotation_<id>, and an import into the volume then added a
 // second writable layer over the same data. volumeReady says which volume the
 // browser mode's Download paint and Delete volume act on (nothing elsewhere).
-export function initCrops({ log, picker, form, grid }) {
+export function initCrops({ log, picker, form, grid, brushes }) {
   const outputPathInput = document.getElementById("outputPath");
   const browser = isBrowserMode();
 
@@ -80,7 +80,7 @@ export function initCrops({ log, picker, form, grid }) {
 
   // After a reload the session still has its volume (the backend keeps it
   // for the tab), so the buttons learn which one from the browser's own
-  // route and work without a New Volume or Resume first.
+  // route and work without a Start painting or Resume first.
   if (browser) {
     getAnswer("/api/finetune/session-volume")
       .then((data) => {
@@ -127,6 +127,8 @@ export function initCrops({ log, picker, form, grid }) {
       .then(data => {
         if (data.success) {
           log.add(`✓ Layer added: ${data.layer_name}`);
+          // Ready to paint: the brush armed on Object (brush.js).
+          brushes.start();
         } else {
           log.add(`✗ Error adding layer: ${data.error}`);
         }
@@ -139,10 +141,28 @@ export function initCrops({ log, picker, form, grid }) {
 
   // Create annotation volume (sparse, full dataset): on the picked model's
   // grid, or with no model, on the raw's grid at the voxel size typed (blank:
-  // the level on screen), a volume Which model to start from's Use this
+  // the level on screen), a volume Rank models' Use this
   // model later copies onto a model's grid to train.
   const createVolumeBtn = document.getElementById("createVolumeBtn");
   // What the click came to, for what offered it (requests.js offerNewVolume).
+  // Why Start painting made nothing, under the button; "" clears it.
+  const paintError = document.getElementById("paintError");
+  const refused = (why) => {
+    paintError.textContent = why;
+    paintError.hidden = !why;
+  };
+  // The folder's field is narrower than a path of the cluster's, so it wraps
+  // and grows to show all of the path: no end of it is cut off. A path is one
+  // line, so a typed or pasted line break is dropped.
+  const fitPath = () => {
+    if (/[\r\n]/.test(outputPathInput.value)) outputPathInput.value = outputPathInput.value.replace(/[\r\n]+/g, "");
+    outputPathInput.style.height = "auto";
+    if (outputPathInput.scrollHeight) outputPathInput.style.height = `${outputPathInput.scrollHeight + 2}px`;
+  };
+  for (const event of ["input", "change"]) outputPathInput.addEventListener(event, fitPath);
+  document.getElementById("finetune-tab")?.addEventListener("shown.bs.tab", fitPath);
+  new ResizeObserver(fitPath).observe(outputPathInput.parentElement);
+  setTimeout(fitPath, 0);
   const made = (ok) => document.dispatchEvent(new CustomEvent(VOLUME_CREATED, { detail: { ok } }));
   createVolumeBtn.addEventListener("click", function() {
     const selectedModel = picker.selected();
@@ -161,11 +181,13 @@ export function initCrops({ log, picker, form, grid }) {
     // no path to ask for (the field is hidden), and none is sent.
     const outputPath = browser ? "" : outputPathInput.value.trim();
     if (!outputPath && !browser) {
-      alert("Please specify an output path for the zarr files");
+      outputPathInput.focus();
+      refused("Name a folder to keep the paint in, then click Start painting.");
       made(false);
       return;
     }
 
+    refused("");
     setBusy(createVolumeBtn, true, "Creating...");
     log.add(selectedModel
       ? `Creating annotation volume for full dataset...`
@@ -190,9 +212,9 @@ export function initCrops({ log, picker, form, grid }) {
             log.add(`  Zarr path: ${data.zarr_path}`);
             log.add(`  MinIO URL: ${data.minio_url}`);
           }
-          log.add(`  Label scheme: paint 1=background, 2=foreground, 0=unannotated`);
+          log.add(`  Paint with Ctrl+drag in the viewer; Object and Background choose what the brush paints`);
           if (data.model_name === null) {
-            log.add(`  For no model yet: to train, rank the models under Which model to start from and click Use this model, which copies this paint onto its grid`);
+            log.add(`  For no model yet: to train, open Rank models, rank them and click Use this model, which copies this paint onto its grid`);
           }
 
           if (!browser) {
@@ -209,11 +231,13 @@ export function initCrops({ log, picker, form, grid }) {
           addToViewer(data.volume_id, data.neuroglancer_url);
         } else {
           log.add(`✗ Error: ${data.error}`);
+          refused(`Nothing was made: ${data.error}`);
         }
         made(data.success);
       })
       .catch(err => {
         log.add(`✗ Error: ${err}`);
+        refused(`Nothing was made: ${err}`);
         console.error(err);
         made(false);
       })
@@ -267,7 +291,7 @@ export function initCrops({ log, picker, form, grid }) {
   // Submit: send pasted YAML if present, else send the path (server parses
   // both). The model picked, if any, is sent too: the route needs one only to
   // lay a new volume on its grid when the session has none (with none
-  // picked, it makes the volume painted before any model, as New Volume
+  // picked, it makes the volume painted before any model, as Start painting
   // does).
   const loadCropsSubmitBtn = document.getElementById("loadCropsSubmitBtn");
   loadCropsSubmitBtn.addEventListener("click", function() {
