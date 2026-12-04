@@ -29,6 +29,10 @@ function countLines(text) {
 export function createJobLog({ onLine }) {
   const area = document.getElementById("trainingLogs");
   const autoScroll = document.getElementById("autoScrollLogs");
+  // The log is folded away until asked for; opened, it shows its end.
+  area.closest("details")?.addEventListener("toggle", () => {
+    if (autoScroll.checked) area.scrollTop = area.scrollHeight;
+  });
   let stream = null;  // the open stream, or the last one
   let closeTimer = null;
   let connectedOnce = false;

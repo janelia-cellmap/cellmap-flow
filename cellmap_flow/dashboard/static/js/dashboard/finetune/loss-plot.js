@@ -9,7 +9,9 @@ export function createLossPlot(canvas, summary) {
   const lossByEpoch = new Map();
 
   function render() {
-    const width = Math.max(300, Math.floor(canvas.clientWidth || 600));
+    // The canvas's own width: drawn wider than it is shown, the browser
+    // squeezed it, text and all (a narrow panel is under 300 px).
+    const width = Math.max(160, Math.floor(canvas.clientWidth || 300));
     const height = 180;
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.floor(width * dpr);
@@ -46,25 +48,37 @@ export function createLossPlot(canvas, summary) {
     const flat = maxLoss - minLoss < 1e-9;
     const half = Math.max(Math.abs(maxLoss) * 0.05, 1e-6);
     const axisMin = flat ? minLoss - half : minLoss;
-    const axisMax = flat ? maxLoss + half : maxLoss;
+    // A loss that drops fast at first flattens everything after it into one
+    // line. Once the first quarter of the epochs stands that far above the
+    // rest (three times their span), the axis fits the rest, and the first
+    // ones run off the top; the summary says from where.
+    const settled = points.slice(Math.max(1, Math.floor(points.length / 4)));
+    const settledMax = Math.max(...settled.map(p => p.loss));
+    const settledSpan = Math.max(settledMax - minLoss, Math.abs(minLoss) * 0.01, 1e-6);
+    const zoomed = points.length >= 4 && maxLoss - minLoss > 3 * settledSpan;
+    const axisMax = flat ? maxLoss + half : zoomed ? minLoss + settledSpan * 1.15 : maxLoss;
     const minEpoch = points[0].epoch;
     const maxEpoch = points[points.length - 1].epoch;
     const pad = 48;
-    const chartW = Math.max(1, width - pad * 2);
-    const chartH = Math.max(1, height - pad * 2);
+    // Labels are on the left and below alone, so the right and top are slim.
+    const padRight = 14;
+    const padTop = 22;
+    const padBottom = 24;
+    const chartW = Math.max(1, width - pad - padRight);
+    const chartH = Math.max(1, height - padBottom - padTop);
     const lossSpan = axisMax - axisMin;
     const epochSpan = Math.max(1, maxEpoch - minEpoch);
 
     const xFor = (e) => pad + ((e - minEpoch) / epochSpan) * chartW;
-    const yFor = (l) => pad + (1 - ((l - axisMin) / lossSpan)) * chartH;
+    const yFor = (l) => padTop + (1 - ((l - axisMin) / lossSpan)) * chartH;
 
     // Axes
     ctx.strokeStyle = colorBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(pad, pad);
-    ctx.lineTo(pad, height - pad);
-    ctx.lineTo(width - pad, height - pad);
+    ctx.moveTo(pad, padTop);
+    ctx.lineTo(pad, height - padBottom);
+    ctx.lineTo(width - padRight, height - padBottom);
     ctx.stroke();
 
     // Tick marks + labels
@@ -80,10 +94,10 @@ export function createLossPlot(canvas, summary) {
       const epochTick = Math.round(minEpoch + t * epochSpan);
       const x = xFor(epochTick);
       ctx.beginPath();
-      ctx.moveTo(x, height - pad);
-      ctx.lineTo(x, height - pad + 4);
+      ctx.moveTo(x, height - padBottom);
+      ctx.lineTo(x, height - padBottom + 4);
       ctx.stroke();
-      ctx.fillText(String(epochTick), x - 8, height - pad + 14);
+      ctx.fillText(String(epochTick), x - 8, height - padBottom + 14);
     }
 
     const yTickCount = 5;
@@ -100,7 +114,11 @@ export function createLossPlot(canvas, summary) {
       ctx.fillText(label, pad - 6 - labelW, y + 3);
     }
 
-    // Line
+    // Line, cut off at the top of the chart where it runs off the axis.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(pad, padTop - 2, chartW + 6, chartH + 6);
+    ctx.clip();
     ctx.strokeStyle = colorAccent;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -120,6 +138,11 @@ export function createLossPlot(canvas, summary) {
     ctx.beginPath();
     ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+    if (zoomed) {
+      ctx.fillStyle = colorMuted;
+      ctx.fillText(`from ${maxLoss.toFixed(4)}, off scale`, pad + 6, padTop - 6);
+    }
 
     summary.textContent = `Epoch ${last.epoch}: ${last.loss.toFixed(6)} (min ${minLoss.toFixed(6)})`;
   }

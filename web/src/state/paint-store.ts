@@ -3,8 +3,8 @@
 // as the PaintStore contract (src/contracts.ts) has them. The page writes a
 // new volume's metadata here and reads the paint for training; the service
 // worker (src/sw.ts, through src/state/paint-route.ts) answers the viewer's
-// GET, PUT and DELETE of the files from it, the way MinIO answers the
-// Neuroglancer fork's writes in server mode. IndexedDB holds the bytes
+// GET, PUT and DELETE of the files from it, the way MinIO answers
+// Neuroglancer's writes in server mode. IndexedDB holds the bytes
 // (db.ts's "paint" store: both the page and the worker can open it, and it
 // outlives both); MemoryPaintStore stands in where there is none (tests, a
 // browser with storage blocked), and is the reference for the semantics.

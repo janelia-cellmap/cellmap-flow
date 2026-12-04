@@ -213,7 +213,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
   // model that offers the whole network has its tile sides with them
   // (full_training), which models.js and training-form.js show. And the
   // open dataset's levels' voxel sizes (raw_voxel_sizes, finest first, as
-  // the server answers them), which New Volume offers for a volume painted
+  // the server answers them), which Start painting offers for a volume painted
   // before any model (volume-grid.js).
   router.get("/api/finetune/models", async (_req, _params, ctx) => {
     const models = await Promise.all(ctx.infer.served().map(async (s) => {
@@ -438,7 +438,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
 
   // POST /api/finetune/submit: a job on the session's volume. Refused, in
   // the order the tab can act on, without a volume (needs_volume: the tab
-  // offers New Volume), with nothing painted, for a model not served,
+  // offers Start painting), with nothing painted, for a model not served,
   // without a dataset, with a loss that needs a server (the head's: the
   // whole network has its own), a model of several channels trained one at
   // a time without the channel picked, or a pick it cannot take
@@ -461,7 +461,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
     const volumeId = ctx.session.state.paintVolume;
     const volume = volumeId ? await readVolume(ctx.paint, volumeId) : null;
     if (!volume) {
-      return json(400, { success: false, error: "No annotation volume in this session: create one (New Volume) or resume one first.", needs_volume: true });
+      return json(400, { success: false, error: "No annotation volume in this session: create one (Start painting) or resume one first.", needs_volume: true });
     }
     const painted = (await paintedChunkIndices(ctx.paint, volume.id)).length;
     if (!painted) {
@@ -635,7 +635,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
 /** The volume's URLs as the Python answers them: `minio_url` names the
  * volume's zarr as the viewer reaches it, `neuroglancer_url` its
  * `annotation` group, which the paint layer reads and writes. Here both are
- * the paint route's, in the fork's `s3+http(s)://` scheme (paintLayerUrl),
+ * the paint route's, in Neuroglancer's `s3+http(s)://` scheme (paintLayerUrl),
  * which add-to-viewer takes back as it is. */
 function volumeUrls(id: string): { minio_url: string; neuroglancer_url: string } {
   const neuroglancer = paintLayerUrl(id, pageBase());
@@ -650,7 +650,7 @@ function volumeIdOf(value: unknown): string | null {
   return id && !id.includes("/") ? id : null;
 }
 
-/** `url` in the fork's s3+ scheme, as add_annotation_layer prefixes the
+/** `url` in Neuroglancer's s3+ scheme, as add_annotation_layer prefixes the
  * MinIO URL; one already in it (the paint route's) is kept. */
 function s3Url(url: string): string {
   return url.startsWith("s3+") ? url : `s3+${url}`;

@@ -455,7 +455,7 @@ export interface CreateVolume {
  * ``load_id`` names the import's progress. ``model_name``, the model
  * picked, is only asked for when the session has no volume yet, to lay a
  * new one on its grid; without one the new volume is painted before any
- * model, as New Volume makes one.
+ * model, as Start painting makes one.
  */
 export interface LoadCrops {
   yaml?: string;

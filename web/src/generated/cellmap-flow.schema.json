@@ -2179,7 +2179,7 @@
       "type": "object"
     },
     "LoadCrops": {
-      "description": "Crops imported into the session's annotation volume: ``yaml`` is the\nYAML's text or its path, ``output_path`` as for CreateVolume, and\n``load_id`` names the import's progress. ``model_name``, the model\npicked, is only asked for when the session has no volume yet, to lay a\nnew one on its grid; without one the new volume is painted before any\nmodel, as New Volume makes one.",
+      "description": "Crops imported into the session's annotation volume: ``yaml`` is the\nYAML's text or its path, ``output_path`` as for CreateVolume, and\n``load_id`` names the import's progress. ``model_name``, the model\npicked, is only asked for when the session has no volume yet, to lay a\nnew one on its grid; without one the new volume is painted before any\nmodel, as Start painting makes one.",
       "properties": {
         "yaml": {
           "default": null,

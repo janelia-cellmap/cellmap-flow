@@ -344,7 +344,7 @@ export function stateWithoutInfo(url: string, raw?: LayerSpec): NgState {
 }
 
 // ---------------------------------------------------------------------------
-// The paint layer: the annotation volume as the fork's writable segmentation
+// The paint layer: the annotation volume as Neuroglancer's writable segmentation
 // layer, as dashboard/routes/finetune/overlay.py's add_annotation_layer
 // builds it over MinIO (and selects it: viewer/index.ts selectLayer).
 // ---------------------------------------------------------------------------
@@ -362,19 +362,19 @@ export function paintLayerName(volumeId: string): string {
 }
 
 /** The keys the layer's draw tools are bound to (overlay.py's
- * ANNOTATION_TOOL_BINDINGS): the fork's brush and flood fill, from the
- * voxel_annotation module of google/neuroglancer#858, a single capital
- * letter each as Neuroglancer's tool bindings want. */
-export const PAINT_TOOL_BINDINGS: Readonly<Record<string, string>> = { A: "vox-brush", F: "vox-flood-fill" };
+ * ANNOTATION_TOOL_BINDINGS): Neuroglancer's brush and flood fill
+ * (src/voxel_editing/base.ts, merged as google/neuroglancer#858), a single
+ * capital letter each as Neuroglancer's tool bindings want. */
+export const PAINT_TOOL_BINDINGS: Readonly<Record<string, string>> = { A: "paintBrush", F: "floodFill" };
 
-/** The tab the layer's panel opens on: the fork's Draw tab, where the brush
- * and flood fill are (voxel_annotation/index.ts adds it to a layer with a
+/** The tab the layer's panel opens on: the Draw tab, where the brush and
+ * flood fill are (layer/voxel_editing/index.ts adds it to a layer with a
  * writable subsource). */
 export const PAINT_TAB = "Draw";
 
 /** The URL the viewer paints `volumeId` through: the page's paint route
  * (PAINT_ROUTE, which the service worker answers from the paint store) as
- * an S3-compatible endpoint, in the fork's `s3+http(s)://<host>/<path>`
+ * an S3-compatible endpoint, in Neuroglancer's `s3+http(s)://<host>/<path>`
  * scheme, whose provider reads and writes `http(s)://<host>/<path>/<key>`
  * unsigned, as the server's `s3+<MinIO url>/annotation` does against MinIO.
  * `pageBase` is the page's directory with its trailing slash
@@ -414,8 +414,8 @@ export function respelledPaintUrl(url: string): string | null {
 
 /** A layer's `source` with its paint-route URL respelled by
  * respelledPaintUrl, whichever of Neuroglancer's forms the source is in (a
- * string, {url, ...} with the rest kept, since `subsources` is where the
- * fork's `writingEnabled` lives, or an array of either, the first paint
+ * string, {url, ...} with the rest kept, since `subsources` is where
+ * Neuroglancer's `writingEnabled` lives, or an array of either, the first paint
  * source respelled and the others kept); null when no paint-route URL is
  * in it. */
 export function respelledPaintSource(source: unknown): unknown | null {
@@ -431,7 +431,7 @@ export function respelledPaintSource(source: unknown): unknown | null {
 /** The paint volume a layer's `source` paints into: the volume segment of
  * its paint-route URL, the refresh suffix dropped, whichever of
  * Neuroglancer's forms the source is in (the first paint source of an
- * array); null for any other layer. Only the fork's `s3+` scheme counts, the
+ * array); null for any other layer. Only Neuroglancer's `s3+` scheme counts, the
  * one paintLayerUrl writes, so a raw volume whose path happens to hold a
  * `paint` folder is not taken for one. For a shared link: the paint is in
  * the paint store of the browser that painted it, so a link's paint layer
@@ -443,11 +443,11 @@ export function paintVolumeOf(source: unknown): string | null {
 
 /** The writable segmentation layer on `url` for `volume`, as
  * add_annotation_layer builds it: the volume's `annotation` group as its
- * source, its default subsource writable (the fork paints into a subsource
+ * source, its default subsource writable (Neuroglancer paints into a subsource
  * whose `writingEnabled` is set, and shows the Draw tab for it) and the
  * bounds subsource on, the brush and flood fill bound to their keys, the
- * panel on the Draw tab. The fork's own settings (`brushSize` 3,
- * `brushShape` disk, `floodFillMaxVoxels` 10000, `paintValue` "1", which
+ * panel on the Draw tab. The layer's `voxelEditing` settings (`brushRadius`
+ * 3, `brushShape` disk, `floodFillMaxVoxels` 10000, `paintValue` "1", which
  * is background, the first label to paint) are left at their defaults, as
  * the server leaves them. */
 export function paintLayer(url: string, volume: PaintVolume): LayerSpec {

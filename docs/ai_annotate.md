@@ -6,7 +6,7 @@ The feature is **off until you turn it on** with a config file (see [Turning it 
 
 ## What it does
 
-With an annotation volume open in the Finetune tab (see [Create or Resume an Annotation Volume](finetuning.md#2-create-or-resume-an-annotation-volume)):
+With an annotation volume open in the Finetune tab (see [Start painting](finetuning.md#2-start-painting)):
 
 1. In the **AI annotate** panel, pick the structure to label (mitochondria, ER, nucleus, ...) and the model. The first time for a dataset, tick the box that acknowledges where the data goes. Untick it at any time to withdraw that: the next run asks again.
 2. Hover over the structure in the viewer and press **Shift+G**, or click **Annotate at view centre** to use the centre of the view instead.
@@ -16,7 +16,7 @@ With an annotation volume open in the Finetune tab (see [Create or Resume an Ann
    - **Accept** writes the mask into the annotation volume (see [Accept: fill or overwrite](#accept-fill-or-overwrite)).
    - **Reject** throws it away. Nothing is written.
    - **Resend** asks the model again with the same plane, optionally with an edited prompt (see [Editing the prompt](#editing-the-prompt)). Image models answer differently each time, so a second try is often better.
-6. **Undo** in the **Patch on screen** panel takes back an accepted mask, like any other fill there.
+6. **Undo** in the **Fill in this view** panel takes back an accepted mask, like any other fill there.
 
 Only one request can be in flight or waiting for review at a time: accept or reject the one you have before asking for another.
 
@@ -208,7 +208,7 @@ The Fileglancer app runs the same dashboard as a job on the cluster, as you, fro
 
 ## In the browser
 
-The browser mode ([janelia-cellmap.github.io/cellmap-flow/app](https://janelia-cellmap.github.io/cellmap-flow/app/); the docs' *In the browser* page) has the same panel, under **Patch on screen** in its Finetune tab, once an annotation volume is open. There is no server and no config file: the page itself reads the plane from the raw volume, sends it to the model, turns the answer into a mask, and writes an accepted mask into the paint volume the browser keeps. Hover and **Shift+G**, **Annotate at View Centre**, the review with its three images, **Resend**, **Accept** with **Overwrite existing labels**, **Reject** and the acknowledgement are as above, and so is **Undo** in the **Patch on screen** panel (up to 10 actions per volume, accepted annotations and the panel's seeds and fills alike, kept while the page is open).
+The browser mode ([janelia-cellmap.github.io/cellmap-flow/app](https://janelia-cellmap.github.io/cellmap-flow/app/); the docs' *In the browser* page) has the same panel, under **Fill in this view** in its Finetune tab, once an annotation volume is open. There is no server and no config file: the page itself reads the plane from the raw volume, sends it to the model, turns the answer into a mask, and writes an accepted mask into the paint volume the browser keeps. Hover and **Shift+G**, **Annotate at View Centre**, the review with its three images, **Resend**, **Accept** with **Overwrite existing labels**, **Reject** and the acknowledgement are as above, and so is **Undo** in the **Fill in this view** panel (up to 10 actions per volume, accepted annotations and the panel's seeds and fills alike, kept while the page is open).
 
 Three providers, picked in the panel:
 
@@ -290,7 +290,7 @@ Vertex AI uses the login from `gcloud auth application-default login` and needs 
 
 Each object the model paints gets an id of its own. An object that overlaps one already labelled in the plane directly before or after keeps that object's id, so an object annotated plane by plane stays one object; a new object never reuses an id from those planes.
 
-Both can be undone with **Undo** in the **Patch on screen** panel, which restores the plane as it was before the Accept. The panel reports how many voxels were labelled foreground and background, and, when overwriting, how many already-labelled voxels changed.
+Both can be undone with **Undo** in the **Fill in this view** panel, which restores the plane as it was before the Accept. The panel reports how many voxels were labelled foreground and background, and, when overwriting, how many already-labelled voxels changed.
 
 ## Editing the prompt
 

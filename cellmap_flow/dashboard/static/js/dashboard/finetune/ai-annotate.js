@@ -46,7 +46,7 @@ function pngUrl(base64) {
     : null;
 }
 
-// log: the Annotation Crops panel's log.
+// log: the Finetune tab's log.
 export function initAiAnnotate({ log }) {
   const panel = document.getElementById("aiAnnotatePanel");
   const summaryStatus = document.getElementById("aiAnnotateSummaryStatus");

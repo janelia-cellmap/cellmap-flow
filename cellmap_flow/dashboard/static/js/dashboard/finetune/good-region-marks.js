@@ -9,7 +9,7 @@
 import { setBusy } from "../../lib/dom.js";
 import { getAnswer, offerNewVolume, postAnswer } from "./requests.js";
 
-// log: the Annotation Crops panel's log.
+// log: the Finetune tab's log.
 export function initGoodRegionMarks({ log }) {
   const markGoodRegionBtn = document.getElementById("markGoodRegionBtn");
   const goodRegionCount = document.getElementById("goodRegionCount");
