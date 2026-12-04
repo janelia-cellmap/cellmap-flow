@@ -20,14 +20,16 @@ OK = "✓"
 FAIL = "✗"
 WARN = "!"
 
-# Distinctive string from the Draw tab's controls
-# (src/layer/voxel_editing/controls.ts). Neuroglancer's releases up to 2.41.2,
-# the newest on PyPI, do not ship it, so its presence in the bundled client is
-# a reliable marker that the painting tools -- and the S3 kvstore write
-# support they depend on -- are actually built into the installed package.
-# Checking the version number would not work: the commit pinned below still
-# carries the last release's version string.
-NEUROGLANCER_PAINT_MARKER = "Paint Value"
+# The brush tool's id in google/neuroglancer's client (src/ui/voxel_annotations.ts
+# registers it; the paint layer binds A to it). Neuroglancer's releases up to
+# 2.41.2, the newest on PyPI, do not have it, and the briossant/neuroglancer
+# fork this project pinned before has the tool under another id ("vox-brush"),
+# which the paint layer's bindings no longer name: so its presence in the
+# bundled client says that the painting tools -- and the S3 kvstore write
+# support they depend on -- are built into the installed package, and are the
+# ones the keys are bound to. Checking the version number would not work: the
+# commit pinned below still carries the last release's version string.
+NEUROGLANCER_PAINT_MARKER = '"paintBrush"'
 
 # The google/neuroglancer commit pixi installs (pixi.toml, the finetune
 # feature's pypi-dependencies), from after the voxel-editing tools were merged
