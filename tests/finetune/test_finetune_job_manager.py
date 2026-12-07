@@ -265,7 +265,8 @@ def test_a_completed_job_takes_the_trainers_name_and_yaml(monitored, tmp_path, y
                      + "TRAINING_ITERATION_COMPLETE: m_2\n"], final="COMPLETED")
     assert run.job.status.value == run.metadata["status"] == "COMPLETED"
     assert run.job.finetuned_model_name == run.metadata["finetuned_model_name"] == "m_2"
-    assert (run.job.model_yaml_path, run.metadata["model_yaml_path"]) == (Path(yaml_2) if yaml_2 else None, yaml_2)
+    assert (run.job.model_yaml_path, run.metadata["model_yaml_path"]) == (
+        Path(yaml_2) if yaml_2 else None, str(Path(yaml_2)) if yaml_2 else None)
     assert not (tmp_path / "models").exists(), "no YAML of its own"
 
 

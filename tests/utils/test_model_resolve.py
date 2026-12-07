@@ -3,6 +3,7 @@ to, and the dashboard's route. Hugging Face and the zoo are fakes: a test
 that reaches for the network fails."""
 
 import json
+import os
 import shutil
 import zipfile
 
@@ -132,9 +133,13 @@ def test_each_kind_of_reference_resolves_to_its_model_type(tmp_path, online, ref
     is the folder the models on disk are in."""
     _models_on_disk(tmp_path)
     online.hf.update(HUB)
-    resolved = resolve(ref.format(tmp=tmp_path))
-    expected = json.loads(json.dumps(expected).replace("{tmp}", json.dumps(str(tmp_path))[1:-1]))
-    assert [resolved.type, resolved.params, resolved.name, resolved.needs] == expected
+    # A path under {tmp} is written with the separators of the machine it is on.
+    on_disk = "{tmp}" in ref
+    resolved = resolve(ref.format(tmp=tmp_path).replace("/", os.sep) if on_disk else ref)
+    kind, params, name, needs = expected
+    if on_disk:
+        params = {key: os.path.normpath(value.format(tmp=tmp_path)) for key, value in params.items()}
+    assert [resolved.type, resolved.params, resolved.name, resolved.needs] == [kind, params, name, list(needs)]
 
 
 def test_the_route_answers_with_the_resolved_model(dashboard):

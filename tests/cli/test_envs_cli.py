@@ -48,7 +48,7 @@ def setup(tmp_path, monkeypatch):
     (tmp_path / ".pixi" / "envs" / "dacapo" / "conda-meta" / "pixi").write_text("{}")
     make_python(tmp_path / "conda")
     aliases = tmp_path / "envs.yaml"
-    aliases.write_text(f"mine: {tmp_path}/conda\n")
+    aliases.write_text(f"mine: {tmp_path / 'conda'}\n")
     monkeypatch.setenv("CELLMAP_FLOW_PIXI_MANIFEST", str(manifest))
     monkeypatch.setenv("CELLMAP_FLOW_ENVS_FILE", str(aliases))
     monkeypatch.setenv("PIXI_EXE", "/opt/pixi")
@@ -85,9 +85,9 @@ def test_list_says_where_each_is_and_which_types_default_to_it(setup):
     root = setup.root
     # The real cellpose type defaults to cellpose4 too.
     assert rows["cellpose4"] == ["cellpose4", "pixi", "no", "no", "cellpose,", "cellpose-test",
-                                 f"{root}/.pixi/envs/cellpose4"]
-    assert rows["dacapo"] == ["dacapo", "pixi", "yes", "yes", "-", f"{root}/.pixi/envs/dacapo"]
-    assert rows["mine"] == ["mine", "alias", "yes", "unchecked", "-", f"{root}/conda"]
+                                 str(root / ".pixi" / "envs" / "cellpose4")]
+    assert rows["dacapo"] == ["dacapo", "pixi", "yes", "yes", "-", str(root / ".pixi" / "envs" / "dacapo")]
+    assert rows["mine"] == ["mine", "alias", "yes", "unchecked", "-", str(root / "conda")]
     assert rows["nowhere"] == ["nowhere", "missing", "-", "-", "nowhere-test", "-"]
     assert "Decided per model:\n" in result.output and "  per-model-test: fly for a raw checkpoint\n" in result.output
 

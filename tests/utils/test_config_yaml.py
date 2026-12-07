@@ -77,7 +77,7 @@ def test_one_rule_for_data_path_and_scale(tmp_path, caplog):
     with caplog.at_level(logging.WARNING):
         assert resolve_data_path(f"{group}/s3", "s0") == f"{group}/s3"
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
-    assert resolve_data_path(group, "s3") == resolve_data_path(group + "/", "/s3") == os.path.join(group, "s3")
+    assert resolve_data_path(group, "s3") == resolve_data_path(group + "/", "/s3") == group.replace(os.sep, "/") + "/s3"
     assert resolve_data_path(str(v3), "s0") == str(v3 / "s0")
     assert resolve_data_path(str(v3 / "s0"), "s0") == str(v3 / "s0")
     assert resolve_data_path(group, None) == group

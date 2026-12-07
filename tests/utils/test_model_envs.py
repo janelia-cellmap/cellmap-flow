@@ -10,6 +10,7 @@ shell line, with no single quote in it (jobs.spec.shell_join).
 import contextlib
 import gc
 import json
+import os
 import shlex
 import textwrap
 
@@ -203,5 +204,5 @@ def test_an_alias_is_a_directory_env_by_name_and_wins_over_pixi(manifest, venv, 
     for model in (explicit, defaulted):
         assert launch.server_argv(model, "/d")[:5] == [envs.env_python(venv), "-P", "-m", "cellmap_flow.cli.main",
                                                        "serve"]
-    assert envs.lib_dir("cellpose4") == f"{venv}/lib" and envs.finetune_problem("cellpose4") is None
+    assert envs.lib_dir("cellpose4") == os.path.join(venv, "lib") and envs.finetune_problem("cellpose4") is None
     assert not caplog.records, "an alias is installed already"
