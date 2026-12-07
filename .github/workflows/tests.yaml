@@ -183,9 +183,10 @@ jobs:
         run: >
           pixi run --frozen -e test python -m pip install --no-deps
           "worldarray @ git+https://github.com/JaneliaSciComp/worldarray@v0.10.3"
+      # --no-install with it: pixi run would put the lockfile's worldarray back.
       - name: Test
         run: >
-          pixi run --frozen -e test python -m pytest -n auto
+          pixi run --frozen --no-install -e test python -m pytest -n auto
           -m "not gpu and not lsf and not minio and not network"
 
   web:
