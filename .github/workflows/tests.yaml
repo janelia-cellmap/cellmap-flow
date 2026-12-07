@@ -177,6 +177,12 @@ jobs:
           restore-keys: pixi-windows-
       - name: Install the test environment
         run: pixi install --locked -e test
+      # TEMPORARY, until worldarray 0.10.3 is on PyPI and the lockfile pins it:
+      # it is the first that reads a Windows path.
+      - name: worldarray 0.10.3 from its tag
+        run: >
+          pixi run --frozen -e test python -m pip install --no-deps
+          "worldarray @ git+https://github.com/JaneliaSciComp/worldarray@v0.10.3"
       - name: Test
         run: >
           pixi run --frozen -e test python -m pytest -n auto
