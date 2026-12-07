@@ -285,9 +285,13 @@ def _expanded(ref: str) -> str:
     return os.path.abspath(os.path.expanduser(ref))
 
 
+# As Windows writes a path: from a drive (D:\\models, D:/models) or relative with backslashes.
+_WINDOWS_PATH = re.compile(r"[A-Za-z]:[\\/]|\.{0,2}\\")
+
+
 def _looks_like_path(ref: str) -> bool:
     """Whether ``ref`` is written as a path, so that its absence is worth saying."""
-    return ref.startswith(("/", "./", "../", "~")) or (
+    return ref.startswith(("/", "./", "../", "~")) or (os.name == "nt" and _WINDOWS_PATH.match(ref)) or (
         "://" not in ref and ref.lower().endswith((".py", ".ts", ".pt", ".zip", ".yaml", ".yml", ".onnx"))
     )
 
@@ -302,7 +306,7 @@ def _local_path(ref: str, request: _Request) -> Optional[Resolved]:
 
 
 def _folder(path: str, request: _Request) -> Resolved:
-    folder = os.path.basename(path.rstrip("/"))
+    folder = os.path.basename(os.path.normpath(path))
     if os.path.isfile(os.path.join(path, EXPORT_METADATA)):
         if not os.path.isfile(os.path.join(path, EXPORT_MODEL)):
             raise ValueError(
@@ -457,7 +461,7 @@ def _bioimage(model: str, name: str, how: str, request: _Request, notes=(), list
 
 def _bioimage_name(source: str) -> str:
     """A model name from a bioimage.io source: its nickname, record or folder, not "files" or "1.2"."""
-    parts = [p for p in re.split(r"[/:]", source) if p]
+    parts = [p for p in re.split(r"[/\\:]", source) if p]  # a backslash: a path on Windows
     for part in reversed(parts):
         stem = part
         for suffix in (*_RDF_SUFFIXES, ".zip", ".yaml"):

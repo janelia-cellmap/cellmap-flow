@@ -85,6 +85,7 @@ def resolve_data_path(data_path: str, scale: Optional[str]) -> str:
     scale = str(scale).strip("/")
     # A path on a Windows disk may be written with backslashes; a URL never is.
     as_posix = str(data_path).replace(os.sep, "/").rstrip("/")
+    is_url = "://" in as_posix
     if _node_kind(data_path) == "array":
         tail = as_posix
         if tail != scale and not tail.endswith("/" + scale):
@@ -93,8 +94,8 @@ def resolve_data_path(data_path: str, scale: Optional[str]) -> str:
                 f"scale {scale!r}, which names a different level, is ignored"
             )
         return data_path
-    # Not os.path.join, which on Windows would put a backslash into a URL.
-    return f"{as_posix}/{scale}"
+    # os.path.join for a path on disk alone: on Windows it would put a backslash into a URL.
+    return f"{as_posix}/{scale}" if is_url else os.path.join(os.path.normpath(data_path), scale)
 
 
 def load_config(path: str) -> Dict[str, Any]:

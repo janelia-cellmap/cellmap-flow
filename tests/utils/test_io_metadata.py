@@ -357,7 +357,7 @@ def test_a_precomputed_volumes_levels_are_its_scales(write_array):
     """Named by their keys and opened at ``volume/<key>``; cellmap-flow's
     ``…/s<N>`` opens scale N, and belongs to the whole volume."""
     volume = write_array("precomputed", np.zeros((8,) * 3, np.uint8), {"resolution": [8] * 3}, scales=2)
-    location = volume[len("precomputed://"):]
+    location = volume[len("precomputed://"):].replace(os.sep, "/")  # as worldarray writes a path
     pyramid = wa.open_pyramid(volume)
     assert pyramid.names == ["8_8_8", "16_16_16"]
     assert [(meta.path, meta.voxel_size) for meta in pyramid.metas()] == [
