@@ -205,7 +205,7 @@ browser that picked the folder.
 
 ## Running the models over a region
 
-The **Save predictions** tab (browser mode only, `src/run-region/`) runs the served models
+The **Export** tab (browser mode only, `src/run-region/`) runs the served models
 over a region and saves their predictions as OME-Zarr in a folder on your
 machine. The docs' [browser page](https://janelia-cellmap.github.io/cellmap-flow/browser.html#running-the-models-over-a-region)
 says how to use it, and `ARCHITECTURE.md` ("Run on a region") how it works.

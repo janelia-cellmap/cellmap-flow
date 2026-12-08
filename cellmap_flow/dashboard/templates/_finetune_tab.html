@@ -81,7 +81,7 @@
     <div class="brush-tools mt-2">
       <label for="brushValue" class="mb-0" title="Which object the Object button paints. Most models read every object as the structure, so 2 is all they need. A model that tells objects apart (affinities, Cellpose) needs an id for each: two objects that touch need two ids.">Object id</label>
       <input type="number" class="form-control form-control-sm" id="brushValue" min="2" step="1" value="2" inputmode="numeric"
-             title="The object the Object button paints: 2 is the first. Step up for a separate object, back down to go on with one painted before.">
+             title="The object the Object button paints. Objects are numbered from 2 (1 is background, 0 unpainted): 2 is the first. Step up for a separate object, back down to go on with one painted before, or point at one in the viewer and press Shift+P.">
       <span class="text-muted small" title="Most models read every object as the structure: leave it at 2. Affinities and Cellpose models need an id for each object.">one per object</span>
     </div>
     {# The brush itself, as the layer's Draw tab has it: the tool, its shape
@@ -114,7 +114,7 @@
       </div>
     </div>
     <div class="form-text d-block mt-1" id="brushStatus"></div>
-    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill region</em>, under Tool, fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill. What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
+    <div class="form-text text-muted d-block">Ctrl+drag in the viewer paints. Ctrl+Shift+drag erases. <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Fill region</em>, under Tool, fills an enclosed region on a Ctrl+click (with the brush, Ctrl+right-click does). The buttons use Neuroglancer's own tools and keys, which work as before: Shift+A is the brush, Shift+F the fill, and Shift+P with the pointer on a painted voxel picks that voxel's value to paint with (it shows in <em>Object id</em>). What you leave unpainted is ignored in training, so a few strokes of object and of background are enough to start. Brush size, undo and the other tools are on the layer's <em>Draw</em> tab in the viewer. If the brush stops painting (the viewer redraws its layers when a model is added), click the button again.</span></details></div>
   </div>
 
   {# Under the brush, in the order they are reached for: the shortcuts for

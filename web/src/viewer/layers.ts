@@ -381,7 +381,7 @@ export function paintLayerName(volumeId: string): string {
  * ANNOTATION_TOOL_BINDINGS): Neuroglancer's brush and flood fill
  * (src/voxel_editing/base.ts, merged as google/neuroglancer#858), a single
  * capital letter each as Neuroglancer's tool bindings want. */
-export const PAINT_TOOL_BINDINGS: Readonly<Record<string, string>> = { A: "paintBrush", F: "floodFill" };
+export const PAINT_TOOL_BINDINGS: Readonly<Record<string, string>> = { A: "paintBrush", F: "floodFill", P: "pickPaintValue" };
 
 /** The tab the layer's panel opens on: the Draw tab, where the brush and
  * flood fill are (layer/voxel_editing/index.ts adds it to a layer with a

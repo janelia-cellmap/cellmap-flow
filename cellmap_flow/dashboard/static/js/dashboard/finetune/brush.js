@@ -169,8 +169,13 @@ export function initBrush({ log }) {
   }
   id.addEventListener("change", () => {
     const typed = Number(id.value);
-    if (Number.isInteger(typed) && typed >= OBJECT) paint(typed);
-    else id.value = String(objectId);
+    if (Number.isInteger(typed) && typed >= OBJECT) {
+      paint(typed);
+      return;
+    }
+    // Said, not just put back: 1 typed for "the first object" did nothing.
+    id.value = String(objectId);
+    status.textContent = `Objects are numbered from ${OBJECT}: ${BACKGROUND} is background (the Background button) and ${ERASE} erases. Object id stays ${objectId}.`;
   });
   size.addEventListener("input", () => {
     sizeValue.textContent = size.value;
@@ -186,18 +191,23 @@ export function initBrush({ log }) {
   // paints. And a brush the viewer dropped (it does when its layers are
   // rebuilt: a layer added, a model served) stops showing as armed, so the
   // lit button never says "painting" when a Ctrl+drag would not paint.
+  // And a value picked in the viewer (Shift+P on a painted voxel, the
+  // layer's Value Picker) shows here as what the brush paints.
+  let shownValue = null;
   setInterval(async () => {
-    // Shown and not lit: nothing the viewer could say changes the strip.
-    if (document.hidden || (!row.hidden && !lit)) return;
+    if (document.hidden) return;
     const answer = await sendBrush({ wait: 0 });
     if (!answer.ok) return;
+    const value = Number(answer.value);
     // null: no paint tool is active (a bridge from before `armed` says nothing).
-    if (row.hidden || answer.armed === null) {
-      lit = false;
-      show(Number(answer.value), false);
+    const dropped = lit && answer.armed === null;
+    if (row.hidden || dropped || (shownValue !== null && value !== shownValue)) {
+      if (row.hidden || dropped) lit = false;
+      show(value, lit);
       showBrush(answer);
     }
-  }, 3000);
+    shownValue = value;
+  }, 1500);
 
   return {
     start: (layerName) => {

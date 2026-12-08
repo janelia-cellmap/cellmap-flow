@@ -52,7 +52,7 @@ like a finetuned model (below), and nothing is uploaded.
 
 It is the same dashboard as the server's: the same Models and Processing
 tabs, the same normalizers and postprocessing steps, a Finetune
-tab that paints and trains in the browser, and a Save predictions tab of
+tab that paints and trains in the browser, and an Export tab of
 its own that saves the predictions over a region to a folder (both below). What is missing
 is what a browser cannot do: models that are not ONNX exports (PyTorch,
 TensorFlow, DaCapo, BioImage.io, Cellpose), crops imported from disk,

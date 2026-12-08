@@ -122,7 +122,7 @@ def test_the_layer_a_volume_is_painted_in_comes_selected_with_the_draw_tools_bou
     assert (state.selected_layer.layer, state.selected_layer.visible) == (layer, True)
     bindings = state.layers[layer].to_json()["toolBindings"]
     assert {key: tool if isinstance(tool, str) else tool["type"] for key, tool in bindings.items()} == {
-        "A": "paintBrush", "F": "floodFill"}
+        "A": "paintBrush", "F": "floodFill", "P": "pickPaintValue"}
 
 
 def test_a_painted_session_resumes_elsewhere_with_its_strokes(world):

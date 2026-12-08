@@ -53,12 +53,17 @@ _last_annotated_regions = None
 #
 # Tool ids are neuroglancer's voxel-editing tools (src/voxel_editing/base.ts,
 # merged upstream as google/neuroglancer#858; its python side registers them,
-# PaintBrushTool and FloodFillTool in viewer_state.py). The keys must be a
+# PaintBrushTool and FloodFillTool in viewer_state.py). pickPaintValue is its
+# Value Picker: Shift+P with the pointer on a painted voxel makes that
+# voxel's value the paint value. It acts where the pointer is when it is
+# started, so the Draw tab's button for it, clicked with the pointer on the
+# panel, picks nothing: it needs a key. The keys must be a
 # single capital letter -- anything else is rejected, see TOOL_KEY_PATTERN in
 # src/ui/tool.ts.
 ANNOTATION_TOOL_BINDINGS = {
     "A": "paintBrush",
     "F": "floodFill",
+    "P": "pickPaintValue",
 }
 
 
