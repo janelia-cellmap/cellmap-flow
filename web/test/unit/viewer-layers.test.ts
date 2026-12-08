@@ -116,7 +116,7 @@ describe("rawChannelShown", () => {
 });
 
 describe("rawLayer (layers.raw_layer)", () => {
-  it("is an image layer named data over the zarr, with the raw shader for the dtype", () => {
+  it("is an image layer named for its dataset over the zarr, with the raw shader for the dtype", () => {
     // named for its dataset: the .zarr, .n5 or .precomputed folder, else the last part
     expect(rawLayerName("s3://bucket/jrc_jurkat-1/jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8")).toBe("jrc_jurkat-1 raw");
     expect(rawLayerName("/nrs/data/x.n5/em/")).toBe("x raw");

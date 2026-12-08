@@ -60,7 +60,7 @@ def _config(tmp_path, models=None, extra_layers=None, **settings):
 @pytest.mark.parametrize("models, extra_layers, message", [
     pytest.param({"m": {"type": "nope"}}, None, "'nope'", id="unknown-type"),
     pytest.param({"m": {"type": "cellmap", "config_folder": "/no/such/folder"}}, None, "'m'", id="missing-model-folder"),
-    pytest.param({}, [{"name": "data", "path": "/x.zarr"}], "extra_layers", id="extra-layer-named-data"),
+    pytest.param({}, [{"name": "raw", "path": "/x.zarr"}], "extra_layers", id="extra-layer-named-as-the-raw"),
 ])
 def test_a_bad_config_is_reported_and_exits_non_zero(tmp_path, models, extra_layers, message):
     """The YAML loader called sys.exit(1); now the CLI turns ConfigError into a clean exit."""

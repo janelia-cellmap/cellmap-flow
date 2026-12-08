@@ -58,7 +58,6 @@ function paintLayer(viewer, name) {
 
 /** Whether `confirm` (see `brush`) answers the write question for `layer`. */
 function confirmed(viewer, layer, confirm) {
-  if (confirm === true) return true;
   if (!Array.isArray(confirm)) return false;
   const managed = [...viewer.layerManager.managedLayers].find((each) => each.layer === layer);
   return Boolean(managed) && confirm.includes(managed.name);
@@ -135,7 +134,7 @@ function pickOnNextPress(viewer, key, rearm) {
  *   so that the first stroke paints: the names of the layers the dashboard
  *   itself made for painting, and the layer is answered for only if it is
  *   one of them (a layer made writable by hand, or one of a pasted state,
- *   keeps Neuroglancer's question); true answers for whichever it is;
+ *   keeps Neuroglancer's question);
  * - `radius`: the brush's radius, in voxels;
  * - `shape`: the brush's shape, "disk" (in the slice on screen) or "sphere";
  * - `maxFill`: the most voxels one flood fill may fill;

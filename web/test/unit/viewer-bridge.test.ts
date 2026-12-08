@@ -45,11 +45,11 @@ it("sets the value, answers the write question and arms the brush, and a second 
   const { layer, context } = paintLayer();
   const viewer = viewerWith({ annotation_v: layer });
 
-  expect(await brush(() => viewer, { layer: "annotation_v", value: 2, arm: "A", confirm: true })).toEqual({ ok: true, value: "2", radius: 3, shape: "disk", maxFill: 10000, armed: "A" });
+  expect(await brush(() => viewer, { layer: "annotation_v", value: 2, arm: "A", confirm: ["annotation_v"] })).toEqual({ ok: true, value: "2", radius: 3, shape: "disk", maxFill: 10000, armed: "A" });
   expect(context.hasUserConfirmedWriting).toBe(true);
   expect(viewer.globalToolBinder.activeTool_).toBeDefined();
 
-  expect(await brush(() => viewer, { value: 1, arm: "A", confirm: true })).toEqual({ ok: true, value: "1", radius: 3, shape: "disk", maxFill: 10000, armed: "A" });
+  expect(await brush(() => viewer, { value: 1, arm: "A", confirm: ["annotation_v"] })).toEqual({ ok: true, value: "1", radius: 3, shape: "disk", maxFill: 10000, armed: "A" });
   expect(viewer.globalToolBinder.activeTool_).toBeDefined();  // not toggled off
   expect(viewer.activations).toBe(1);
 });
