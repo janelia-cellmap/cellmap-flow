@@ -80,18 +80,6 @@
       color: var(--text-primary);
     }
 
-    .action-btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .action-btn.primary:hover {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
-      color: #fff;
-    }
-
     .content {
       display: flex;
       flex: 1;
@@ -303,7 +291,7 @@
       </button>
       {# server-only: the browser mode (web/) hides what only a server can
          serve; the class does nothing in the Flask dashboard. #}
-      <a class="action-btn primary server-only" href="/pipeline-builder" role="button">
+      <a class="action-btn server-only" href="/pipeline-builder" role="button">
         Pipeline Builder
       </a>
       <a class="action-btn" href="/api/export-config" download title="Download the current models/normalization/postprocessing/queue config as a reloadable YAML">
