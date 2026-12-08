@@ -1,5 +1,6 @@
-// What the brush paints, chosen in the dashboard: Object (the id in the
-// Object id field), Background, Erase. Each button sets the paint layer's
+// What the brush paints, chosen in the dashboard: Object (the last id of 2
+// or more in the Paint value field), Background, Erase; or any value typed
+// in that field, 1 and 0 being Background and Erase. Each button sets the paint layer's
 // value and arms the brush in the viewer, so painting is a click here and a Ctrl+drag there, with no paint
 // value to remember, no key, and no "write to this source?" to answer.
 //
@@ -15,6 +16,8 @@ import { BRIDGE_ANSWER, BRIDGE_COMMAND, BRIDGE_WAIT_MS, brush } from "../../lib/
  * PAINT_TOOL_BINDINGS). The buttons arm Neuroglancer's own tools by them,
  * as Shift+A and Shift+F do; nothing is bound twice. */
 const TOOL_KEYS = { brush: "A", fill: "F" };
+/** The key the Value Picker is bound to on a paint layer (the same lists). */
+const PICK_KEY = "P";
 /** The label scheme: 0 is unpainted (painting it erases), 1 is background,
  * 2 and up are objects, an id each. */
 const ERASE = 0;
@@ -87,7 +90,7 @@ export function initBrush({ log }) {
   };
   // Tool: "disk" or "sphere" (the brush, in that shape) or "fill".
   const toolSelect = document.getElementById("brushTool");
-  // The object the Object button paints, which the Object id field shows.
+  // The object the Object button paints: the last one the Paint value field held.
   let objectId = OBJECT;
   // What the buttons set last: the tool they arm, and what it paints.
   let tool = "brush";
@@ -112,12 +115,16 @@ export function initBrush({ log }) {
     if (Number.isFinite(answer.maxFill)) maxFill.value = String(answer.maxFill);
   }
 
+  // The paint value the strip shows, null before the viewer has said one.
+  let shownValue = null;
   function show(value, armed) {
     row.hidden = false;
+    shownValue = value;
     const kind = value === ERASE ? "erase" : value === BACKGROUND ? "background" : "object";
     for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
     if (value >= OBJECT) objectId = value;
-    id.value = String(objectId);
+    // What the brush paints now: 1 under Background, 0 under Erase.
+    id.value = String(value);
     const what = value === BACKGROUND ? "background" : value === OBJECT ? "object" : `object ${value}`;
     if (!armed) status.textContent = "Click Object or Background, then Ctrl+drag in the viewer.";
     else if (value === ERASE) status.textContent = tool === "fill" ? "Ctrl+click clears the region." : "The brush erases.";
@@ -169,19 +176,26 @@ export function initBrush({ log }) {
   }
   id.addEventListener("change", () => {
     const typed = Number(id.value);
-    if (Number.isInteger(typed) && typed >= OBJECT) {
-      paint(typed);
-      return;
-    }
-    // Said, not just put back: 1 typed for "the first object" did nothing.
-    id.value = String(objectId);
-    status.textContent = `Objects are numbered from ${OBJECT}: ${BACKGROUND} is background (the Background button) and ${ERASE} erases. Object id stays ${objectId}.`;
+    // 1 and 0 too, as the Background and Erase buttons set them: typed
+    // here, there is no going back and forth between the field and a button.
+    if (id.value.trim() !== "" && Number.isInteger(typed) && typed >= ERASE) paint(typed);
+    else id.value = String(shownValue ?? objectId);
   });
   size.addEventListener("input", () => {
     sizeValue.textContent = size.value;
   });
   size.addEventListener("change", () => tell({ radius: Number(size.value) }));
   maxFill.addEventListener("change", () => tell({ maxFill: Number(maxFill.value) }));
+  // Pick: the next click in the viewer takes its voxel's value, which the
+  // strip then shows as the viewer reports it (the interval below).
+  document.getElementById("brushPickBtn").addEventListener("click", async () => {
+    const answer = await sendBrush({ pick: PICK_KEY, wait: 0 });
+    if (answer.ok) status.textContent = "Click a painted voxel in the viewer: the brush will paint its value.";
+    else {
+      status.textContent = `Nothing to pick from: ${answer.error}.`;
+      log.add(`Brush: ${answer.error}`);
+    }
+  });
   document.getElementById("brushUndoBtn").addEventListener("click", () => tell({ action: "undo" }));
   document.getElementById("brushRedoBtn").addEventListener("click", () => tell({ action: "redo" }));
 
@@ -193,20 +207,20 @@ export function initBrush({ log }) {
   // lit button never says "painting" when a Ctrl+drag would not paint.
   // And a value picked in the viewer (Shift+P on a painted voxel, the
   // layer's Value Picker) shows here as what the brush paints.
-  let shownValue = null;
   setInterval(async () => {
     if (document.hidden) return;
     const answer = await sendBrush({ wait: 0 });
     if (!answer.ok) return;
     const value = Number(answer.value);
-    // null: no paint tool is active (a bridge from before `armed` says nothing).
-    const dropped = lit && answer.armed === null;
-    if (row.hidden || dropped || (shownValue !== null && value !== shownValue)) {
-      if (row.hidden || dropped) lit = false;
+    // Whether a paint tool is active, as the viewer says: null is none (the
+    // brush dropped), a key is one (armed there with Shift+A, or again after
+    // a pick). A bridge from before `armed` says nothing, and changes nothing.
+    const armed = answer.armed === undefined ? lit : answer.armed !== null;
+    if (row.hidden || armed !== lit || (shownValue !== null && value !== shownValue)) {
+      lit = row.hidden ? false : armed;
       show(value, lit);
       showBrush(answer);
     }
-    shownValue = value;
   }, 1500);
 
   return {

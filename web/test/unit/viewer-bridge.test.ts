@@ -82,3 +82,25 @@ it("sets the brush's size and shape and takes the last edit back, arming nothing
   await brush(() => viewer, { action: "undo", wait: 0 });
   expect([context.undone, viewer.activations, context.hasUserConfirmedWriting]).toEqual([1, 0, false]);
 });
+
+it("picks on the next press in the viewer, then arms the brush again", async () => {
+  const { layer } = paintLayer();
+  const viewer = viewerWith({ annotation_v: layer });
+  const pickTool = {};
+  const get = viewer.globalToolBinder.get;
+  viewer.globalToolBinder.get = (key: string) => (key === "P" ? pickTool : get(key));
+  const listeners: Record<string, () => void> = {};
+  const display = { container: { addEventListener: (type: string, fn: () => void) => { listeners[type] = fn; }, removeEventListener: (type: string) => { delete listeners[type]; } } };
+  Object.assign(viewer, { display });
+  await brush(() => viewer, { arm: "A" });
+  const picked: (object | undefined)[] = [];
+  const activate = viewer.activateTool.bind(viewer);
+  viewer.activateTool = (key: string) => { activate(key); picked.push(viewer.globalToolBinder.activeTool_?.tool); };
+
+  expect((await brush(() => viewer, { pick: "P", wait: 0 })).ok).toBe(true);
+  expect(picked).toEqual([]);  // nothing until the press: the picker acts where the pointer is
+  listeners.pointerdown();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(picked).toEqual([pickTool, viewer.globalToolBinder.get("A")]);
+  expect(listeners.pointerdown).toBeUndefined();
+});

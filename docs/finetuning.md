@@ -96,7 +96,7 @@ What the brush paints is chosen with the buttons of the brush strip:
 - **Background**: what is not the structure. The model needs both, and a few strokes of each are enough to start.
 - **Erase**: takes paint away.
 
-Under them, **Object id** is which object *Object* paints. Most models read every object as the structure, so leave it at 2. A model that tells objects apart (affinities, Cellpose) needs an id for each object, and two objects that touch need two ids: step the field up for a separate object, and back to an id to go on with an object painted before.
+Under them, **Paint value** is what the brush paints: 0 erases, 1 is background, and 2 and up are objects, the last of which *Object* paints. Most models read every object as the structure, so leave it at 2. A model that tells objects apart (affinities, Cellpose) needs an id for each object, and two objects that touch need two ids: step the field up for a separate object, and back to an id to go on with an object painted before.
 
 Then the brush itself: its **Tool** (*Brush: disk* paints in the slice on screen, *Brush: sphere* through the slices around it too, *Fill region* fills on a Ctrl+click), its **Size** (the radius in voxels; for *Fill region*, **Max voxels**, the most one fill may fill), and **Undo** and **Redo**. A button stays lit while its tool is armed in the viewer: when the viewer drops the brush (it does when a layer is added), the button goes out, and a click arms it again.
 
@@ -116,7 +116,7 @@ The buttons are a shortcut to what the layer's **Draw** tab in the viewer has, a
 ### How the labels are read
 
 - A model with one target (a semantic model) reads **1** as background and every id from **2** up as the structure.
-- For **affinities models**, paint each object with its own id (step *Object id* up for each). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
+- For **affinities models**, paint each object with its own id (step *Paint value* up for each). The finetuning pipeline converts these instance ids into affinity targets using the offsets defined in the model script.
 - For **Cellpose models**, paint each cell (or mitochondrion, nucleus...) with its own id, whole within the slice you paint it in, and background too. The pipeline turns them into the flows Cellpose predicts (see [Cellpose models](#cellpose-models)).
 - **0**, unpainted, is excluded from the loss during training.
 

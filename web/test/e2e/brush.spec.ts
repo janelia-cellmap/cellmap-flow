@@ -80,9 +80,26 @@ test.describe("painting with Neuroglancer's brush", () => {
     await expect(page.locator("#brushStatus")).toHaveText("The brush paints object 7.");
     await stroke(80);
     await expect.poll(() => valuesIn(page, chunk)).toEqual([0, 2, 7]);
-    // Background leaves the object id, which Object goes back to.
+    // The field shows what the brush paints: 1 under Background, and Object
+    // goes back to the object it held.
     await page.locator("#brushBackgroundBtn").click();
+    await expect(page.locator("#brushValue")).toHaveValue("1");
+    await page.locator("#brushObjectBtn").click();
     await expect(page.locator("#brushValue")).toHaveValue("7");
+    // 1 typed there is Background, with no button clicked.
+    await page.locator("#brushValue").fill("1");
+    await page.locator("#brushValue").dispatchEvent("change");
+    await expect(page.locator("#brushBackgroundBtn")).toHaveClass(/active/);
+
+    // Pick, then a click on the first stroke: the brush paints its object again.
+    await page.locator("#brushPickBtn").click();
+    await expect(page.locator("#brushStatus")).toContainText("Click a painted voxel");
+    await page.mouse.click(x, y + 5);
+    await expect(page.locator("#brushValue")).toHaveValue("2");
+    await expect(page.locator("#brushObjectBtn")).toHaveClass(/active/);
+    await page.locator("#brushValue").fill("7");
+    await page.locator("#brushValue").dispatchEvent("change");
+    await page.locator("#brushBackgroundBtn").click();
 
     // Erase paints 0, which takes paint away: the same stroke again takes
     // most of object 7 with it (the viewer samples a drag as it comes, so two
@@ -104,6 +121,8 @@ test.describe("painting with Neuroglancer's brush", () => {
 
     // The first Train of a model shows what it will train with, in the
     // settings dialog, instead of starting; the line under Train says it too.
+    // The Train step is folded until it is wanted.
+    await page.locator("#trainStepSection > summary").click();
     await expect(page.locator("#trainSummaryText")).toContainText("epochs");
     await page.locator("#startFinetuningBtn").click();
     await expect(page.locator("#trainSettingsModal")).toBeVisible();

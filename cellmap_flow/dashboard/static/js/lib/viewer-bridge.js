@@ -83,6 +83,49 @@ function armedKey(viewer, keys) {
   return active ? keys.find((key) => binder.get(key) === active) : undefined;
 }
 
+/** How long a pick waits for its press in the viewer. */
+const PICK_WAIT_MS = 30000;
+
+/** Ends the pick that is waiting for its press, if one is. */
+let cancelPick = null;
+
+/** Have the next press in the viewer pick the paint value of the voxel under
+ * the pointer, with Neuroglancer's Value Picker, the tool bound to `key`.
+ * That tool acts where the pointer is at the moment it is started, so it
+ * cannot be started from a button outside the viewer: it is started here,
+ * on the press. The paint tool that was armed (`rearm`, its key) is armed
+ * again after it, since the picker takes its place as the active tool.
+ * Given up on after PICK_WAIT_MS, or when another pick is asked for. */
+function pickOnNextPress(viewer, key, rearm) {
+  if (viewer.globalToolBinder.get(key) === undefined) throw new Error(`no tool is bound to ${key}`);
+  const target = viewer.display.container;
+  if (cancelPick) cancelPick();
+  const end = () => {
+    target.removeEventListener("pointerdown", onPress, true);
+    clearTimeout(timer);
+    cancelPick = null;
+  };
+  const onPress = () => {
+    end();
+    // After the press itself, so the pointer's voxel is the one pressed on.
+    setTimeout(() => {
+      try {
+        armTool(viewer, key);
+        // The pick reads the voxel on its own time; then the picker is put away.
+        setTimeout(() => {
+          try {
+            if (rearm) armTool(viewer, rearm);
+            else if (armedKey(viewer, [key])) viewer.activateTool(key);
+          } catch (_) { /* the viewer went: nothing to put back */ }
+        }, 500);
+      } catch (_) { /* as above */ }
+    }, 0);
+  };
+  const timer = setTimeout(end, PICK_WAIT_MS);
+  cancelPick = end;
+  target.addEventListener("pointerdown", onPress, true);
+}
+
 /**
  * Make a paint layer ready to paint, as asked:
  * - `layer`: its name; left out, the selected or newest one (paintLayer);
@@ -97,6 +140,9 @@ function armedKey(viewer, keys) {
  * - `shape`: the brush's shape, "disk" (in the slice on screen) or "sphere";
  * - `maxFill`: the most voxels one flood fill may fill;
  * - `action`: "undo" or "redo", the layer's last edit taken back or put back;
+ * - `pick`: the key the Value Picker is bound to ("P"): the next press in
+ *   the viewer makes the value of the voxel under the pointer the paint
+ *   value (pickOnNextPress); a later command's answer gives it as `value`;
  * - `wait`: how long to wait for the viewer and the layer, in ms
  *   (BRIDGE_WAIT_MS if left out; 0 to ask only whether one is there now).
  * `getViewer()` gives the page's viewer, or undefined while it is loading.
@@ -104,7 +150,7 @@ function armedKey(viewer, keys) {
  * paint value now, as a string, its brush and fill limit, and the key of the paint tool that is
  * active, null when none is) or `{ok: false, error}`.
  */
-export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, maxFill, action, wait = BRIDGE_WAIT_MS }) {
+export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, maxFill, action, pick, wait = BRIDGE_WAIT_MS }) {
   const deadline = Date.now() + wait;
   let layer;
   while (!(layer = paintLayer(getViewer(), name))) {
@@ -118,6 +164,7 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
     if (shape) layer.brushShape.value = BRUSH_SHAPES.indexOf(shape) === -1 ? layer.brushShape.value : BRUSH_SHAPES.indexOf(shape);
     if (maxFill !== undefined && maxFill !== null && Number(maxFill) >= 1) layer.floodFillMaxVoxels.value = Math.round(Number(maxFill));
     if (arm) armTool(getViewer(), arm);
+    if (pick) pickOnNextPress(getViewer(), pick, armedKey(getViewer(), ["A", "F"]));
     if (action === "undo" || action === "redo") {
       // The layer's own Undo and Redo act on its first editing context.
       await layer.editingContexts.values().next().value[action]();

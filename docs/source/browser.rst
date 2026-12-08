@@ -162,7 +162,7 @@ Finetuning in the browser
 
 With a model running, the Finetune tab's *Start painting* adds a paint layer to
 the viewer and readies the brush: Ctrl+drag paints, and *Object* and
-*Background* under the button choose what (stepping *Object id* up
+*Background* under the button choose what (stepping *Paint value* up
 gives a separate object an id of its own). Paint both on a few slices, as on the server
 (`docs/finetuning.md <https://github.com/janelia-cellmap/cellmap-flow/blob/main/docs/finetuning.md>`__).
 *Train*, under it, trains in the tab: the model's last layer, its output
