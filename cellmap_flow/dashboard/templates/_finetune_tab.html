@@ -364,6 +364,9 @@
   {% endif %}
     <div class="mb-3 stage-not-start">
       <button type="button" class="btn btn-outline-secondary" id="newPaintLayerBtn" title="Another new, empty layer to paint in, for the model picked. The paint so far stays in its own layer and folder.">New empty paint layer</button>
+      {# Why it made none (finetune/index.js): Start painting's own line is
+         hidden once there is paint. #}
+      <div id="newPaintLayerError" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden></div>
     </div>
     <div class="mb-3">
       <label class="form-label fw-bold mb-1">Carry on with paint from before</label>
@@ -528,6 +531,9 @@
       </button>
       <button type="button" class="btn btn-outline-secondary btn-lg" id="trainSettingsBtn" title="Train settings" aria-label="Train settings">&#9881;</button>
     </div>
+    {# Why Train did nothing (job-monitor.js): another model's job is still
+       waiting to train again. #}
+    <div id="trainError" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden></div>
     <div class="finetune-note mt-2" id="trainSummary"><span id="trainSummaryText"></span></div>
   </div>
 {# The Train settings, in a dialog over the page: the gear under Train opens

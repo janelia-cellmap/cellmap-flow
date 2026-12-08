@@ -73,9 +73,35 @@ def _pool():
             if workers:
                 # spawn: the server holds a GPU context and many threads,
                 # neither of which survives a fork.
-                _executor = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"))
+                _executor = ProcessPoolExecutor(
+                    workers, mp_context=multiprocessing.get_context("spawn"), initializer=_exit_with_server
+                )
                 logger.info(f"Postprocessing steps that hold Python's lock run in {workers} worker processes")
         return _executor
+
+
+def _exit_with_server():
+    """Run in each worker as it starts: the worker exits once the server is
+    gone. A server that is killed alone (``kill -9``, a crash) stops no
+    worker itself, and they waited for chunks for ever."""
+
+    def wait():
+        multiprocessing.parent_process().join()
+        os._exit(0)
+
+    threading.Thread(target=wait, daemon=True).start()
+
+
+def _in_workers(step: dict) -> bool:
+    """Whether a worker can build ``step``: only cellmap_flow's own steps. A
+    plugin's, or a model script's, is defined in the server's process alone,
+    so the worker would fail on every chunk; it runs in the server's."""
+    from cellmap_flow.post.postprocessors import PostProcessor
+
+    return any(
+        cls.name() == step.get("name") and cls.__module__.startswith("cellmap_flow.")
+        for cls in PostProcessor.__subclasses__()
+    )
 
 
 @functools.lru_cache(maxsize=64)
@@ -93,7 +119,7 @@ def _work(step_json, block, kwargs):
 def warm(step: dict):
     """Start the workers and have them build ``step``, without waiting: the
     first chunks of a layer then do not wait for Python to start in each."""
-    pool = _pool()
+    pool = _pool() if _in_workers(step) else None
     if pool is None:
         return
     step_json = json.dumps(step, sort_keys=True)
@@ -109,11 +135,11 @@ def warm(step: dict):
 def run(step: dict, post, block, **kwargs):
     """``post(block, **kwargs)``, computed in a worker by its own copy of
     ``step`` (which ``post`` was built from). In this process when there are
-    no workers, or once the pool has broken (a worker killed): the chunk is
-    still computed, as before there were workers. What the step raises is
-    raised here."""
+    no workers, the step is not cellmap_flow's own (``_in_workers``), or once
+    the pool has broken (a worker killed): the chunk is still computed, as
+    before there were workers. What the step raises is raised here."""
     global _executor, _broken
-    pool = _pool()
+    pool = _pool() if _in_workers(step) else None
     if pool is None:
         return post(block, **kwargs)
     try:

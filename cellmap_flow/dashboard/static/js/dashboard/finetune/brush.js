@@ -155,10 +155,12 @@ export function initBrush({ log }) {
   } catch {
     made = new Set();
   }
-  async function paint(kind) {
+  // layer: the layer to paint in, for start: its command may reach the
+  // viewer before the layer does, and would act on an older paint layer.
+  async function paint(kind, layer) {
     const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? objectId : kind === "same" ? undefined : kind;
     const shape = tool === "brush" ? toolSelect.value : undefined;
-    const answer = await sendBrush({ value, arm: TOOL_KEYS[tool], shape, confirm: [...made] });
+    const answer = await sendBrush({ layer, value, arm: TOOL_KEYS[tool], shape, confirm: [...made] });
     lit = answer.ok;
     if (answer.ok) {
       show(Number(answer.value), true);
@@ -216,11 +218,28 @@ export function initBrush({ log }) {
   // rebuilt: a layer added, a model served) stops showing as armed, so the
   // lit button never says "painting" when a Ctrl+drag would not paint.
   // And a value picked in the viewer (Shift+P on a painted voxel, the
-  // layer's Value Picker) shows here as what the brush paints.
+  // layer's Value Picker) shows here as what the brush paints. And a paint
+  // layer that is gone (deleted in the viewer, or with its volume) takes the
+  // strip with it, so the pane offers Start painting again: on the second
+  // miss in a row, as a layer the viewer is rebuilding is not writable for a
+  // moment, and only after the viewer has answered for one, so a viewer
+  // that never answers (one without the bridge) keeps the strip and its
+  // word on painting by Neuroglancer's keys.
+  let seen = false;
+  let misses = 0;
   setInterval(async () => {
     if (document.hidden) return;
     const answer = await sendBrush({ wait: 0 });
-    if (!answer.ok) return;
+    if (!answer.ok) {
+      if (seen && ++misses >= 2) {
+        row.hidden = true;
+        lit = false;
+        seen = false;
+      }
+      return;
+    }
+    seen = true;
+    misses = 0;
     const value = Number(answer.value);
     // Whether a paint tool is active, as the viewer says: null is none (the
     // brush dropped), a key is one (armed there with Shift+A, or again after
@@ -247,7 +266,7 @@ export function initBrush({ log }) {
       if (toolSelect.value === "fill") toolSelect.value = "disk";
       showToolFields();
       objectId = OBJECT;
-      return paint("object");
+      return paint("object", layerName);
     },
   };
 }

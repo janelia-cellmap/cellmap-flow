@@ -31,6 +31,9 @@ const SOURCE_TITLES = {
   finetuned: "Made by a finetune on the Finetune tab",
 };
 
+// How often the list is asked again while a server is switching datasets.
+const SWITCHING_POLL_MS = 2000;
+
 // ``untick(model)`` unticks the model's rows wherever they are on the tab;
 // ``log(line)`` writes to the tab's submission log. Returns ``refresh()``,
 // which asks for the list again.
@@ -46,6 +49,8 @@ export function init({ untick, log }) {
   // The number of the latest deletion in the viewer the answers have
   // listed; null until the first answer.
   let deletionsSeen = null;
+  // The next look at a list with a server still switching datasets.
+  let switchingTimer = null;
 
   function row(model) {
     // A name has no spaces: a line may break after each _, - or ., so a long
@@ -130,6 +135,13 @@ export function init({ untick, log }) {
         if (mine !== seq) return;
         render(data.models || []);
         untickDeleted(data.deleted_in_viewer || []);
+        // A switch ends in the backend, which cannot say so here: the list
+        // is asked again until none is under way, so its row does not stay
+        // at "switching" once its layer is shown.
+        clearTimeout(switchingTimer);
+        if ((data.models || []).some((m) => m.status === "switching")) {
+          switchingTimer = setTimeout(refresh, SWITCHING_POLL_MS);
+        }
       })
       .catch((err) => console.warn("Could not list the loaded models:", err));
   }

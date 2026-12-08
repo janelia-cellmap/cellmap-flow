@@ -782,6 +782,24 @@ def test_a_model_running_at_its_datas_own_voxel_size_is_not_switched_to_data_of_
     assert len(commands) == 2 and json.loads(argv[argv.index("--model") + 1])["run_voxel_size"] == [8, 8, 8]
 
 
+def test_a_switch_that_went_unanswered_is_asked_again_for_the_dataset_the_job_was_on(viewer, monkeypatch):
+    """The server may finish a switch the dashboard gave up waiting for, so
+    re-opening the dataset the job was on asks it rather than assume it is
+    still there."""
+    from cellmap_flow.dashboard.services import datasets
+    from cellmap_flow.serving import client
+
+    answers = [{"success": False, "error": "timed out", "unanswered": True}, {"success": True}]
+    asked = []
+    monkeypatch.setattr(client, "switch_dataset", lambda url, path, token: asked.append(path) or answers.pop(0))
+    job = _Job("mine")
+    job.dataset_path = "/data/a.zarr"
+
+    assert datasets.switch_job(job, "/data/b.zarr") == "timed out"
+    assert datasets.switch_job(job, "/data/a.zarr") is None
+    assert asked == ["/data/b.zarr", "/data/a.zarr"] and job.dataset_path == "/data/a.zarr"
+
+
 def test_submit_starts_again_a_model_whose_server_serves_another_dataset(viewer, monkeypatch, tmp_path):
     """Its server could not switch (one from before switching, or started
     without a token): Submit is the way to bring it back on this dataset."""

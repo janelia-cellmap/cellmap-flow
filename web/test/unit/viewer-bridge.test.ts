@@ -54,7 +54,7 @@ it("sets the value, answers the write question and arms the brush, and a second 
   expect(viewer.activations).toBe(1);
 });
 
-it("with no layer named, acts on the selected paint layer, else the newest writable one", async () => {
+it("with no layer named, acts on the layer the brush's key is bound for, else the selected paint layer, else the newest writable one", async () => {
   const [older, newer, readOnly] = [paintLayer().layer, paintLayer().layer, paintLayer(false).layer];
   const layers = { annotation_old: older, annotation_new: newer, predictions: readOnly };
 
@@ -63,6 +63,14 @@ it("with no layer named, acts on the selected paint layer, else the newest writa
 
   await brush(() => viewerWith(layers, "predictions"), { value: 7 });
   expect([older.paintValue.value, newer.paintValue.value, readOnly.paintValue.value]).toEqual([5n, 7n, 1n]);
+
+  // The brush's key is the newer layer's (Neuroglancer binds a key once), so
+  // that is where an armed brush paints: its value is the one set, not the
+  // selected layer's.
+  const viewer = viewerWith(layers, "annotation_old");
+  Object.assign(viewer.globalToolBinder.get("A")!, { layer: newer });
+  await brush(() => viewer, { value: 9, arm: "A" });
+  expect([older.paintValue.value, newer.paintValue.value]).toEqual([5n, 9n]);
 });
 
 it("answers why not, without throwing: no writable layer, and a key no tool is bound to", async () => {

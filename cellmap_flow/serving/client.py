@@ -69,7 +69,8 @@ def switch_dataset(url: str, path: str, token: Optional[str], timeout: float = S
     Returns ``{"success": True, "path", "model_info"}``, or ``{"success":
     False, "error"}`` saying why not: the server cannot read the dataset, has
     no such route (one from before it, or one started by hand, without a
-    token), refused the token, or could not be reached. Never raises, as
+    token), refused the token, or could not be reached or did not answer in
+    time (``"unanswered": True`` then). Never raises, as
     fetch_model_info does not: a dashboard switching many servers at once
     reports each one's answer beside its model.
 
@@ -88,7 +89,9 @@ def switch_dataset(url: str, path: str, token: Optional[str], timeout: float = S
         r = requests.post(f"{url.rstrip('/')}{DATASET_CONTROL_PATH}", json={"path": path},
                           headers={TOKEN_HEADER: token}, timeout=timeout)
     except Exception as e:
-        return {"success": False, "error": f"could not reach the server ({e})"}
+        # Unanswered: the server may have got the request and be switching
+        # still (a timeout), so where it ends up is not known.
+        return {"success": False, "error": f"could not reach the server ({e})", "unanswered": True}
     if r.status_code in (404, 405, 501):
         return {"success": False, "error": "this server cannot switch datasets (it predates that, or was started "
                                            "without a control token)"}

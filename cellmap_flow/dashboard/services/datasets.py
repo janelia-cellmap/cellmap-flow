@@ -62,7 +62,9 @@ def _another_native_voxel_size(job, path) -> Optional[str]:
     and ``path``'s finest is another. Switched, it would run there at the
     old one (16 nm on 8 nm data), which a server started there does not;
     Submit starts it again, at ``path``'s. A raw whose levels cannot be read
-    is left for the server to refuse."""
+    is left for the server to refuse, as is a model only its server or
+    trainer set that voxel size for (a mia model not yet converted, a
+    finetune job's): ChunkmirageServer.switch_dataset refuses the same."""
     config = next((mc for mc in get_session().models_config if getattr(mc, "name", None) == job.model_name), None)
     if config is None or not getattr(config, "follows_native_voxel_size", lambda: False)():
         return None
@@ -106,6 +108,12 @@ def _switch(job, path):
             info = answer.get("model_info")
             return None, info if isinstance(info, dict) else None
         job.switch_error = answer.get("error") or "its server did not say why"
+        if answer.get("unanswered"):
+            # Its server may still finish the switch after the timeout, so
+            # which dataset it serves is not known: on none, so that the
+            # next Open asks it, even for the dataset it was on, rather than
+            # draw that one's layer from a server now describing this one.
+            job.dataset_path = ""
         return job.switch_error, None
 
 
@@ -115,7 +123,8 @@ def switch_job(job, path) -> Optional[str]:
 
     On success the job's ``dataset_path`` is ``path`` and its
     ``switch_error`` None; on failure ``switch_error`` says why, and the job
-    is where it was. Never raises (client.switch_dataset does not); one
+    is where it was, or on no dataset ("") when its server did not answer.
+    Never raises (client.switch_dataset does not); one
     job's switches run one at a time.
     """
     return _switch(job, path)[0]

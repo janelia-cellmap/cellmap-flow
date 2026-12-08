@@ -23,7 +23,7 @@
 // `paintValue` and `hasSubsourcesWithWritingEnabled`, its editing contexts'
 // `hasUserConfirmedWriting`, `undo` and `redo`, its `brushRadius` and
 // `brushShape`, and the viewer's `activateTool` and
-// `globalToolBinder` (`get`, `activeTool_`). A build without
+// `globalToolBinder` (`get`, `activeTool_`, a tool's `layer`). A build without
 // one of them fails soft: the command answers `ok: false` with the reason,
 // and painting works as Neuroglancer has it, by its key and its question.
 // web/test/e2e/brush.spec.ts paints through this, so a bump of the pin that
@@ -46,14 +46,19 @@ function writable(managed) {
 }
 
 /** The paint layer to act on, once its volume has loaded writable: the one
- * called `name`, or with no name the selected layer if it is one, else the
- * last writable layer listed (the newest annotation volume). */
+ * called `name`, or with no name the one whose brush has its key, else the
+ * selected layer if it is one, else the last writable layer listed (the
+ * newest annotation volume). Neuroglancer gives a key to one tool, so of two
+ * paint layers only the one added last has the brush's: that is the layer a
+ * brush armed by the key paints in, whichever is selected, and so the one
+ * whose value is set and shown. */
 function paintLayer(viewer, name) {
   const manager = viewer && viewer.layerManager;
   if (!manager) return undefined;
   if (name) return writable(manager.getLayerByName(name));
+  const bound = viewer.globalToolBinder && viewer.globalToolBinder.get("A");
   const selected = viewer.selectedLayer && viewer.selectedLayer.layer;
-  return writable(selected) || [...manager.managedLayers].reverse().map(writable).find(Boolean);
+  return writable(bound) || writable(selected) || [...manager.managedLayers].reverse().map(writable).find(Boolean);
 }
 
 /** Whether `confirm` (see `brush`) answers the write question for `layer`. */
@@ -127,7 +132,8 @@ function pickOnNextPress(viewer, key, rearm) {
 
 /**
  * Make a paint layer ready to paint, as asked:
- * - `layer`: its name; left out, the selected or newest one (paintLayer);
+ * - `layer`: its name; left out, the one the brush's key is bound for, else
+ *   the selected or newest one (paintLayer);
  * - `value`: the paint value to set (a number or a decimal string), if any;
  * - `arm`: the key the brush is bound to ("A"), to make it the active tool;
  * - `confirm`: answer Neuroglancer's "write to this source?" for this layer,

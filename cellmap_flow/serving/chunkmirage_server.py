@@ -326,6 +326,7 @@ class ChunkmirageServer:
         self._stage_dtype = np.dtype(declared) if np.dtype(declared).kind in "iub" else np.dtype(np.float32)
         self._model_name = getattr(model_config, "name", None) or type(model_config).__name__
         self._scale = getattr(model_config, "scale", None)
+        self._model_config = model_config
 
         self.registry = DatasetRegistry(
             cache=LRUCache(_env_count(PREDICTION_CACHE_BYTES_ENV,
@@ -400,6 +401,37 @@ class ChunkmirageServer:
             key = self._keys[path] = _normalized(resolve_data_path(path, self._scale))
         return key
 
+    def _open_key(self, data):
+        """The key of the open dataset a layer names ``data``, or None. A
+        layer's request carries no token, so unlike ``_key`` it neither
+        inspects ``data`` nor remembers it: it is looked up as a switch named
+        it, else as itself and as the level the model's ``scale`` names under
+        it, the two keys ``_key`` could give it."""
+        known = self._keys.get(data)
+        if known is not None:
+            return known
+        plain = _normalized(data)
+        candidates = [plain] + ([os.path.join(plain, str(self._scale).strip("/"))] if self._scale else [])
+        return next((key for key in candidates if key in self._datasets), None)
+
+    def _refuse_another_native_voxel_size(self, key):
+        """Raise when the model runs at the finest voxel size of the raw it
+        was started on (ModelConfig.follows_native_voxel_size) and ``key``'s
+        finest is another: switched, it would run there at the old one (16 nm
+        on 8 nm data), which a server started there does not. The dashboard
+        refuses the models it set that size for itself
+        (dashboard/services/datasets.py); this covers those only their server
+        or trainer did (a mia model not yet converted, a finetune job's)."""
+        config = self._model_config
+        if not getattr(config, "follows_native_voxel_size", lambda: False)():
+            return
+        from cellmap_flow.finetune.session.volume import raw_voxel_sizes
+
+        started_at, finest = list(config.adopted_native_voxel_size), list(raw_voxel_sizes(key)[0])
+        if finest != started_at:
+            raise ValueError(f"it runs at the data's own voxel size, and was started at {started_at} nm; "
+                             f"this data's finest is {finest} nm")
+
     def _open_dataset(self, path) -> _Dataset:
         """The level at ``path`` the model reads, opened, with the model placed
         on it and registered under a name of its own, and one plain layer's
@@ -463,6 +495,7 @@ class ChunkmirageServer:
                 dataset = self._datasets.get(key)
             if dataset is None:
                 try:
+                    self._refuse_another_native_voxel_size(key)
                     dataset = self._open_dataset(key)
                 except Exception:
                     self._keys.pop(path, None)  # it may yet appear, and be something else
@@ -580,17 +613,17 @@ class ChunkmirageServer:
         refused with a ValueError, which chunkmirage answers with HTTP 400."""
         input_norm, postprocess, extras = self._chain(name)
         data = extras.get(DATA_KEY)
-        key = None if data is None else self._key(data)
         # Built under the lock, so a switch cannot close the dataset (and let
         # its model go) before the ops have found it; they hold it from then.
         with self._lock:
-            dataset = self._current() if key is None else self._datasets.get(key)
+            key = None if data is None else self._open_key(data)
+            dataset = self._current() if data is None else self._datasets.get(key)
             if dataset is None:
                 raise ValueError(
                     f"{data} is not open on this server, which serves {self._requested}: the dashboard opens a "
                     f"dataset there (POST {DATASET_CONTROL_PATH}) before showing it"
                 )
-            self._resolved[name] = (dataset, key is None)
+            self._resolved[name] = (dataset, data is None)
             ops = layer_ops(dataset.served.name, input_norm, postprocess, extras.get("dashboard_url"),
                             f"{name}/{FORMAT}")
             pipeline = self._pipeline(dataset, ops)

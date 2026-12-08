@@ -47,7 +47,7 @@ import { hubName, voxelLabel, withVariant } from "./models/manifest";
 import { base64UrlToBytes, bytesToBase64Url, decodeArgs } from "./shared/args";
 import type { Hint } from "./shared/hint";
 import { pastedPath } from "./shared/pasted";
-import { paintVolumeOf } from "./viewer/layers";
+import { PAINT_TOOL_BINDINGS, paintVolumeOf } from "./viewer/layers";
 import { decodeState, encodeState } from "./viewer/share";
 import { layersOf, type NgLayer, type NgState, sourceUrl } from "./viewer/state";
 
@@ -416,8 +416,9 @@ export function paintVolumesIn(state: NgState | null | undefined): string[] {
  * source's view and in the selection too, so the model served under the new
  * name takes the layer's place as it would its own (backend/serving.ts
  * showLayers sets each served model's layer by name, keeping a hidden
- * layer hidden and the shader the user set). Every other layer stays as it
- * is. `state` itself when nothing changes. */
+ * layer hidden and the shader the user set). A paint layer kept has the
+ * draw tools' keys of today (PAINT_TOOL_BINDINGS). Every other layer stays
+ * as it is. `state` itself when nothing changes. */
 export function linkedView(
   state: NgState,
   here: { served: ReadonlySet<string>; renamed: Readonly<Record<string, string>>; volumes: ReadonlySet<string> },
@@ -446,6 +447,15 @@ export function linkedView(
         changed = true;
         continue;
       }
+    }
+    // A paint layer of a view saved before the viewer's draw tools were
+    // renamed binds its keys to tools this Neuroglancer does not have, and
+    // loads with none bound: it takes the keys a new paint layer gets.
+    if (volume !== null && JSON.stringify(layer.toolBindings) !== JSON.stringify(PAINT_TOOL_BINDINGS)) {
+      layers.push({ ...layer, toolBindings: { ...PAINT_TOOL_BINDINGS } });
+      names.add(layer.name);
+      changed = true;
+      continue;
     }
     layers.push(layer);
     names.add(layer.name);

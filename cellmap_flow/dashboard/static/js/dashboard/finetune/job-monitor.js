@@ -126,7 +126,7 @@ export function initJobMonitor({ picker, form, log }) {
   const publish = initPublish();
   const lossPlot = createLossPlot(
     document.getElementById("lossPlotCanvas"), document.getElementById("lossPlotSummary"));
-  const card = createJobCard(lossPlot);
+  const card = createJobCard(lossPlot, () => (picker.selected() || {}).name || "");
   const jobLog = createJobLog({ onLine: card.logLine });
   const appendLog = jobLog.append;
   // A restart request on its way, from the button or the key: the button is
@@ -195,7 +195,26 @@ export function initJobMonitor({ picker, form, log }) {
   // Train button
   const startFinetuningBtn = document.getElementById("startFinetuningBtn");
   const review = initTrainReview({ picker, train: () => startFinetuningBtn.click() });
+  // Why Train did nothing, under the button; "" clears it.
+  const trainError = document.getElementById("trainError");
+  const refused = (why) => {
+    trainError.textContent = why;
+    trainError.hidden = !why;
+  };
+  // Another model picked: the button's label and what it would refuse follow.
+  document.getElementById("modelSelect").addEventListener("change", () => {
+    refused("");
+    card.trainLabel();
+  });
   startFinetuningBtn.addEventListener("click", async function() {
+    refused("");
+    // A job waits for a restart, and the model picked is not its own: a
+    // restart would train the job's model, not the one the settings show, and
+    // a new job would leave that one waiting on its GPU. So neither, said here.
+    if (card.offersRestart() && !card.ownModel()) {
+      refused(`${card.modelName()}'s job is still waiting to train again. Cancel it first to train ${picker.selected().name}.`);
+      return;
+    }
     // The first Train of a model shows what it will train with, in the
     // settings dialog, whose own Train comes back here (train-review.js).
     if (review.needed()) return;
@@ -352,6 +371,7 @@ export function initJobMonitor({ picker, form, log }) {
         if (data === null) {
           appendLog(`Status updates stopped: the dashboard does not know job ${jobId}. ` +
             "If it was restarted, reload the page to find the job again.");
+          card.forgotten();
           return false;
         }
         if (!data.success) {
@@ -399,6 +419,7 @@ export function initJobMonitor({ picker, form, log }) {
       const result = await postAnswer(`/api/finetune/job/${jobId}/cancel`);
 
       if (result.success) {
+        refused("");
         appendLog("\n=== TRAINING CANCELLED BY USER ===\n");
       } else {
         alert(`Failed to cancel: ${result.error}`);

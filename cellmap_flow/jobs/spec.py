@@ -265,7 +265,8 @@ class Job(ABC):
       when not ``host`` (a finetune job's server, whose ``host`` is the
       viewers' address).
     - ``dataset_path``: the dataset it serves, as the dashboard names it
-      (before a model's ``scale``); None when not known.
+      (before a model's ``scale``); None when not known, "" when a switch
+      went unanswered, so it may be on either dataset.
     - ``switching_to``: the dataset a switch under way is opening there.
     - ``switch_error``: why its last dataset switch failed, None once one
       succeeds (``dashboard.services.datasets``).

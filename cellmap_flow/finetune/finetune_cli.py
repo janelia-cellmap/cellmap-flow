@@ -30,17 +30,21 @@ import logging
 import sys
 
 from cellmap_flow.finetune import markers
-from cellmap_flow.finetune.adaptation import FullStrategy, LoraStrategy
-from cellmap_flow.finetune.cli import model_config_from_args, options_of, parse_args
-from cellmap_flow.finetune.model_loading import load_trainable_model
-from cellmap_flow.finetune.session_loop import TrainingSession
-from cellmap_flow.finetune.trainable import LORA, finetune_modes
 from cellmap_flow.logging_setup import configure_logging
 
 logger = logging.getLogger(__name__)
 
 
 def main():
+    # Here, not at import: this module is the job's __main__, which every
+    # postprocessing worker the job's server starts imports again
+    # (serving/post_pool.py). With torch imported above, each worker took
+    # 24 s and 0.5 GB to start, and an affinity layer waited for them.
+    from cellmap_flow.finetune.adaptation import FullStrategy, LoraStrategy
+    from cellmap_flow.finetune.cli import model_config_from_args, options_of, parse_args
+    from cellmap_flow.finetune.model_loading import load_trainable_model
+    from cellmap_flow.finetune.session_loop import TrainingSession
+    from cellmap_flow.finetune.trainable import LORA, finetune_modes
     from cellmap_flow.plugins import load_plugins
 
     # Here, not at import, so that importing this module leaves the importing

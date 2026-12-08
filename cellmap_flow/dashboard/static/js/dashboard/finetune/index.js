@@ -47,6 +47,7 @@ import { initJobMonitor } from "./job-monitor.js";
 import { initLabelIt } from "./label-it.js";
 import { initModelPicker } from "./models.js";
 import { initRank } from "./rank.js";
+import { VOLUME_CREATED } from "./requests.js";
 import { initSessions } from "./sessions.js";
 import { initTrainingForm } from "./training-form.js";
 import { initVolumeGrid } from "./volume-grid.js";
@@ -102,8 +103,26 @@ function followStages() {
     event.preventDefault();
     document.getElementById(to).click();
   });
-  click("newPaintLayerBtn", "createVolumeBtn");
   click("resumePaintLink", "loadExistingVolumeBtn");
+  // New empty paint layer is Start painting's click. That button and the
+  // line that says why it made nothing are hidden once there is paint, so
+  // why this click made nothing is said under it: Start painting disabled
+  // (its title says why: the model picked is still starting), or refused.
+  const start = document.getElementById("createVolumeBtn");
+  const why = document.getElementById("newPaintLayerError");
+  const say = (text) => {
+    why.textContent = text;
+    why.hidden = !text;
+  };
+  document.getElementById("newPaintLayerBtn").addEventListener("click", () => {
+    say(start.disabled ? `No layer was made: ${start.title || "one is being made already"}.` : "");
+    if (start.disabled) return;
+    document.addEventListener(VOLUME_CREATED, (event) => {
+      const refusal = document.getElementById("paintError");
+      if (!event.detail.ok && !refusal.hidden) say(refusal.textContent);
+    }, { once: true });
+    start.click();
+  });
 }
 
 // The patch tools' groups (Label it, AI-assisted annotation, Good regions)

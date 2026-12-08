@@ -331,6 +331,11 @@ def test_a_step_that_holds_pythons_lock_is_computed_in_worker_processes(monkeypa
 
     monkeypatch.setattr(post_pool, "_executor", None)
     monkeypatch.setenv(post_pool.WORKERS_ENV, "2")
+    # A step defined outside cellmap_flow (a plugin's; here this file's) is
+    # one no worker could build: it is computed here, and starts none.
+    post_pool.warm({"name": "Plus"})
+    assert np.all(post_pool.run({"name": "Plus"}, Plus(), np.zeros(3)) == 1)
+    assert post_pool._executor is None
     try:
         np.testing.assert_array_equal(post_pool.run(step, post, affinities, **kwargs), here)
         assert post_pool._executor is not None
@@ -476,6 +481,42 @@ def test_a_server_switched_to_a_dataset_serves_it_as_one_started_there(tmp_path)
     np.testing.assert_array_equal(read_chunk(client, layer(data=b), (1, 2, 1)),
                                   read_chunk(started_on_b, layer(data=b), (1, 2, 1)))
     assert np.all(read_chunk(client, layer(), (0, 0, 0)) == 30)
+
+
+def test_a_layer_request_neither_inspects_nor_remembers_the_path_it_names(tmp_path, monkeypatch):
+    """A layer's request carries no token. A scaled model's server finds the
+    dataset it serves under the path the dashboard names it by (before the
+    scale) without looking at the path, and a path that is not open is
+    refused and forgotten."""
+    from cellmap_flow.serving import chunkmirage_server
+
+    a = write_raw(tmp_path, np.full((8,) * 3, 10, np.uint8), name="a")
+    config = ScriptModelConfig(script_path=write_script(tmp_path, IDENTITY_MODEL), scale="a")
+    server = ChunkmirageServer(a, config)
+    client = TestClient(server.app)
+    monkeypatch.setattr(chunkmirage_server, "resolve_data_path", lambda *args: pytest.fail("the path was inspected"))
+    known = dict(server._keys)
+
+    assert np.all(read_chunk(client, layer(data=os.path.dirname(a)), (0, 0, 0)) == 10)
+    assert client.get(f"/{layer(data=str(tmp_path / 'nothing.zarr'))}/{FORMAT}/s0/.zarray").status_code == 400
+    assert server._keys == known
+
+
+def test_a_server_run_at_its_datas_own_voxel_size_refuses_data_of_another(tmp_path, monkeypatch):
+    """A model its server (not the dashboard) set to the finest voxel size
+    of the data it started on, as an unconverted mia model's and a finetune
+    job's are: the server itself refuses data whose finest is another."""
+    a = write_raw(tmp_path, np.full((8,) * 3, 10, np.uint8), name="a")
+    same = write_raw(tmp_path, np.full((8,) * 3, 20, np.uint8), name="same")
+    finer = write_raw(tmp_path, np.full((8,) * 3, 30, np.uint8), resolution=(4, 4, 4), name="finer")
+    server, client = _server(a, write_script(tmp_path, IDENTITY_MODEL), control_token=TOKEN)
+    monkeypatch.setattr(server._model_config, "follows_native_voxel_size", lambda: True, raising=False)
+    monkeypatch.setattr(server._model_config, "adopted_native_voxel_size", [8.0, 8.0, 8.0], raising=False)
+
+    refused = _switch(client, finer)
+    assert refused.status_code == 400 and "[4.0, 4.0, 4.0] nm" in refused.json()["error"]
+    assert np.all(read_chunk(client, layer(), (0, 0, 0)) == 10)
+    assert _switch(client, same).status_code == 200
 
 
 def test_only_the_launchers_token_switches_datasets(tmp_path, monkeypatch):
