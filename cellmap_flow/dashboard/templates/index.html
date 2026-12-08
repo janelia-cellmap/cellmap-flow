@@ -50,15 +50,6 @@
       align-items: center;
     }
 
-    .open-dataset-name {
-      max-width: 22rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: var(--text-secondary);
-      font-size: 0.85rem;
-    }
-
     .action-btn {
       background: transparent;
       color: var(--text-secondary);
@@ -281,10 +272,6 @@
          one is open (connect.js initOpenDataset). The running models carry
          over: the servers switch (services/datasets.py), and the browser
          mode's models run on whatever is open. #}
-      {# Which dataset is open, by its name (the full path on hover): the raw
-         layer is "data" whatever it shows, and after Open Dataset nothing
-         else on the page said which one that is (connect.js showOpenDataset). #}
-      <span id="openDatasetName" class="open-dataset-name" hidden></span>
       <button class="action-btn" type="button" id="openDatasetBtn" aria-pressed="false"
         title="{% if mode == 'browser' %}Open another volume in the viewer; the models carry over and run on it{% else %}Open another dataset in the viewer; the running models carry over to it, with no new job{% endif %}">
         <span class="wide-only">Open </span>{% if mode == "browser" %}Volume{% else %}Dataset{% endif %}

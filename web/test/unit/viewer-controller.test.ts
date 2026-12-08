@@ -94,7 +94,7 @@ describe("createViewer before the iframe exists", () => {
     const hash = items.get(TAB_STATE_KEY)!;
     expect(hash).toMatch(/^#!/);
     expect(url).toBe(NG_PAGE + hash);
-    expect(decodeState(hash)?.layers).toEqual([{ name: "data", ...raw }]);
+    expect(decodeState(hash)?.layers).toEqual([{ name: "em raw", ...raw }]);
     expect(viewer.viewerUrl()).toBeNull();  // nothing shown yet
   });
 });
@@ -132,7 +132,7 @@ describe("datasetOpened", () => {
     const state = shown();
     expect(state.dimensions).toEqual({ z: [8e-9, "m"], y: [8e-9, "m"], x: [8e-9, "m"] });
     expect(state.position).toEqual([6373.5, 6364, 4466]);
-    expect((state.layers as { name: string }[]).map((l) => l.name)).toEqual(["data", "model"]);
+    expect((state.layers as { name: string }[]).map((l) => l.name)).toEqual(["liver raw", "model"]);
     const src = frame.src;
     viewer.datasetOpened(LIVER.url, LIVER);
     expect(frame.src).toBe(src);  // once
@@ -145,7 +145,7 @@ describe("datasetOpened", () => {
     await viewer.restore();
     viewer.datasetOpened(LIVER.url, null);
     expect(shown().dimensions).toBeUndefined();
-    expect((shown().layers as { name: string }[]).map((l) => l.name)).toEqual(["data"]);
+    expect((shown().layers as { name: string }[]).map((l) => l.name)).toEqual(["liver raw"]);
   });
 });
 

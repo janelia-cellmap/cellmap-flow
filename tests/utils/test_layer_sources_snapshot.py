@@ -171,7 +171,7 @@ def test_the_startup_viewer(servers, monkeypatch):
 
     assert served == [(viewer_url(get_session().viewer), "server")]
     assert _viewer(get_session().viewer, MODELS) == {
-        "layers": [("data", "image"), ("old", "image"), ("new", "image"), ("flat", "image"), ("silent", "image"),
+        "layers": [("pyramid raw", "image"), ("old", "image"), ("new", "image"), ("flat", "image"), ("silent", "image"),
                    ("extra", "image")],
         "dimensions": {"z": 24.0, "y": 12.0, "x": 12.0},
         "chain": _carried(CHAIN),
@@ -191,7 +191,7 @@ def test_the_startup_viewer_shows_a_labelling_chain_as_segmentations(servers, mo
     startup.generate_neuroglancer_url(servers)
 
     assert _viewer(get_session().viewer, ["old"]) == {
-        "layers": [("data", "image"), ("old", "segmentation"), ("new", "segmentation"), ("flat", "segmentation"),
+        "layers": [("pyramid raw", "image"), ("old", "segmentation"), ("new", "segmentation"), ("flat", "segmentation"),
                    ("silent", "segmentation")],
         "dimensions": {"z": 24.0, "y": 12.0, "x": 12.0},
         "chain": _carried(dict(CHAIN, postprocess=THRESHOLD)),
@@ -380,7 +380,7 @@ def test_the_viewers_set_data_and_the_box_tool_open(servers, dashboard, monkeypa
         switch.join(10)
     pinned = _viewer(get_session().viewer, MODELS)
     assert (pinned["layers"][0], sorted(pinned["layers"][1:]), pinned["dimensions"], pinned["chain"]) == (
-        ("data", "image"), sorted((name, "image") for name in MODELS), EIGHT_NM, _carried(CHAIN, dashboard_url=None))
+        ("pyramid raw", "image"), sorted((name, "image") for name in MODELS), EIGHT_NM, _carried(CHAIN, dashboard_url=None))
     drawn = [{"offset": [8, 16, 24], "shape": [80, 40, 40]}]
     assert dashboard.post("/api/bbx-generator", json={"dataset_path": servers, "existing_bounding_boxes": drawn}
                           ).status_code == 200

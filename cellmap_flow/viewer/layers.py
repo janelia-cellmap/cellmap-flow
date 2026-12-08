@@ -322,6 +322,27 @@ def limit_downloads(state):
     state.concurrent_downloads = REQUESTS_PER_SERVER * max(1, len(servers))
 
 
+_CONTAINER = re.compile(r"\.(zarr|n5|precomputed)$", re.IGNORECASE)
+
+
+def raw_layer_name(dataset_path) -> str:
+    """The raw data's layer's name: its dataset's and "raw" (``jrc_jurkat-1
+    raw`` for ``/nrs/.../jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8``), so the
+    layer says which dataset it shows, as it did not while every one was
+    "data" and another could be opened in its place. The dataset's name is
+    its .zarr, .n5 or .precomputed folder's without the extension, else the
+    path's last part; "data" with no path, and a name that ends in "raw" is
+    left as it is. The browser's viewer names it the
+    same (web/src/viewer/layers.ts rawLayerName)."""
+    parts = [part for part in str(dataset_path or "").split("/") if part and not part.endswith(":")]
+    container = next((part for part in parts if _CONTAINER.search(part)), None)
+    name = _CONTAINER.sub("", container) if container else (parts[-1] if parts else "")
+    if not name:
+        return "data"
+    # A dataset called raw (raw.zarr) is not "raw raw".
+    return name if name.lower().endswith("raw") else f"{name} raw"
+
+
 def carried_layer_json(old, new):
     """``new``, a layer's JSON, as it takes the place of ``old`` (or None),
     keeping what the user set on ``old``.

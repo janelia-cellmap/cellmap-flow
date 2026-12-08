@@ -522,7 +522,7 @@ describe("the raw's channels", () => {
     ctx.viewer.layers.data = rawLayer(dataset.url, dataset, 0);
     const backend = createBackend(ctx);
     await backend.handle(submit([HF54]));
-    expect(body(await backend.handle(request("GET", "/api/raw/channels")))).toEqual({ success: true, channels: 2, labels: ["DAPI", "GFP"], selected: 0, dataset: dataset.url });
+    expect(body(await backend.handle(request("GET", "/api/raw/channels")))).toEqual({ success: true, channels: 2, labels: ["DAPI", "GFP"], selected: 0 });
 
     const pick = { name: "ChannelSelector", channel: "1" };
     const res = await backend.handle(request("PUT", "/api/pipeline", { ...defaultChain(), input_norm: [pick, ...defaultChain().input_norm] }));

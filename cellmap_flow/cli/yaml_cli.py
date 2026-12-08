@@ -51,12 +51,15 @@ def extra_layer_entries(config) -> list:
 
     Raises:
         ConfigError: an entry lacks a name or path, repeats a name or uses
-            the raw layer's ("data"), or has an unknown layer_type.
+            the raw layer's (its dataset's, viewer.layers.raw_layer_name,
+            or "data"), or has an unknown layer_type.
     """
     entries = config.get("extra_layers") or []
     if not isinstance(entries, list):
         raise ConfigError("YAML 'extra_layers' must be a list")
-    names = {"data"}
+    from cellmap_flow.viewer.layers import raw_layer_name
+
+    names = {"data", raw_layer_name(config.get("data_path"))}
     for entry in entries:
         if not isinstance(entry, dict) or not entry.get("name") or not entry.get("path"):
             raise ConfigError(f"Each extra_layers entry needs a name and a path: {entry!r}")

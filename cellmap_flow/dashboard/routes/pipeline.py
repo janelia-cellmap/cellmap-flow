@@ -40,7 +40,9 @@ from cellmap_flow.portable import rank
 from cellmap_flow.post.postprocessors import get_postprocessors_list
 from cellmap_flow.viewer.raw import PREDICTION_COLORS, view_of
 from cellmap_flow.serving.client import fetch_model_info
-from cellmap_flow.viewer.layers import limit_downloads, prediction_layer, prediction_url, raw_layer, replace_layer
+from cellmap_flow.viewer.layers import (
+    limit_downloads, prediction_layer, prediction_url, raw_layer, raw_layer_name, replace_layer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -276,14 +278,15 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # the old normalization would then map every voxel outside the new range,
     # showing solid black or white. Drop it and let get_raw_layer() recompute
     # percentiles through the normalizers now in effect.
+    raw_name = raw_layer_name(session.dataset_path)
     input_changed = previous_norm_signature != _chain_signature(session.input_norms)
     if input_changed:
-        if session.shaders.pop("data", None) is not None:
+        if session.shaders.pop(raw_name, None) is not None:
             logger.info(
                 "Input normalization changed; recomputing the raw contrast "
                 "range instead of restoring the previous one"
             )
-        session.shader_controls.pop("data", None)
+        session.shader_controls.pop(raw_name, None)
 
     # Prediction layers have the same problem for the same reason: their
     # contrast range is a property of the postprocessing chain, and adding a
@@ -313,10 +316,10 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # shown stays, with the shader and controls the user has on it. A raw
     # the person deleted is not drawn again.
     # .state, not .txn(): this only reads.
-    redraw_raw = input_changed and "data" in session.viewer.state.layers
+    redraw_raw = input_changed and raw_name in session.viewer.state.layers
     # Without a contrast of the user's to restore, the raw's is sampled where
     # the viewer is looking, as neuroglancer's 1-99% button would be.
-    view = view_of(session.viewer.state) if redraw_raw and session.shaders.get("data") is None else None
+    view = view_of(session.viewer.state) if redraw_raw and session.shaders.get(raw_name) is None else None
 
     drawn = []
     with session.viewer.txn() as s:
@@ -324,9 +327,9 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
             # The user's raw-layer contrast/shader, instead of the fresh
             # default get_raw_layer() always builds, which otherwise resets
             # it every time the pipeline is (re)submitted.
-            session.raw = raw_layer(session.dataset_path, shader=session.shaders.get("data"),
-                                    shader_controls=session.shader_controls.get("data"), view=view)
-            replace_layer(s.layers, "data", session.raw)
+            session.raw = raw_layer(session.dataset_path, shader=session.shaders.get(raw_name),
+                                    shader_controls=session.shader_controls.get(raw_name), view=view)
+            replace_layer(s.layers, raw_name, session.raw)
         for index, job in enumerate(session.jobs):
             model = job.model_name
             host = job.host
@@ -774,9 +777,7 @@ def _channel_problems(input_norms):
 @pipeline_bp.route("/api/raw/channels", methods=["GET"])
 def get_raw_channels():
     """The raw's channels, for the Processing tab's Channel:
-    ``{"success": true, "channels", "labels", "selected", "dataset"}``.
-    ``dataset`` is the path of the dataset open (null with none), which the
-    header shows by its name (connect.js). ``channels`` is
+    ``{"success": true, "channels", "labels", "selected"}``. ``channels`` is
     how many there are (1 for a raw with no channel axis, or no dataset
     open), ``labels`` their names (io.raw.raw_channels: an OME-Zarr's
     omero labels) or null, and ``selected`` the one the models read, the
@@ -791,7 +792,7 @@ def get_raw_channels():
         except Exception as e:
             return jsonify({"success": False, "error": f"Could not read the raw's channels: {e}"}), 400
     return jsonify({"success": True, "channels": count, "labels": labels,
-                    "selected": selected_channel(session.input_norms), "dataset": session.dataset_path or None})
+                    "selected": selected_channel(session.input_norms)})
 
 
 # The routes PUT /api/pipeline replaced, kept for one release as its aliases.

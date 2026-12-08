@@ -9,7 +9,7 @@ import type { Chain, DatasetInfo, ModelEntry, ModelInfo, PaintVolume, ServedMode
 import { pastedPath } from "../../src/shared/pasted";
 import { predictionShader, rawShader } from "../../src/viewer/display";
 import {
-  DEFAULT_LAYOUT, GPU_MEMORY_LIMIT, initialState, PAINT_TOOL_BINDINGS, paintLayer, paintLayerUrl, predictionLayer, RAW_LAYER_NAME, rawChannelShown, rawLayer,
+  DEFAULT_LAYOUT, GPU_MEMORY_LIMIT, initialState, PAINT_TOOL_BINDINGS, paintLayer, paintLayerUrl, predictionLayer, rawChannelShown, rawLayerName, rawLayer,
   rawSource,
 } from "../../src/viewer/layers";
 
@@ -117,8 +117,13 @@ describe("rawChannelShown", () => {
 
 describe("rawLayer (layers.raw_layer)", () => {
   it("is an image layer named data over the zarr, with the raw shader for the dtype", () => {
-    expect(RAW_LAYER_NAME).toBe("data");
-    expect(rawLayer(DATASET, info, 0)).toEqual({ type: "image", name: "data", source: `zarr://${DATASET}`, shader: rawShader("uint8") });
+    // named for its dataset: the .zarr, .n5 or .precomputed folder, else the last part
+    expect(rawLayerName("s3://bucket/jrc_jurkat-1/jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8")).toBe("jrc_jurkat-1 raw");
+    expect(rawLayerName("/nrs/data/x.n5/em/")).toBe("x raw");
+    expect(rawLayerName("gs://bucket/em/fibsem-uint8")).toBe("fibsem-uint8 raw");
+    expect(rawLayerName("/data/raw.zarr/s0")).toBe("raw");
+    expect(rawLayerName("")).toBe("data");
+    expect(rawLayer(DATASET, info, 0)).toEqual({ type: "image", name: rawLayerName(DATASET), source: `zarr://${DATASET}`, shader: rawShader("uint8") });
     expect(rawLayer(DATASET, { ...info, dtype: "uint16" }, 0).shader).toBe(rawShader("uint16"));
   });
 });

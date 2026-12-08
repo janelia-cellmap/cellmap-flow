@@ -20,9 +20,25 @@ import { mapSourceUrls, type NgState, sourceUrls } from "./state";
 
 export { PREDICTION_COLORS };
 
-/** The raw layer's name, as bootstrap.new_viewer names it (raw_name="data")
- * and routes/pipeline.py looks it up. */
-export const RAW_LAYER_NAME = "data";
+/** The raw layer's name in a view from before it said its dataset, which
+ * a saved or shared view may still hold. */
+export const LEGACY_RAW_LAYER_NAME = "data";
+
+const CONTAINER = /\.(zarr|n5|precomputed)$/i;
+
+/** The raw layer's name: its dataset's and "raw" (`jrc_jurkat-1 raw` for
+ * `s3://bucket/jrc_jurkat-1/jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8`), so
+ * the layer says which dataset it shows. The dataset's name is its .zarr,
+ * .n5 or .precomputed folder's without the extension, else the URL's last
+ * part; "data" with none. As layers.py's raw_layer_name names it. */
+export function rawLayerName(url: string): string {
+  const parts = url.split("/").filter((part) => part && !part.endsWith(":"));
+  const container = parts.find((part) => CONTAINER.test(part));
+  const name = container ? container.replace(CONTAINER, "") : (parts.at(-1) ?? "");
+  if (!name) return LEGACY_RAW_LAYER_NAME;
+  // A dataset called raw (raw.zarr) is not "raw raw".
+  return name.toLowerCase().endsWith("raw") ? name : `${name} raw`;
+}
 
 /** Neuroglancer's limit on the GPU memory it keeps chunks in, twice its
  * default of 1 GB, as bootstrap.apply_viewer_defaults sets it. */
@@ -119,7 +135,7 @@ export function rawSource(url: string): string {
 export function rawLayer(url: string, info: DatasetInfo, channel: number, keep?: KeptShader): LayerSpec {
   const layer: LayerSpec = {
     type: "image",
-    name: RAW_LAYER_NAME,
+    name: rawLayerName(url),
     source: rawSource(url),
     shader: keptShader(keep) ?? rawShader(info.dtype),
   };
@@ -338,7 +354,7 @@ export function stateWithoutInfo(url: string, raw?: LayerSpec): NgState {
   const layer: LayerSpec = raw ?? { type: "image", source: rawSource(url) };
   return {
     gpuMemoryLimit: GPU_MEMORY_LIMIT,
-    layers: layerList({ [RAW_LAYER_NAME]: layer }),
+    layers: layerList({ [rawLayerName(url)]: layer }),
     layout: DEFAULT_LAYOUT,
   };
 }

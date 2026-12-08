@@ -17,7 +17,7 @@ import worldarray as wa
 from cellmap_flow.utils.address import this_machine_ip
 from cellmap_flow.viewer import VIEWER_AXES
 from cellmap_flow.viewer.bridge import install_viewer_bridge
-from cellmap_flow.viewer.layers import limit_downloads, raw_layer
+from cellmap_flow.viewer.layers import limit_downloads, raw_layer, raw_layer_name
 
 logger = logging.getLogger(__name__)
 
@@ -61,14 +61,14 @@ def raw_dimensions(dataset_path):
         return None
 
 
-def new_viewer(dataset_path, *, scales=None, raw=None, raw_name="data", layers=None):
+def new_viewer(dataset_path, *, scales=None, raw=None, raw_name=None, layers=None):
     """A viewer showing the raw data at ``dataset_path``, then ``layers``.
 
     - ``scales``: the viewer's voxel size, z, y, x in nm. None takes it from
       the raw (raw_dimensions), or leaves the dimensions to neuroglancer if
       it cannot be read. Either way the dimensions are x, y, z (viewer_space).
     - ``raw``: the raw data's layer, if the caller built it (raw_layer);
-      shown as ``raw_name``.
+      shown as ``raw_name``, the dataset's own when None (raw_layer_name).
     - ``layers``: ``{name: layer}``, added after the raw in their order.
 
     Its server binds every interface: the browser is rarely on the machine
@@ -86,7 +86,7 @@ def new_viewer(dataset_path, *, scales=None, raw=None, raw_name="data", layers=N
         s.gpu_memory_limit = GPU_MEMORY_LIMIT
         if dimensions is not None:
             s.dimensions = dimensions
-        s.layers[raw_name] = raw_layer(dataset_path) if raw is None else raw
+        s.layers[raw_name or raw_layer_name(dataset_path)] = raw_layer(dataset_path) if raw is None else raw
         for name, layer in (layers or {}).items():
             s.layers[name] = layer
         limit_downloads(s)

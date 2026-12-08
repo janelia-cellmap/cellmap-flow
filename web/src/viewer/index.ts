@@ -34,7 +34,7 @@
 // and paints into can follow (backend/index.ts layerDeleted).
 import type { DatasetInfo, LayerSpec, SessionStore, ViewerController } from "../contracts";
 import { selectedChannel } from "../infer/norms";
-import { initialState, RAW_LAYER_NAME, rawLayer, respelledPaintSource, stateWithoutInfo } from "./layers";
+import { initialState, rawLayer, rawLayerName, respelledPaintSource, stateWithoutInfo } from "./layers";
 import { withEquivalences } from "./equivalences";
 import { decodeState, encodeState, isStateHash, mirrorFrameHash, rememberedState, rememberState, withHash } from "./share";
 import { datasetUrlFromState, deletedLayers, displayDimensionsOf, layerShaderOf, layersOf, type NgLayer, type NgState, pointerNm, positionNm, replaceLayers, viewDepthAxisOf, withoutLayer } from "./state";
@@ -522,7 +522,7 @@ export function createViewer(opts: { session: SessionStore; log: (line: string) 
       if (awaiting === null || awaiting !== url) return;
       awaiting = null;
       if (info) {
-        openState(initialState(info, { [RAW_LAYER_NAME]: rawLayer(url, info, selectedChannel(session.state.chain.input_norm)) }));
+        openState(initialState(info, { [rawLayerName(url)]: rawLayer(url, info, selectedChannel(session.state.chain.input_norm)) }));
         log(`viewer restored on ${url}`);
       } else {
         // The engine could not open it: Neuroglancer tries on its own, and
@@ -534,7 +534,7 @@ export function createViewer(opts: { session: SessionStore; log: (line: string) 
 
     async openDataset(url, raw, info) {
       awaiting = null;
-      const layers = { [RAW_LAYER_NAME]: raw };
+      const layers = { [rawLayerName(url)]: raw };
       openState(info ? initialState(info, layers) : stateWithoutInfo(url, raw));
       log(`viewer opened on ${url}`);
       return viewerUrl() ?? NG_PAGE + encodeState(pending ?? {});
@@ -548,7 +548,7 @@ export function createViewer(opts: { session: SessionStore; log: (line: string) 
       // would put the old state back before the reload.
       stopMirror?.();
       stopMirror = null;
-      const state = info ? initialState(info, { [RAW_LAYER_NAME]: raw }) : stateWithoutInfo(url, raw);
+      const state = info ? initialState(info, { [rawLayerName(url)]: raw }) : stateWithoutInfo(url, raw);
       const hash = encodeState(state);
       pending = state;
       rememberState(hash);

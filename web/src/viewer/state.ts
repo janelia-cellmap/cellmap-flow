@@ -311,11 +311,13 @@ export function sourceUrl(source: unknown): string | null {
  * `https://...`) or after it, as its source field's completion writes a
  * source edited there (`https://host/root/|n5:em/` gives
  * `https://host/root/em/`), as the session's datasetUrl holds it. The raw
- * layer is the one named "data" (RAW_LAYER_NAME), else the first image
- * layer. Null without one. */
+ * layer is the one named for its dataset (layers.ts rawLayerName: "... raw")
+ * or "data", as it was before, else the first image layer. Null without
+ * one. */
 export function datasetUrlFromState(state: NgState | null | undefined): string | null {
   const layers = layersOf(state);
-  const raw = layers.find((layer) => layer.name === "data") ?? layers.find((layer) => layer.type === "image");
+  const named = (layer: NgLayer): boolean => typeof layer.name === "string" && (layer.name === "data" || layer.name.toLowerCase().endsWith("raw"));
+  const raw = layers.find(named) ?? layers.find((layer) => layer.type === "image");
   const url = raw ? sourceUrl(raw.source) : null;
   return url ? pastedPath(url) || null : null;
 }

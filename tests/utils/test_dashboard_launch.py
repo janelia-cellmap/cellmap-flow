@@ -736,7 +736,7 @@ def test_opening_another_dataset_shows_each_running_model_on_it_as_its_server_sw
 
     assert sorted(asked) == sorted((job.host, new, job.control_token) for job in session.jobs)
     layers = session.viewer.state.layers
-    assert {layer.name for layer in layers} == {"data", "mito", "er"}
+    assert {layer.name for layer in layers} == {"new raw", "mito", "er"}
     for name in ("mito", "er"):
         (source,) = layers[name].to_json()["source"]
         blob = split_dataset_url(source["url"] if isinstance(source, dict) else source)
