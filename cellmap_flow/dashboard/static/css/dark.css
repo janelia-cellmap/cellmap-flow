@@ -1365,3 +1365,14 @@ details.more > .more-body {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+
+/* The brush strip's button that lit without being clicked (a paint value
+   typed or picked): two pulses, so the switch is seen (finetune/brush.js). */
+@keyframes brush-switched {
+  50% { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.55); }
+}
+.brush-row .btn.brush-switched {
+  animation: brush-switched 0.35s ease-in-out 2;
+  position: relative;
+  z-index: 1;
+}

@@ -121,7 +121,17 @@ export function initBrush({ log }) {
     row.hidden = false;
     shownValue = value;
     const kind = value === ERASE ? "erase" : value === BACKGROUND ? "background" : "object";
-    for (const [name, button] of Object.entries(buttons)) button.classList.toggle("active", armed && name === kind);
+    for (const [name, button] of Object.entries(buttons)) {
+      const on = armed && name === kind;
+      // A button lit from elsewhere (a value typed or picked, a tool armed
+      // in the viewer) flashes, so the switch is seen.
+      if (on && !button.classList.contains("active") && document.activeElement !== button) {
+        button.classList.remove("brush-switched");
+        void button.offsetWidth;
+        button.classList.add("brush-switched");
+      }
+      button.classList.toggle("active", on);
+    }
     if (value >= OBJECT) objectId = value;
     // What the brush paints now: 1 under Background, 0 under Erase.
     id.value = String(value);

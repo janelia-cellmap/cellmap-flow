@@ -76,6 +76,9 @@
       <button type="button" class="btn btn-outline-secondary" id="brushEraseBtn"
               title="Erase paint: the brush sets voxels back to unpainted (paint value 0). Ctrl+Shift+drag erases with any of the others.">Erase</button>
     </div>
+    {# The values behind the buttons, said once here: typing one below
+       lights its button (which flashes, brush.js). #}
+    <div class="text-muted small mt-1" id="brushValueNote" title="Most models read every object as the structure: leave objects at 2. Affinities and Cellpose models need an id for each object.">Paint value: 0 erases, 1 is background, 2 and up are objects.</div>
     {# Which object "Object" paints. One id does for most models; a model
        that tells objects apart wants an id for each. #}
     <div class="brush-tools mt-2">
@@ -84,7 +87,6 @@
              title="What the brush paints, as the buttons set it or as typed here: 0 erases, 1 is background, 2 is the first object. Step up for a separate object, back down to go on with one painted before, or point at one in the viewer and press Shift+P.">
       <button type="button" class="btn btn-outline-secondary btn-sm" id="brushPickBtn"
               title="Take the paint value from the viewer: click this, then click a painted voxel there, and the brush paints that voxel's value (to go on with an object painted before). Shift+P with the pointer on the voxel does the same.">Pick</button>
-      <span class="text-muted small" title="Most models read every object as the structure: leave objects at 2. Affinities and Cellpose models need an id for each object.">0 erase · 1 background · 2+ objects</span>
     </div>
     {# The brush itself, as the layer's Draw tab has it: the tool, its shape
        and size, and the last edit taken back or put back. #}
