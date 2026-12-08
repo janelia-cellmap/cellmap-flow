@@ -77,7 +77,10 @@ export async function setChain(ctx: AppContext, chain: Chain): Promise<ServedMod
   if (!dataset) return null;
   if (selectedChannel(chain.input_norm) !== selectedChannel(previous.input_norm)) showRawChannel(ctx, dataset, selectedChannel(chain.input_norm));
   if (digest === previousDigest && allServed(ctx, entries, blob)) return ctx.infer.served().filter((s) => entries.some((e) => e.id === s.entry.id));
-  const postprocessChanged = JSON.stringify(previous.postprocess) !== JSON.stringify(chain.postprocess);
+  // The input normalization too: a contrast range the user fitted to a
+  // prediction is of the prediction under the old one (pipeline.py).
+  const postprocessChanged = JSON.stringify(previous.postprocess) !== JSON.stringify(chain.postprocess)
+    || JSON.stringify(previous.input_norm) !== JSON.stringify(chain.input_norm);
   const served = await serveModels(ctx, entries, chain, { blob, postprocessChanged });
   ctx.log(`Chain ${digest}: ${served.length ? served.map((s) => s.entry.name).join(", ") : "no model"} drawn through it`);
   return served;

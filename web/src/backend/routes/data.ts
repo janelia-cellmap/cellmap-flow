@@ -79,6 +79,7 @@ export function dataRoutes(router: Router): void {
       channels: dataset?.channels ?? 1,
       labels: dataset?.channelLabels ?? null,
       selected: selectedChannel(ctx.session.state.chain.input_norm),
+      dataset: url || dataset?.url || null,
     });
   });
 

@@ -69,6 +69,26 @@ def _save_shaders_from_viewer() -> None:
         logger.warning(f"Could not save shaders from viewer: {exc}")
 
 
+def forget_prediction_ranges() -> None:
+    """Drop the contrast range the user set on each model's layer, keeping
+    the rest of what they set (its shader, so its colour): the range was
+    fitted to what the model predicted on the dataset open until now, and
+    each layer is drawn on the next one over its chain's own range
+    (viewer.layers.prediction_shader_for), as a model started there is."""
+    session = get_session()
+    for job in session.jobs:
+        name = getattr(job, "model_name", None)
+        controls = session.shader_controls.get(name)
+        if not controls:
+            continue
+        controls = dict(controls.to_json() if hasattr(controls, "to_json") else controls)
+        controls.pop("normalized", None)
+        if controls:
+            session.shader_controls[name] = controls
+        else:
+            session.shader_controls.pop(name, None)
+
+
 def _chain_signature(steps) -> str:
     """Stable key for a list of normalizers or postprocessors.
 
@@ -268,17 +288,21 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # Prediction layers have the same problem for the same reason: their
     # contrast range is a property of the postprocessing chain, and adding a
     # DefaultPostprocessor moves the output from [0, 1] to 0-255. A restored
-    # [0, 1] range over 0-255 data renders every voxel saturated.
+    # [0, 1] range over 0-255 data renders every voxel saturated. And a range
+    # the user fitted to what a model predicted (neuroglancer's 1-99% button)
+    # is of the prediction under the old input normalization: on raw the
+    # model saw as flat it is a sliver (0.2707 to 0.2730), and with the
+    # normalization put right every voxel above it is one solid colour.
     dropped_shaders = {}
     postprocess_changed = previous_post_signature != _chain_signature(session.postprocess)
-    if postprocess_changed:
+    if postprocess_changed or input_changed:
         for job in session.jobs:
             name = getattr(job, "model_name", None)
             dropped_shaders[name] = session.shaders.pop(name, None)
             if dropped_shaders[name] is not None:
                 logger.info(
-                    f"Postprocessing changed; recomputing the contrast range "
-                    f"for {name}"
+                    f"{'Postprocessing' if postprocess_changed else 'Input normalization'} changed; "
+                    f"recomputing the contrast range for {name}"
                 )
             session.shader_controls.pop(name, None)
 
@@ -750,7 +774,9 @@ def _channel_problems(input_norms):
 @pipeline_bp.route("/api/raw/channels", methods=["GET"])
 def get_raw_channels():
     """The raw's channels, for the Processing tab's Channel:
-    ``{"success": true, "channels", "labels", "selected"}``. ``channels`` is
+    ``{"success": true, "channels", "labels", "selected", "dataset"}``.
+    ``dataset`` is the path of the dataset open (null with none), which the
+    header shows by its name (connect.js). ``channels`` is
     how many there are (1 for a raw with no channel axis, or no dataset
     open), ``labels`` their names (io.raw.raw_channels: an OME-Zarr's
     omero labels) or null, and ``selected`` the one the models read, the
@@ -765,7 +791,7 @@ def get_raw_channels():
         except Exception as e:
             return jsonify({"success": False, "error": f"Could not read the raw's channels: {e}"}), 400
     return jsonify({"success": True, "channels": count, "labels": labels,
-                    "selected": selected_channel(session.input_norms)})
+                    "selected": selected_channel(session.input_norms), "dataset": session.dataset_path or None})
 
 
 # The routes PUT /api/pipeline replaced, kept for one release as its aliases.

@@ -484,16 +484,17 @@ describe("PUT /api/pipeline", () => {
     expect(decodeArgs(after[0].split(ARGS_KEY)[1]).extras.digest).toBe(answer.digest);
   });
 
-  it("keeps the user's shader across a normalization change, and only its colour across a postprocessing change", async () => {
+  it("keeps only the colour of the user's shader across a change of the normalization or the postprocessing", async () => {
     const ctx = fakeContext();
     const backend = createBackend(ctx);
     await backend.handle(submit([HF54]));
     const shader = '#uicontrol invlerp normalized(range=[0, 1]);\n#uicontrol vec3 color color(default="magenta");\nvoid main(){emitRGB(color * normalized());}';
     ctx.viewer.shaders[NAME_54] = { shader, shaderControls: { normalized: { range: [0.2, 0.9] } } };
-    // input normalization changed only: the layer keeps the shader as it is
+    // input normalization changed only: the range was fitted to the prediction under the old one
     await backend.handle(request("PUT", "/api/pipeline", { input_norm: [], postprocess: CHAIN.postprocess.slice(0, 1) }));
-    expect(ctx.viewer.layers[NAME_54].shader).toBe(shader);
-    expect(ctx.viewer.layers[NAME_54].shaderControls).toEqual({ normalized: { range: [0.2, 0.9] } });
+    expect(String(ctx.viewer.layers[NAME_54].shader)).toContain('color(default="magenta")');
+    expect(ctx.viewer.layers[NAME_54].shaderControls).toBeUndefined();
+    ctx.viewer.shaders[NAME_54] = { shader, shaderControls: { normalized: { range: [0.2, 0.9] } } };
     // postprocessing changed: a fresh shader over the new range, in the colour the layer had
     await backend.handle(request("PUT", "/api/pipeline", { input_norm: [], postprocess: [] }));
     const fresh = String(ctx.viewer.layers[NAME_54].shader);
@@ -521,7 +522,7 @@ describe("the raw's channels", () => {
     ctx.viewer.layers.data = rawLayer(dataset.url, dataset, 0);
     const backend = createBackend(ctx);
     await backend.handle(submit([HF54]));
-    expect(body(await backend.handle(request("GET", "/api/raw/channels")))).toEqual({ success: true, channels: 2, labels: ["DAPI", "GFP"], selected: 0 });
+    expect(body(await backend.handle(request("GET", "/api/raw/channels")))).toEqual({ success: true, channels: 2, labels: ["DAPI", "GFP"], selected: 0, dataset: dataset.url });
 
     const pick = { name: "ChannelSelector", channel: "1" };
     const res = await backend.handle(request("PUT", "/api/pipeline", { ...defaultChain(), input_norm: [pick, ...defaultChain().input_norm] }));

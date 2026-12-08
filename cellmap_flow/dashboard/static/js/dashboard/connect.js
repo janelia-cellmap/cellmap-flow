@@ -13,7 +13,7 @@
 // field works as before when the storage cannot be read. A folder picked
 // on this machine (the browser mode's `local/<key>/` URLs) is left out: it
 // opens through the Browse button, which asks for its permission again.
-import { ApiError, postJSON } from "../lib/api.js";
+import { ApiError, getJSON, postJSON } from "../lib/api.js";
 import { readJSON, writeJSON } from "../lib/stored.js";
 
 const RECENT_KEY = "cellmap-flow:recent-datasets";
@@ -81,7 +81,33 @@ function initOpenDataset() {
   if (cancel) cancel.addEventListener("click", () => choose(false));
 }
 
+// A dataset's name, from its path: the .zarr, .n5 or .precomputed folder
+// without its extension (jrc_jurkat-1 of /nrs/.../jrc_jurkat-1.zarr/recon-1/
+// em/fibsem-uint8), else the path's last part.
+export function datasetName(path) {
+  const parts = path.replace(/\/+$/, "").split("/").filter(Boolean);
+  const container = parts.find((part) => /\.(zarr|n5|precomputed)$/.test(part));
+  return container ? container.replace(/\.(zarr|n5|precomputed)$/, "") : (parts[parts.length - 1] || path);
+}
+
+// The header says which dataset is open, beside Open Dataset: its name, and
+// its path on hover. Asked of the route that describes the raw, the same in
+// both modes; the page reloads when another is opened.
+function showOpenDataset() {
+  const label = document.getElementById("openDatasetName");
+  if (!label) return;
+  getJSON("/api/raw/channels")
+    .then((answer) => {
+      if (!answer.dataset) return;
+      label.textContent = datasetName(answer.dataset);
+      label.title = answer.dataset;
+      label.hidden = false;
+    })
+    .catch(() => {});  // the label stays hidden
+}
+
 export function initConnect() {
+  showOpenDataset();
   const btn = document.getElementById("setDataBtn");
   if (!btn) return;  // not on this page
   initOpenDataset();

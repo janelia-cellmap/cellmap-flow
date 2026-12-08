@@ -219,7 +219,7 @@ def test_the_channel_picker_lists_the_raws_channels_and_refuses_one_past_them(da
     def channels():
         return dashboard.get("/api/raw/channels").get_json()
 
-    assert channels() == {"success": True, "channels": 2, "labels": ["DAPI", "GFP"], "selected": 0}
+    assert channels() == {"success": True, "channels": 2, "labels": ["DAPI", "GFP"], "selected": 0, "dataset": path}
     body = {"input_norm": [{"name": "ChannelSelector", "channel": "1"}], "postprocess": []}
     assert dashboard.put("/api/pipeline", json=body).status_code == 200
     assert channels()["selected"] == 1

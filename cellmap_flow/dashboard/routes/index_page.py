@@ -201,7 +201,7 @@ def set_data():
         return error
     dataset_path = body.dataset_path
     try:
-        from cellmap_flow.dashboard.routes.pipeline import _save_shaders_from_viewer
+        from cellmap_flow.dashboard.routes.pipeline import _save_shaders_from_viewer, forget_prediction_ranges
         from cellmap_flow.dashboard.services import datasets
         from cellmap_flow.dashboard.services.launch import watch_layer_deletes
 
@@ -216,8 +216,10 @@ def set_data():
             if getattr(job, "dataset_path", None) is None and session.dataset_path:
                 job.dataset_path = session.dataset_path
         # Each model is drawn on the new viewer with what the user set on
-        # its layer on the old one, as a redraw keeps it.
+        # its layer on the old one, as a redraw keeps it; but for its
+        # contrast range, which was fitted to its prediction on that one.
         _save_shaders_from_viewer()
+        forget_prediction_ranges()
         session.dataset_path = dataset_path
         session.viewer = viewer
         session.neuroglancer_url = viewer_url(viewer)
