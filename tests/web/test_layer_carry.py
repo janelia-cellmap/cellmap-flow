@@ -58,3 +58,5 @@ def test_a_prediction_starts_additive_and_a_finetunes_first_layer_looks_like_its
     assert layer_like(base, new) == {**new, "blend": "default", "opacity": 0.3,
                                      "shaderControls": {"normalized": {"range": [0.2, 0.9]}}}
     assert unused_prediction_color([base, new]) == "blue"
+    # Two segmentations (a chain ending in labels) colour their segments from different seeds.
+    assert layer_like({"type": "segmentation"}, {"type": "segmentation", "source": "ft"})["colorSeed"] == 1

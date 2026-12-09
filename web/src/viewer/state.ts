@@ -109,11 +109,13 @@ const DEFAULTED = new Set(["blend"]);
 /** `spec` with the look the user set on `base`, another layer (or none): its
  * blending, opacity and contrast range. For a finetuned model's first layer,
  * beside its base model's: the two are compared, so they are drawn alike,
- * but for the colour, which stays `spec`'s own. A base of another type gives
- * nothing (layers.py's layer_like). */
+ * but for the colour, which stays `spec`'s own: of two segmentations, the
+ * new one's segments are coloured from the next seed. A base of another type
+ * gives nothing (layers.py's layer_like). */
 export function likeLayer(base: LayerSpec | null | undefined, spec: LayerSpec): LayerSpec {
   if (!base || base.type !== spec.type) return spec;
   const like: LayerSpec = { ...spec };
+  if (spec.type === "segmentation") like.colorSeed = (Number(base.colorSeed) || 0) + 1;
   if (base.blend) like.blend = base.blend;
   if (base.opacity !== undefined) like.opacity = base.opacity;
   const { color: _color, ...controls } = (base.shaderControls ?? {}) as Record<string, unknown>;

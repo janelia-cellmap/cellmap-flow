@@ -742,7 +742,7 @@ export function initRank({ form }) {
   // The best row's is the card's suggestion, filled.
   function useButton(candidate, row) {
     const button = h("button", {
-      type: "button", class: `btn btn-sm ${row.best ? "btn-primary" : "btn-outline-secondary"}`, disabled: running || switching !== null || fitting,
+      type: "button", class: `btn btn-sm ${row.best ? "btn-primary" : "btn-outline-secondary"}`, disabled: switching !== null || fitting,
       title: "Finetune this model instead: your paint is copied to a new volume made for it, which becomes the session's, and the current volume is kept",
     }, "Use this model");
     if (switching === candidate.name) setBusy(button, true, "Copying paint...");
@@ -755,13 +755,14 @@ export function initRank({ form }) {
   // at instead, as Use this model would (applyRow).
   function settingsButton(candidate, row) {
     const button = h("button", {
-      type: "button", class: `btn btn-sm ${row.best ? "btn-primary" : "btn-outline-secondary"}`, disabled: running || switching !== null || fitting,
+      type: "button", class: `btn btn-sm ${row.best ? "btn-primary" : "btn-outline-secondary"}`, disabled: switching !== null || fitting,
       title: "Set what this model was scored at: its input normalization, the sigmoid its output needs, Seed from Prediction's threshold and its Channel. Your volume is painted for it already",
     }, "Use these settings");
     button.addEventListener("click", async () => {
-      if (running || switching !== null || fitting) return;
+      if (switching !== null || fitting) return;
       fitting = true;
       showResults();
+      await stopRanking();
       try {
         await applyRow(candidate.name, row, true);
       } catch (e) {
@@ -821,11 +822,12 @@ export function initRank({ form }) {
   // The ranking stays: the new volume holds the same paint, on the model's
   // grid.
   async function useModel(candidate, row) {
-    if (running || switching !== null || fitting) return;
+    if (switching !== null || fitting) return;
     if (!confirm(`Make ${candidate.name} the model to finetune? Your paint is copied to a new volume for it; the current volume is kept.`)) return;
     switching = candidate.name;
-    rankBtn.disabled = true;
     showResults();
+    await stopRanking();
+    rankBtn.disabled = true;
     say(`Making ${candidate.name} the model to finetune: serving it and copying your paint to a new volume...`);
     let d;
     try {
@@ -882,6 +884,24 @@ export function initRank({ form }) {
     announce(MODELS_CHANGED_EVENT);
   }
 
+  // A ranking still running is stopped for a row's button (Use this model,
+  // Use these settings), which need not wait for the models not scored yet:
+  // only for the one being scored, whose score is read through the chain the
+  // button is about to set. Resolves once the ranking has ended.
+  let whenRanked = null;
+  function stopRanking() {
+    if (!running) return Promise.resolve();
+    stopping = true;
+    stopBtn.disabled = true;
+    say(`${status.textContent} Stopping after this one.`);
+    return new Promise((resolve) => { whenRanked = resolve; });
+  }
+  function rankingEnded() {
+    running = false;
+    if (whenRanked) whenRanked();
+    whenRanked = null;
+  }
+
   // What names `candidate` to the routes: its name, how to build it, and
   // the GPU queues ticked at the top of the tab, where a model not running
   // starts (none before LSF lists them, nor in the browser: the routes then
@@ -909,7 +929,7 @@ export function initRank({ form }) {
     // section's search: what is ticked is scored, not only what is shown.
     const chosen = candidates.filter(isTicked);
     if (!state.ready || !chosen.length) {
-      running = false;
+      rankingEnded();
       setBusy(rankBtn, false);
       showCandidates();
       if (state.ready) say("Tick at least one model to rank.", "warning");
@@ -940,11 +960,8 @@ export function initRank({ form }) {
       }
       showResults();
     }
-    running = false;
     setBusy(rankBtn, false);
     stopBtn.hidden = true;
-    showCandidates();
-    showResults();
     const seconds = Math.round((performance.now() - started) / 1000);
     const done = answers.length < chosen.length
       ? `Stopped after ${answers.length} of ${chosen.length} models`
@@ -959,6 +976,9 @@ export function initRank({ form }) {
       }
       : { text: `${done} in ${seconds} s: none could be scored (each row says why).`, tone: "danger" };
     say(summary.text, summary.tone);
+    rankingEnded();
+    showCandidates();
+    showResults();
   }
 
   // Fit to Paint: the model seeding the paint scored on it, as a ranking

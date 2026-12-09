@@ -151,10 +151,15 @@ function pickOnNextPress(viewer, key, rearm) {
  * - `wait`: how long to wait for the viewer and the layer, in ms
  *   (BRIDGE_WAIT_MS if left out; 0 to ask only whether one is there now).
  * `getViewer()` gives the page's viewer, or undefined while it is loading.
- * Resolves to `{ok: true, value, radius, shape, maxFill, armed}` (the layer's
- * paint value now, as a string, its brush and fill limit, and the key of the paint tool that is
- * active, null when none is) or `{ok: false, error}`.
+ * Resolves to `{ok: true, value, radius, shape, maxFill, armed, fresh}` (the layer's
+ * paint value now, as a string, its brush and fill limit, the key of the paint tool that is
+ * active, null when none is, and whether this is the first command the layer
+ * answers: Neuroglancer builds its layers again when a state is pushed, a
+ * model picked or served, and the new one has its own brush, size 3) or
+ * `{ok: false, error}`.
  */
+const answered = new WeakSet();
+
 export async function brush(getViewer, { layer: name, value, arm, confirm, radius, shape, maxFill, action, pick, wait = BRIDGE_WAIT_MS }) {
   const deadline = Date.now() + wait;
   let layer;
@@ -162,6 +167,8 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
     if (Date.now() >= deadline) return { ok: false, error: name ? `the viewer has no writable layer ${name}` : "the viewer has no layer to paint in" };
     await pause(100);
   }
+  const fresh = !answered.has(layer);
+  answered.add(layer);
   try {
     if (confirmed(getViewer(), layer, confirm)) for (const context of layer.editingContexts.values()) context.hasUserConfirmedWriting = true;
     if (value !== undefined && value !== null) layer.setPaintValue(value);
@@ -181,6 +188,7 @@ export async function brush(getViewer, { layer: name, value, arm, confirm, radiu
       shape: BRUSH_SHAPES[layer.brushShape.value],
       maxFill: layer.floodFillMaxVoxels.value,
       armed: armedKey(getViewer(), ["A", "F"]) ?? null,
+      fresh,
     };
   } catch (e) {
     return { ok: false, error: String((e && e.message) || e) };

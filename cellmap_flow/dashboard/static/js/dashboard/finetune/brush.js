@@ -105,8 +105,17 @@ export function initBrush({ log }) {
     document.getElementById("brushMaxFillField").hidden = tool !== "fill";
   };
 
-  // The brush as the viewer has it now, which may have been set there.
+  // The brush as the viewer has it now, which may have been set there. A
+  // layer the viewer built again (a model picked or served rebuilds them)
+  // has Neuroglancer's own brush, size 3, not one set there: it is given
+  // the size and fill limit shown here, once this has shown a brush.
+  let shown = false;
   function showBrush(answer) {
+    if (answer.fresh && shown) {
+      sendBrush({ radius: Number(size.value), maxFill: Number(maxFill.value), wait: 0 });
+      return;
+    }
+    shown = true;
     if (Number.isFinite(answer.radius)) {
       size.value = String(answer.radius);
       sizeValue.textContent = String(answer.radius);
@@ -253,7 +262,7 @@ export function initBrush({ log }) {
       lit = row.hidden ? false : armed;
       show(value, lit);
       showBrush(answer);
-    }
+    } else if (answer.fresh) showBrush(answer);
   }, 1500);
 
   return {

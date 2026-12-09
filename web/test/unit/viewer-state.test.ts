@@ -51,6 +51,8 @@ describe("carriedLayer: what the user set on a layer survives its redraw", () =>
     const base = { type: "image", blend: "default", opacity: 0.3, shaderControls: { normalized: { range: [0.2, 0.9] }, color: "#ff0000" } };
     expect(likeLayer(base, { type: "image", source: "ft", shader: "green", blend: "additive" }))
       .toEqual({ type: "image", source: "ft", shader: "green", blend: "default", opacity: 0.3, shaderControls: { normalized: { range: [0.2, 0.9] } } });
+    // Two segmentations (a chain ending in labels) colour their segments from different seeds.
+    expect(likeLayer({ type: "segmentation", colorSeed: 4 }, { type: "segmentation", source: "ft" }).colorSeed).toBe(5);
   });
 
   it("drops what belonged to the old source's data when the source is another (a new chain)", () => {

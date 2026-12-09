@@ -361,11 +361,15 @@ def layer_like(base, new):
     layer's (or None): its blending, opacity and contrast range. For a
     finetuned model's first layer, beside its base model's: the two are
     compared, so they are drawn alike, but for the colour, which stays
-    ``new``'s own. A base of another type gives nothing. The browser's
-    likeLayer does the same (web/src/viewer/state.ts)."""
+    ``new``'s own: of two segmentations (a chain that ends in labels), the
+    new one's segments are coloured from the next seed, or the same id had
+    the same colour in both. A base of another type gives nothing. The
+    browser's likeLayer does the same (web/src/viewer/state.ts)."""
     merged = dict(new)
     if base is None or base.get("type") != new.get("type"):
         return merged
+    if new.get("type") == "segmentation":
+        merged["colorSeed"] = (base.get("colorSeed") or 0) + 1
     for key in LIKE_LAYER_KEYS:
         value = base.get(key)
         if key == "shaderControls":
