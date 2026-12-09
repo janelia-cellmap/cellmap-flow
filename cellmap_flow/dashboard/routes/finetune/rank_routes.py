@@ -30,7 +30,7 @@ tab's ranking (static/js/dashboard/finetune/rank.js) works the same in both.
   same Python): a running model through its server, any other started for
   the score alone (``entry``, the candidate's, says how to build it; a zoo
   model is served from its own environment, as the Models tab serves it;
-  ``queue``, the Training tab's GPU queues ticked, says where, else the
+  ``queue``, the Finetune tab's GPU queues ticked, says where, else the
   Models tab's) and stopped after, so a ranking leaves the Models tab and
   the cluster as they were. The model is read through its own input
   normalization (what its start sets: its declaration, or the CellMap
@@ -567,13 +567,22 @@ def _model_config(name, entry):
 def _serving(name, config, queue):
     """``(host, job)``: the running server of ``name``, or one started now for
     a score (its job, to stop after), as the dashboard starts any model, on
-    ``queue``, the Training tab's GPU queues ticked (the Models tab's when
-    none are given)."""
+    ``queue``, the Finetune tab's GPU queues ticked (the Models tab's when
+    none are given). A running server that serves another dataset than the
+    one open, the one painted on, is switched to it first
+    (services.datasets), and refused if it cannot be: it would score that
+    dataset's prediction against this paint."""
+    from cellmap_flow.dashboard.services.datasets import to_open_dataset
     from cellmap_flow.dashboard.services.launch import running_names
     from cellmap_flow.serving.launch import launch
 
     host = running_job_host(name)
     if host:
+        running = next(j for j in get_session().jobs if getattr(j, "model_name", None) == name)
+        error = to_open_dataset(running)
+        if error:
+            raise RuntimeError(f"its server serves another dataset and could not open this one ({error}); "
+                               "Submit on the Models tab starts it again on this one")
         return host, None
     if name in running_names():
         raise RuntimeError("it is starting on the Models tab; score it once its server is up")

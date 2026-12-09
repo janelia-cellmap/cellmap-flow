@@ -1,4 +1,4 @@
-// Which model to start from: the Finetune tab ranks the models the browser
+// Rank models: the Finetune tab ranks the models the browser
 // can run by how well each one's prediction already matches the session
 // volume's paint (cellmap_flow/portable/rank.py says how a model is scored:
 // the Python both modes run, called here in the engine's Pyodide worker
@@ -142,7 +142,7 @@ export function rankRoutes(router: Router): void {
     const dataset = ctx.infer.dataset();
     if (!dataset) return badRequest(NO_DATASET);
     const volume = await sessionVolume(ctx);
-    if (!volume) return json(400, { success: false, error: "No annotation volume in this session: create one (New Volume) or resume one, and paint on it, first.", needs_volume: true });
+    if (!volume) return json(400, { success: false, error: "No annotation volume in this session: create one (Start painting) or resume one, and paint on it, first.", needs_volume: true });
     const indices = await paintedChunkIndices(ctx.paint, volume.id);
     if (!indices.length) return badRequest(`Nothing is painted in ${volume.id} yet: paint background (1) and objects (2 and up) first.`);
     const entry = await candidateNamed(ctx, name);

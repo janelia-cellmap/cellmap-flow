@@ -14,7 +14,7 @@
 // is done here chunk by chunk, the volume being the paint store's zarr v2
 // chunks (finetune/volume.ts): readBox assembles the box from the chunks it
 // touches (a chunk never painted is zeros, zarr's fill value), writeBox puts
-// each touched chunk back whole, read-modify-write, as the fork's writable
+// each touched chunk back whole, read-modify-write, as Neuroglancer's writable
 // zarr source does when the brush paints.
 //
 // Where voxel 0 is: a volume's `dataset_offset_nm` is voxel 0's CENTRE (the

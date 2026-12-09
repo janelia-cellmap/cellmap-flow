@@ -17,7 +17,7 @@ pass in what a layer needs.
 # which are the first three of the coordinate space: in this order the XY
 # plane, x across and y down, looking along z. In z, y, x order it showed z
 # across and y down. Setting the display dimensions to x, y, z over a z, y,
-# x space does not do instead: the painting fork's brush reads a panel's
+# x space does not do instead: neuroglancer's brush reads a panel's
 # normal, given in display order, in the space's order, and painted across
 # the slice shown.
 VIEWER_AXES = ("x", "y", "z")

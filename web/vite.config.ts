@@ -14,7 +14,7 @@
 //
 // Neuroglancer must be same-origin (the service worker only sees requests from
 // pages on its origin): in development /ng/ is relayed from appspot (upstream
-// Neuroglancer, no painting) unless web/ng/ holds a build of the fork, which
+// Neuroglancer, no painting) unless web/ng/ holds a build of that Neuroglancer, which
 // is then served instead; the deployed site always carries its own build.
 import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";

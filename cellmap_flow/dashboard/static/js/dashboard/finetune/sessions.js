@@ -30,7 +30,7 @@ function describeCopy(p) {
   return p.message || JSON.stringify(p);
 }
 
-// log: the Annotation Crops panel's log; addToViewer: shows the copied
+// log: the Finetune tab's log; addToViewer: shows the copied
 // volume in the viewer (crops.js); volumeReady: tells crops.js which volume
 // the browser mode's Download paint and Delete volume act on now.
 export function initSessions({ log, addToViewer, volumeReady }) {
@@ -127,6 +127,8 @@ export function initSessions({ log, addToViewer, volumeReady }) {
       outputPath = existingBrowseRoot.value.trim();
       if (outputPath) {
         outputPathInput.value = outputPath;
+        outputPathInput.dispatchEvent(new Event("input"));
+        outputPathInput.dispatchEvent(new Event("change"));
       }
     }
     if (!sessionPath || (!outputPath && !browser)) return;

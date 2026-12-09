@@ -23,7 +23,7 @@ run`` runs a command in it:
 It installs on Linux (x86-64) and on Apple-silicon Macs. On a Mac:
 
 - **Compiler:** install Apple's command-line tools first (``xcode-select
-  --install``). The neuroglancer fork used for painting annotations is compiled
+  --install``). The neuroglancer commit used for painting annotations is compiled
   during ``pixi install``.
 - **Model servers:** a Mac has no cluster to submit jobs to, so the dashboard
   runs each model's server on the Mac itself. Models serve and finetune on
@@ -80,7 +80,7 @@ Finetuning
 ----------
 
 Interactive finetuning needs two dependencies that cannot come from PyPI, a
-MinIO server (conda-forge only) and a Neuroglancer fork with voxel-annotation
+MinIO server (conda-forge only) and a Neuroglancer build with voxel-annotation
 support, so ``pip install "cellmap-flow[finetune]"`` on its own is not enough;
 pixi installs both. See ``docs/finetuning.md`` in the repository for the full
 setup.

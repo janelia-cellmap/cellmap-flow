@@ -24,7 +24,7 @@ import { finetuneNumber } from "../models/finetuned";
 import { chainDigest, encodeArgs, servedViewName, viewName } from "../shared/args";
 import { outputClass } from "../shared/model-info";
 import { shaderColor } from "../viewer/display";
-import { channelPosition, displayChannel, PREDICTION_COLORS, predictionLayer, RAW_LAYER_NAME, rawChannelShown } from "../viewer/layers";
+import { channelPosition, displayChannel, PREDICTION_COLORS, predictionLayer, LEGACY_RAW_LAYER_NAME, rawChannelShown, rawLayerName } from "../viewer/layers";
 
 /** The dashboard's address as the Python routes put it in the blob
  * (request.host_url: the scheme, host and the page's base, with the
@@ -77,7 +77,10 @@ export async function setChain(ctx: AppContext, chain: Chain): Promise<ServedMod
   if (!dataset) return null;
   if (selectedChannel(chain.input_norm) !== selectedChannel(previous.input_norm)) showRawChannel(ctx, dataset, selectedChannel(chain.input_norm));
   if (digest === previousDigest && allServed(ctx, entries, blob)) return ctx.infer.served().filter((s) => entries.some((e) => e.id === s.entry.id));
-  const postprocessChanged = JSON.stringify(previous.postprocess) !== JSON.stringify(chain.postprocess);
+  // The input normalization too: a contrast range the user fitted to a
+  // prediction is of the prediction under the old one (pipeline.py).
+  const postprocessChanged = JSON.stringify(previous.postprocess) !== JSON.stringify(chain.postprocess)
+    || JSON.stringify(previous.input_norm) !== JSON.stringify(chain.input_norm);
   const served = await serveModels(ctx, entries, chain, { blob, postprocessChanged });
   ctx.log(`Chain ${digest}: ${served.length ? served.map((s) => s.entry.name).join(", ") : "no model"} drawn through it`);
   return served;
@@ -405,8 +408,10 @@ export function showChannel(ctx: AppContext, model: string): boolean {
  * rawChannelShown), otherwise as it is; nothing for a volume of one
  * channel, or with no raw layer. */
 export function showRawChannel(ctx: AppContext, dataset: DatasetInfo, channel: number): void {
-  const layer = ctx.viewer.layer(RAW_LAYER_NAME);
-  if (layer && dataset.channels > 1) ctx.viewer.setLayers({ [RAW_LAYER_NAME]: rawChannelShown(layer, dataset, channel) });
+  // Under its dataset's name, or "data" in a view from before it had one.
+  const name = [rawLayerName(dataset.url), LEGACY_RAW_LAYER_NAME].find((each) => ctx.viewer.layer(each));
+  const layer = name && ctx.viewer.layer(name);
+  if (name && layer && dataset.channels > 1) ctx.viewer.setLayers({ [name]: rawChannelShown(layer, dataset, channel) });
 }
 
 /** "148" for a cubic block, "148x148x64" otherwise. */

@@ -44,6 +44,11 @@ def test_without_q_or_P_the_saved_queue_and_project_are_used_and_kept(monkeypatc
     result = CliRunner().invoke(cli, argv)
     assert result.exit_code == 0, result.output + repr(result.exception)
     assert launched == [(queue, project)]
+    # The dashboard knows the model too: listed for its job alone, the
+    # Finetune tab refused to paint for it ("No models loaded").
+    from cellmap_flow.dashboard.state import get_session
+
+    assert len(get_session().models_config) == 1
     saved = yaml.safe_load((tmp_path / "server_config.yaml").read_text())
     assert (saved["queue"], saved["charge_group"]) == (queue, project)
 

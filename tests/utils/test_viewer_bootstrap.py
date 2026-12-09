@@ -30,7 +30,7 @@ def test_a_viewer_takes_its_dimensions_from_the_finest_raw_level(monkeypatch, om
 def test_a_viewer_is_x_y_z_so_its_main_panel_is_the_xy_plane(monkeypatch, raw_zarr):
     # Neuroglancer's "xy" panel shows the first two dimensions: in z, y, x
     # order, z across and y down. The display dimensions are left to follow
-    # them, as the painting fork's brush needs.
+    # them, as neuroglancer's brush needs.
     monkeypatch.setattr(neuroglancer, "Viewer", ViewerBase)
     viewer = bootstrap.new_viewer(raw_zarr(np.zeros((16, 16, 16), np.uint8)))
     assert list(viewer.state.dimensions.names) == ["x", "y", "z"]

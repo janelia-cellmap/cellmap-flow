@@ -98,5 +98,5 @@ def test_annotation_layers_come_with_the_draw_tools_bound(dashboard, viewer):
     def tool(value):  # bare, or {"type": ...} once anything has materialized; both valid
         return value["type"] if isinstance(value, dict) else value
 
-    assert (tool(bindings["A"]), tool(bindings["F"])) == ("vox-brush", "vox-flood-fill")
+    assert (tool(bindings["A"]), tool(bindings["F"])) == ("paintBrush", "floodFill")
     assert all(k.isupper() and len(k) == 1 for k in bindings)

@@ -44,8 +44,9 @@ dependencies = [
     # Serves the predictions (serving/chunkmirage_server.py). From PyPI by
     # version, not from git by commit: PyPI refuses an upload whose
     # dependencies name a URL, so a git pin would keep cellmap-flow from
-    # being released. 0.1.0a7 was built from chunkmirage's commit 95bc1df,
-    # which web/chunkmirage.lock pins the browser app's engine to. It is the
+    # being released. 0.1.0a7 was built from chunkmirage's commit 95bc1df;
+    # web/chunkmirage.lock pins the browser app's engine to a later commit
+    # (5b9b5a1, for a browser-only fix). 0.1.0a7 is the
     # first with an op's block_phase and blend, which a model declaring an
     # overlap may set (the MIA exports' corner and ramp), and it takes any
     # worldarray from 0.10 below 1. Naming a pre-release in the lower bound
@@ -87,11 +88,11 @@ finetune = [
     "tensorboard",           # Training curves; lora_trainer silently skips logging without it
     # MinIO server and client are required for annotations but not available on PyPI.
     # Install via conda-forge: mamba install minio-server minio-client -c conda-forge
-    # Painting needs the neuroglancer fork with the voxel-annotation tools
-    # (google/neuroglancer#858, not on PyPI; a URL here would make this
+    # Painting needs neuroglancer's voxel-editing tools (google/neuroglancer#858,
+    # merged but not yet in a PyPI release; a URL here would make this
     # package unpublishable). pixi installs it; with pip, install the commit
     # pixi.toml pins: pip install
-    # git+https://github.com/briossant/neuroglancer@fae54db8c667176a602a34f0d9d1028956009836
+    # git+https://github.com/google/neuroglancer@78255dd0457c4e5f4ba1c9bfc1b116aefc4dab01
 ]
 
 # AI-assisted annotation in the finetune tab (docs/ai_annotate.md): the

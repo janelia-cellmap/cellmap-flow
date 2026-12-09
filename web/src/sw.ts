@@ -22,8 +22,8 @@
 // - paint/<volume>/<path> under the page's directory: a file of an annotation
 //   volume the Finetune tab paints, answered from the paint store
 //   (src/state/paint-store.ts, IndexedDB) by src/state/paint-route.ts: GET,
-//   HEAD, PUT and DELETE of whole objects, the little of S3 that the
-//   Neuroglancer fork's writable zarr source uses, which MinIO answers in
+//   HEAD, PUT and DELETE of whole objects, the little of S3 that
+//   Neuroglancer's writable zarr source uses, which MinIO answers in
 //   server mode. The page itself reads and writes the same store directly
 //   (a new volume's metadata, the paint for training).
 //
@@ -102,6 +102,15 @@ sw.addEventListener("fetch", (event) => {
   // would answer one token's request with another's answer, or with a
   // write token that has expired.
   if (req.method !== "GET" || req.destination !== "" || req.cache === "no-store" || metadata(url) || req.headers.has("authorization")) return;
+  // Neuroglancer's S3 reader adds ?neuroglancer=<random> to every read, so
+  // that no cache answers it. The store keys by URL: with the parameter each
+  // chunk the viewer read was stored under a key nothing asks for again,
+  // pushing out the ones the model's reader shares with it. Read without it.
+  if (url.searchParams.has("neuroglancer")) {
+    url.searchParams.delete("neuroglancer");
+    event.respondWith(fromStore(new Request(url.href, req)));
+    return;
+  }
   event.respondWith(fromStore(req));
 });
 
@@ -193,7 +202,7 @@ const paintStore = openPaintStore();
 
 /** `.../paint/<volume>/<path>`: the route (src/state/paint-route.ts) on the
  * paint store, as a Response. A store that fails (IndexedDB refusing, say)
- * is a 500 with the reason, as the fork's write error shows it, rather than
+ * is a 500 with the reason, as Neuroglancer's write error shows it, rather than
  * a network error the viewer cannot tell from the worker being gone. */
 async function servedPaint(req: Request, url: URL, root: string): Promise<Response> {
   try {

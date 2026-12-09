@@ -34,3 +34,14 @@ def test_replace_layer_keeps_the_users_settings_and_hands_a_layer_over():
 
     replace_layer(state.layers, "data", neuroglancer.ImageLayer(source="zarr://http://x/raw", shader="raw2"))
     assert [layer.name for layer in state.layers] == ["data", "m-ft2", "z"] and state.layers["data"].visible
+
+
+def test_the_raw_layer_is_named_for_its_dataset():
+    """As the browser's rawLayerName names it (web/test/unit/viewer-layers.test.ts)."""
+    from cellmap_flow.viewer.layers import raw_layer_name
+
+    assert raw_layer_name("s3://bucket/jrc_jurkat-1/jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8") == "jrc_jurkat-1 raw"
+    assert raw_layer_name("/nrs/data/x.n5/em/") == "x raw"
+    assert raw_layer_name("gs://bucket/em/fibsem-uint8") == "fibsem-uint8 raw"
+    assert raw_layer_name("/data/raw.zarr/s0") == "raw"
+    assert raw_layer_name("") == "data"
