@@ -5,7 +5,7 @@
 // depth_axis_for_view), the dataset a state shows.
 import { describe, expect, it } from "vitest";
 
-import { carriedLayer, datasetUrlFromState, layersOf, type NgState, positionNm, replaceLayers, viewDepthAxisOf } from "../../src/viewer/state";
+import { carriedLayer, datasetUrlFromState, likeLayer, layersOf, type NgState, positionNm, replaceLayers, viewDepthAxisOf } from "../../src/viewer/state";
 
 const raw = { type: "image", name: "data", source: "zarr://https://x/dataset.zarr/recon-1/em/fibsem-uint8", shader: "void main(){}" };
 const model = { type: "image", name: "model", source: "zarr3://http://h/m/", shader: "old", visible: false };
@@ -43,6 +43,14 @@ describe("carriedLayer: what the user set on a layer survives its redraw", () =>
   it("lets the new spec's own properties win", () => {
     const next = carriedLayer(shown, { type: "image", source: shown.source, shader: "the app's", opacity: 1 }, "mito");
     expect(next).toMatchObject({ shader: "the app's", opacity: 1, blend: "additive", crossSectionRenderScale: 0.5 });
+  });
+
+  it("keeps the user's blending over the additive a prediction starts with, and gives a finetune's first layer its base's look", () => {
+    const back = carriedLayer({ ...shown, blend: "default" }, { type: "image", source: shown.source, shader: "s", blend: "additive" }, "mito");
+    expect(back.blend).toBe("default");
+    const base = { type: "image", blend: "default", opacity: 0.3, shaderControls: { normalized: { range: [0.2, 0.9] }, color: "#ff0000" } };
+    expect(likeLayer(base, { type: "image", source: "ft", shader: "green", blend: "additive" }))
+      .toEqual({ type: "image", source: "ft", shader: "green", blend: "default", opacity: 0.3, shaderControls: { normalized: { range: [0.2, 0.9] } } });
   });
 
   it("drops what belonged to the old source's data when the source is another (a new chain)", () => {

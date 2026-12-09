@@ -496,7 +496,9 @@ export class FinetuneJobs {
     // The previous model's layer is handed to the new one, so what the user
     // set on it (additive blending, say) stays on the layer they look at.
     const previousName = previous === null ? undefined : current.find((m) => m.id === previous)?.name;
-    await serveModels(ctx, models, ctx.session.state.chain, previousName ? { replacing: { [name]: previousName } } : {});
+    // The first of a job has none: its layer takes the look of the model it
+    // started from, beside which it is compared.
+    await serveModels(ctx, models, ctx.session.state.chain, previousName ? { replacing: { [name]: previousName } } : { like: { [name]: entry.name } });
     await ctx.session.update({ models });
     if (job.isFinal()) return;
     job.servedEntryId = fentry.id;

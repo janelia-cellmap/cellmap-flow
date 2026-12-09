@@ -160,7 +160,11 @@ export function initBrush({ log }) {
   async function paint(kind, layer) {
     const value = kind === "erase" ? ERASE : kind === "background" ? BACKGROUND : kind === "object" ? objectId : kind === "same" ? undefined : kind;
     const shape = tool === "brush" ? toolSelect.value : undefined;
-    const answer = await sendBrush({ layer, value, arm: TOOL_KEYS[tool], shape, confirm: [...made] });
+    // A layer just started (another paint layer, or paint from before
+    // carried on with) has Neuroglancer's own brush, size 3: it takes the
+    // size and fill limit set here, so they stay as they were left.
+    const kept = layer ? { radius: Number(size.value), maxFill: Number(maxFill.value) } : {};
+    const answer = await sendBrush({ layer, value, arm: TOOL_KEYS[tool], shape, ...kept, confirm: [...made] });
     lit = answer.ok;
     if (answer.ok) {
       show(Number(answer.value), true);

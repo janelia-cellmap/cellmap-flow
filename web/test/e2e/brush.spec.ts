@@ -119,6 +119,14 @@ test.describe("painting with Neuroglancer's brush", () => {
     await expect(page.locator("#brushStatus")).toHaveText("Ctrl+click fills with background.");
     await expect(viewer.getByText("Flood fill tool").last()).toBeVisible();
 
+    // Another paint layer keeps the brush's size, where its own was back at 3.
+    await page.locator("#brushTool").selectOption("disk");
+    await page.locator("#paintLayers > summary").click();
+    await page.locator("#newPaintLayerBtn").click();
+    await expect(page.locator("#brushObjectBtn")).toHaveClass(/active/);
+    await page.waitForTimeout(3500);  // two of the strip's looks at the viewer
+    await expect(page.locator("#brushSize")).toHaveValue("9");
+
     // The first Train of a model shows what it will train with, in the
     // settings dialog, instead of starting; the line under Train says it too.
     // The Train step is folded until it is wanted.

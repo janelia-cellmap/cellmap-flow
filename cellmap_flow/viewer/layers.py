@@ -200,7 +200,11 @@ def prediction_layer(model, host, url_blob, *, dataset_path, postprocess, shader
     if chain_is_segmentation(postprocess):
         return neuroglancer.SegmentationLayer(source=source, **opens_on)
     shader = shader or prediction_shader_for(model, host, postprocess, previous_shader, color, info=info)
-    layer = {"source": source, "shader": shader, **opens_on}
+    # Additive: the prediction's colour is added to the raw under it, which
+    # shows through, and two models' colours mix where both find something.
+    # Only as a new layer's start: a layer redrawn keeps the user's blending
+    # (carried_layer_json).
+    layer = {"source": source, "shader": shader, "blend": "additive", **opens_on}
     if shader_controls:
         layer["shaderControls"] = shader_controls
     return neuroglancer.ImageLayer(**layer)
@@ -343,6 +347,41 @@ def raw_layer_name(dataset_path) -> str:
     return name if name.lower().endswith("raw") else f"{name} raw"
 
 
+# What a layer built anew sets only as a start, so the old layer's wins: the
+# blending of a prediction (additive), which the user may have set back. The
+# browser's carriedLayer has the same list (web/src/viewer/state.ts).
+DEFAULTED_LAYER_KEYS = frozenset({"blend"})
+
+# What a finetuned model's first layer takes from its base model's.
+LIKE_LAYER_KEYS = ("blend", "opacity", "shaderControls")
+
+
+def layer_like(base, new):
+    """``new``, a layer's JSON, with the look the user set on ``base``, another
+    layer's (or None): its blending, opacity and contrast range. For a
+    finetuned model's first layer, beside its base model's: the two are
+    compared, so they are drawn alike, but for the colour, which stays
+    ``new``'s own. A base of another type gives nothing. The browser's
+    likeLayer does the same (web/src/viewer/state.ts)."""
+    merged = dict(new)
+    if base is None or base.get("type") != new.get("type"):
+        return merged
+    for key in LIKE_LAYER_KEYS:
+        value = base.get(key)
+        if key == "shaderControls":
+            value = {k: v for k, v in (value or {}).items() if k != "color"}
+        if value:
+            merged[key] = value
+    return merged
+
+
+def unused_prediction_color(layers) -> str:
+    """The first prediction colour none of ``layers`` (a viewer state's, as
+    JSON) is drawn in, the first of all when every one is taken."""
+    used = {match.group(1) for layer in layers for match in [_COLOR_RE.search(layer.get("shader") or "")] if match}
+    return next((color for color in PREDICTION_COLORS if color not in used), PREDICTION_COLORS[0])
+
+
 def carried_layer_json(old, new):
     """``new``, a layer's JSON, as it takes the place of ``old`` (or None),
     keeping what the user set on ``old``.
@@ -369,7 +408,7 @@ def carried_layer_json(old, new):
         return merged
     same_source = _source_urls(old.get("source")) == _source_urls(new.get("source"))
     for key, value in old.items():
-        if merged.get(key) is not None or key == "name":
+        if key == "name" or (merged.get(key) is not None and key not in DEFAULTED_LAYER_KEYS):
             continue
         if not same_source and key in SOURCE_BOUND_LAYER_KEYS:
             continue
