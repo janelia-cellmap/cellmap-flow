@@ -253,7 +253,9 @@ export function predictionLayer(served: ServedModel, chain: Chain, color: string
     const range = outputDisplayRange(chain.postprocess, info.output_class);
     shader = predictionShader(color, range, outputDtype(chain.postprocess));
   }
-  const layer: LayerSpec = { type: "image", name: served.entry.name, source, shader };
+  // Additive: the prediction's colour is added to the raw under it. Only a
+  // new layer's start: one redrawn keeps the user's blending (carriedLayer).
+  const layer: LayerSpec = { type: "image", name: served.entry.name, source, shader, blend: "additive" };
   const controls = keptControls(keep);
   if (controls) layer.shaderControls = controls;
   if (channel !== null) layer.localPosition = channelPosition(channel);

@@ -23,6 +23,8 @@ earlier dashboard) call it first.
 import logging
 import threading
 
+import neuroglancer
+
 from cellmap_flow.dashboard.services.datasets import to_open_dataset
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.finetune.job_manager.listener import FinetuneJobListener
@@ -32,7 +34,9 @@ from cellmap_flow.jobs.spec import JobStatus, public_server_url
 from cellmap_flow.models.models_config import FinetuneModelConfig
 from cellmap_flow.serving.client import fetch_model_info
 from cellmap_flow.serving.restart_token import read_restart_token
-from cellmap_flow.viewer.layers import limit_downloads, prediction_layer, replace_layer
+from cellmap_flow.viewer.layers import (
+    layer_like, limit_downloads, prediction_layer, replace_layer, unused_prediction_color,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -135,18 +139,27 @@ def add_finetuned_layer(job, model_name):
     # size stands in for a server too old to report one. It opens on the
     # channel picked to show of the model it finetunes, unless one was
     # picked for it (Session.shown_channel).
+    # Drawn as the layer it takes over from (this name's on a re-add, else
+    # the previous iteration's: paint more, train again, and the layer looks
+    # as it was left, colour and contrast included). The first of a job has
+    # none: it takes the look of its base model's layer, which it is compared
+    # with, in a colour no layer has.
+    old_layer_name = job.finetuned_model_name
+    shown = {layer["name"]: layer for layer in viewer.state.to_json().get("layers", [])}
+    old = shown.get(model_name) or shown.get(old_layer_name)
     layer = prediction_layer(
         model_name, inference_job.host, st_data, dataset_path=session.dataset_path, postprocess=session.postprocess,
-        color="red", info=fetch_model_info(server_url),
+        shader=(old or {}).get("shader"), color=unused_prediction_color(shown.values()),
+        info=fetch_model_info(server_url),
         fallback_output_voxel_size=job.params.get("output_voxel_size"), channel=session.shown_channel(model_name),
     )
+    if old is None:
+        layer = neuroglancer.viewer_state.make_layer(layer_like(shown.get(job.model_name), layer.to_json()))
     logger.info(f"Adding neuroglancer layer: {model_name}")
 
     with viewer.txn() as s:
-        # In place of the previous iteration's layer (exact name match), or
-        # of this name's on a re-add, keeping what the user set on it: its
-        # place in the list, additive blending, being hidden.
-        old_layer_name = job.finetuned_model_name
+        # In place of the layer it takes over from, keeping what the user
+        # set on it: its place in the list, its blending, being hidden.
         if old_layer_name and old_layer_name != model_name and old_layer_name in s.layers:
             logger.info(f"Replacing old finetuned layer: {old_layer_name}")
         replace_layer(s.layers, model_name, layer, replacing=old_layer_name)

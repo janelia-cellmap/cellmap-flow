@@ -136,6 +136,7 @@ describe("predictionLayer (layers.prediction_layer)", () => {
       name: "mito",
       source: model.url,
       shader: predictionShader("green", [0, 1], "float32"),
+      blend: "additive",
     });
   });
   it("is a segmentation layer when the chain ends in labels, shader or not", () => {

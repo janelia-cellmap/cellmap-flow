@@ -45,3 +45,16 @@ def test_the_raw_layer_is_named_for_its_dataset():
     assert raw_layer_name("gs://bucket/em/fibsem-uint8") == "fibsem-uint8 raw"
     assert raw_layer_name("/data/raw.zarr/s0") == "raw"
     assert raw_layer_name("") == "data"
+
+
+def test_a_prediction_starts_additive_and_a_finetunes_first_layer_looks_like_its_base():
+    from cellmap_flow.viewer.layers import carried_layer_json, layer_like, unused_prediction_color
+
+    new = {"type": "image", "source": "ft", "shader": 'color(default="green")', "blend": "additive"}
+    # The user's blending wins over the one a redrawn layer starts with.
+    assert carried_layer_json({"type": "image", "source": "ft", "blend": "default"}, new)["blend"] == "default"
+    base = {"type": "image", "name": "mito", "shader": 'color(default="red")', "blend": "default", "opacity": 0.3,
+            "shaderControls": {"normalized": {"range": [0.2, 0.9]}, "color": "#ff0000"}}
+    assert layer_like(base, new) == {**new, "blend": "default", "opacity": 0.3,
+                                     "shaderControls": {"normalized": {"range": [0.2, 0.9]}}}
+    assert unused_prediction_color([base, new]) == "blue"
