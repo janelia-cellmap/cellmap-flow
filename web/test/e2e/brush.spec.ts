@@ -127,6 +127,24 @@ test.describe("painting with Neuroglancer's brush", () => {
     await page.waitForTimeout(3500);  // two of the strip's looks at the viewer
     await expect(page.locator("#brushSize")).toHaveValue("9");
 
+    // So do layers the viewer builds again (a model picked or served pushes it a state).
+    type Rebuilt = { state: { toJSON(): unknown; restoreState(json: unknown): void }; layerManager: { managedLayers: { layer?: { brushRadius?: { value: number } } }[] } };
+    const radii = () => page.evaluate(() => {
+      const built = (document.querySelector<HTMLIFrameElement>("#my_iframe")!.contentWindow as unknown as { viewer: Rebuilt }).viewer;
+      return built.layerManager.managedLayers.map((managed) => managed.layer?.brushRadius?.value).filter((radius) => radius !== undefined);
+    });
+    await page.evaluate(() => {
+      const { state } = (document.querySelector<HTMLIFrameElement>("#my_iframe")!.contentWindow as unknown as { viewer: Rebuilt }).viewer;
+      // As the page builds a layer anew (Use this model's new volume): with no brush of its own.
+      const json = JSON.parse(JSON.stringify(state.toJSON(), (key, value) => (/brush/i.test(key) ? undefined : value))) as { layers: unknown[] };
+      state.restoreState({ ...json, layers: [] });
+      state.restoreState(json);
+    });
+    expect(await radii()).not.toContain(9);
+    await expect.poll(radii, { timeout: 10_000 }).toContain(9);
+    await page.waitForTimeout(3500);
+    await expect(page.locator("#brushSize")).toHaveValue("9");
+
     // The first Train of a model shows what it will train with, in the
     // settings dialog, instead of starting; the line under Train says it too.
     // The Train step is folded until it is wanted.

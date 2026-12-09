@@ -69,7 +69,6 @@ function savedFields() {
     .map((field) => (renamed[field[1]] ? [renamed[field[1]], field[1], field[2]] : field))
     .concat([
       ["batchPixels", "batchPixels", "value"],
-      ["finetuneMode", "finetuneMode", "value"],
       ["tileSize", "tileSize", "value"],
       ["fullLearningRate", "learningRateFull", "value"],
       ["fullLearningRateEase", "learningRateFullEase", "checkbox"],
@@ -88,6 +87,8 @@ function saveFinetuneState() {
   const channel = document.getElementById("trainChannel");
   state.channelByModel = keptChannels(channel.dataset.model, channel.value);
   state.gpuQueues = queuePicker.value();
+  // The Training choice only once it was made: untouched, it follows the model (setBrowserTraining).
+  if (isBrowserMode()) state.pickedMode = document.getElementById("finetuneMode").dataset.picked;
   writeJSON(FINETUNE_STATE_KEY, state, formStorage());
 }
 
@@ -106,6 +107,14 @@ function applySavedState(saved) {
     }
   }
   queuePicker.setValue(saved.gpuQueues);
+  if (isBrowserMode() && saved.pickedMode) pickMode(saved.pickedMode);
+}
+
+// The Training choice the user made, which a model that offers it keeps.
+function pickMode(mode) {
+  const select = document.getElementById("finetuneMode");
+  select.value = mode;
+  select.dataset.picked = mode;
 }
 
 function readPatchesPerEpochOverride() {
@@ -548,7 +557,10 @@ export function setBrowserTraining(model) {
   Array.from(select.options).forEach((option) => {
     option.disabled = !usable.includes(option.value);
   });
-  if (usable.length && !usable.includes(select.value)) select.value = usable[0];
+  // The user's choice while the model offers it; else the whole network
+  // where it can train (it learns what the last layer cannot), else the last layer.
+  const picked = select.dataset.picked;
+  if (usable.length) select.value = usable.includes(picked) ? picked : usable.includes("full") ? "full" : usable[0];
   const both = modes.includes("head") && modes.includes("full");
   document.getElementById("finetuneModeGroup").hidden = !both;
   const note = document.getElementById("finetuneModeNote");
@@ -661,7 +673,10 @@ export function initTrainingForm() {
   updateAugmentAdvice();
 
   if (isBrowserMode()) {
-    document.getElementById("finetuneMode").addEventListener("change", applyTrainingMode);
+    document.getElementById("finetuneMode").addEventListener("change", (event) => {
+      pickMode(event.target.value);
+      applyTrainingMode();
+    });
     ["tileSize", "batchSize"].forEach((id) => document.getElementById(id).addEventListener("change", updateTileHint));
     applyTrainingMode();
   }
