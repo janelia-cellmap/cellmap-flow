@@ -145,7 +145,9 @@ def test_start_hosts_hands_each_job_a_ready_file_and_a_token_and_reads_it(fake_l
     assert job.host == "http://10.1.2.3:8123" and started_jobs() == [job]
     assert fake_lsf.commands() == ["which", "bjobs", "bsub"], "no bpeek, and no bjobs for the job itself"
     (token_file,) = token_files
-    assert token_file.parent == launch.SERVER_LOG_DIR and stat.S_IMODE(token_file.stat().st_mode) == 0o600
+    assert token_file.parent == launch.SERVER_LOG_DIR
+    if os.name != "nt":  # Windows has no such mode bits: a file there is its user's by its folder's ACL
+        assert stat.S_IMODE(token_file.stat().st_mode) == 0o600
     assert job.control_token and job.control_token == token_file.read_text()
     assert not any(job.control_token in word for argv in fake_lsf.calls for word in argv)
 

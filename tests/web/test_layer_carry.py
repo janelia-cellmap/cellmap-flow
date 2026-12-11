@@ -42,6 +42,7 @@ def test_the_raw_layer_is_named_for_its_dataset():
 
     assert raw_layer_name("s3://bucket/jrc_jurkat-1/jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8") == "jrc_jurkat-1 raw"
     assert raw_layer_name("/nrs/data/x.n5/em/") == "x raw"
+    assert raw_layer_name(r"D:\data\jrc_x.zarr\recon-1\em") == "jrc_x raw"  # as Windows writes a path
     assert raw_layer_name("gs://bucket/em/fibsem-uint8") == "fibsem-uint8 raw"
     assert raw_layer_name("/data/raw.zarr/s0") == "raw"
     assert raw_layer_name("") == "data"
