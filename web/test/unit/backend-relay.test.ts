@@ -1,9 +1,9 @@
 // The page side of the relay, its pure parts: a relayed Ask to an
 // ApiRequest, and an ApiResponse to the Reply and Later messages chunkmirage's
-// relay (web/chunkmirage/web/src/relay.ts) turns into a Response.
+// relay (web/chunkmirage/web/engine/src/relay.ts) turns into a Response.
 import { describe, expect, it } from "vitest";
 
-import type { Later, Reply } from "../../chunkmirage/web/src/types";
+import type { Later, Reply } from "../../chunkmirage/web/engine/src/types";
 import { sendResponse, toApiRequest } from "../../src/backend/relay";
 
 const encode = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;

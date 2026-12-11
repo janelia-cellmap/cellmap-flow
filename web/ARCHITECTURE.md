@@ -23,7 +23,7 @@ Neuroglancer (same-origin iframe, ./ng/)
 service worker (src/sw.ts, on chunkmirage's relay.ts)  ── relays to the page over
    │                           a MessageChannel; cancels when the viewer gives up
    ▼
-chunkmirage Engine (web/chunkmirage/web/src/engine.ts, serveStages)
+chunkmirage Engine (web/chunkmirage/web/engine/src/engine.ts, serveStages)
    │ demand queue: finest level first, abandoned chunks dropped unrun;
    │ reads the chunk's input box from the raw level (grown by the model's halo,
    │ clipped to the volume, its edge repeated past it); 512 MB cache of each stage's output
@@ -589,7 +589,7 @@ web/
   build/export_data.py       the constants and catalogs shared with Python → src/generated/python-data.json
   build/portable.ts          the Python both modes run (cellmap_flow/portable) as text, for the engine's Pyodide worker
   build/vite-plugins.ts      the service worker bundle; serves/copies the dashboard's static files and a Neuroglancer build
-  chunkmirage/               (gitignored) the clone; we import web/chunkmirage/web/src/{engine,stages,onnx,relay,routes,asread,materialize}.ts
+  chunkmirage/               (gitignored) the clone; we import web/chunkmirage/web/engine/src/{engine,stages,onnx,relay,routes,asread,materialize}.ts
                              and its Vite plugin web/vite-ort.ts (onnxruntime-web's wasm files served/copied under ./ort/)
   ng/                        (gitignored) the Neuroglancer build, served at ./ng/
   index.html                 (gitignored) rendered

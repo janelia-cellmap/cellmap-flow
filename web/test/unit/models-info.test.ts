@@ -16,7 +16,7 @@ import { entry } from "./backend-fakes";
 import { entryFixture } from "./models-helpers";
 import { portablePython } from "./pyodide";
 
-vi.mock("../../chunkmirage/web/src/engine", async () => {
+vi.mock("../../chunkmirage/web/engine/src/engine", async () => {
   const { portablePython } = await import("./pyodide");
   return {
     Engine: class {

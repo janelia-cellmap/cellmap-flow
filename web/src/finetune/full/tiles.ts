@@ -37,7 +37,7 @@ import type { DepthAxis } from "../../ai-annotate/types";
 import type { DatasetInfo, Inference, PaintStore, PaintVolume, Step } from "../../contracts";
 import { copyBox, edgePadded } from "../../infer/stages";
 import { applyNormalizers, selectedChannel } from "../../infer/norms";
-import { padded } from "../../../chunkmirage/web/src/stages";
+import { padded } from "../../../chunkmirage/web/engine/src/stages";
 import type { PaintedChunk, TargetTransform } from "../types";
 import { chunkKey, paintedChunkIndices, readPaintedChunk } from "../volume";
 

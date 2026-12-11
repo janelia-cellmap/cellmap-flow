@@ -22,7 +22,7 @@
 // large run. The run goes on while the user browses; Cancel stops it. The
 // region's geometry is region.ts's, the run run.ts's, the folder and the
 // zip output.ts's.
-import { directoryStore, memoryStore } from "../../chunkmirage/web/src/materialize";
+import { directoryStore, memoryStore } from "../../chunkmirage/web/engine/src/materialize";
 import { pageBase, shownChannel } from "../backend/serving";
 import type { AppContext, LayerSpec, ServedModel } from "../contracts";
 import { type HandleStore, indexedDbHandles, localKeyFor, localUrl, pickDirectory, supportsLocalFolders } from "../local-folder";

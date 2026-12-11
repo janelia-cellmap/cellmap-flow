@@ -20,7 +20,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type ProxyOptions } from "vite";
 
-import { ortRuntime } from "./chunkmirage/web/vite-ort.ts";
+import { ortRuntime } from "./chunkmirage/web/engine/vite.js";
 import { dashboardStatic, localNeuroglancer, serviceWorker } from "./build/vite-plugins.ts";
 
 const here = import.meta.dirname;
@@ -49,7 +49,7 @@ export default defineConfig({
     },
   },
   worker: { format: "es" },
-  // chunkmirage's Pyodide workers import its Python from web/chunkmirage/src as text, and ours from cellmap_flow/portable
+  // chunkmirage's Pyodide workers import its Python from web/chunkmirage/web/engine/python as text (copied there by scripts/fetch-chunkmirage.sh), and ours from cellmap_flow/portable
   server: { proxy: ngProxy, fs: { allow: [here, CHUNKMIRAGE, DASHBOARD_STATIC, PORTABLE_PYTHON] } },
   preview: { proxy: ngProxy },
 });

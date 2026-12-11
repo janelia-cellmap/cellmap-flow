@@ -2,7 +2,7 @@
 // session over the model with the head's input added as a second output
 // (onnx-head.ts withFeatureOutput), fed the same float32 blocks the model
 // stage feeds at inference. The session is built as chunkmirage's Onnx
-// builds its (web/chunkmirage/web/src/onnx.ts): on WebGPU when the browser
+// builds its (web/chunkmirage/web/engine/src/onnx.ts): on WebGPU when the browser
 // has it, else on WASM (the CPU); ORT's WebAssembly runtime from ort/ beside
 // the page unless something set the path already (the page's inference
 // shares this module instance of ORT, and with it the setting); in Node
@@ -11,7 +11,7 @@
 // and this one is released when the run ends (dispose).
 import * as ort from "onnxruntime-web/webgpu";
 
-import { exclusive } from "../../chunkmirage/web/src/onnx";
+import { exclusive } from "../../chunkmirage/web/engine/src/onnx";
 import { float16ArrayToFloat32, withFeatureOutput } from "./onnx-head";
 import type { Head, ModelFeatures } from "./types";
 
