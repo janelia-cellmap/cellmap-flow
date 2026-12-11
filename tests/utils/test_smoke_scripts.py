@@ -14,7 +14,7 @@ SMOKE = Path(__file__).resolve().parents[1] / "smoke"
 
 
 def _run(script):
-    return subprocess.run([sys.executable, str(SMOKE / script)], capture_output=True, text=True, timeout=300)
+    return subprocess.run([sys.executable, "-X", "faulthandler", str(SMOKE / script)], capture_output=True, text=True, timeout=300)
 
 
 def test_numpy_and_torch_share_one_openmp_runtime():

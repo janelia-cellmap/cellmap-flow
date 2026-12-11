@@ -16,6 +16,8 @@ from click.testing import CliRunner
 from cellmap_flow.cli import envs_cli
 from cellmap_flow.cli.main import cli
 from cellmap_flow.models.configs.base import ModelConfig
+from cellmap_flow.models import envs
+from tests.utils.test_model_envs import make_python
 
 MANIFEST = """
 [pypi-dependencies]
@@ -33,15 +35,13 @@ def setup(tmp_path, monkeypatch):
     aliases file, and subprocess.run recording what it is asked to run."""
     manifest = tmp_path / "pixi.toml"
     manifest.write_text(textwrap.dedent(MANIFEST))
-    (tmp_path / ".pixi" / "envs" / "dacapo" / "bin").mkdir(parents=True)
-    (tmp_path / ".pixi" / "envs" / "dacapo" / "bin" / "python").write_text("")
+    make_python(tmp_path / ".pixi" / "envs" / "dacapo")
     # What pixi writes once the whole environment is in.
     (tmp_path / ".pixi" / "envs" / "dacapo" / "conda-meta").mkdir()
     (tmp_path / ".pixi" / "envs" / "dacapo" / "conda-meta" / "pixi").write_text("{}")
-    (tmp_path / "conda" / "bin").mkdir(parents=True)
-    (tmp_path / "conda" / "bin" / "python").write_text("")
+    make_python(tmp_path / "conda")
     aliases = tmp_path / "envs.yaml"
-    aliases.write_text(f"mine: {tmp_path}/conda\n")
+    aliases.write_text(f"mine: {tmp_path / 'conda'}\n")
     monkeypatch.setenv("CELLMAP_FLOW_PIXI_MANIFEST", str(manifest))
     monkeypatch.setenv("CELLMAP_FLOW_ENVS_FILE", str(aliases))
     monkeypatch.setenv("PIXI_EXE", "/opt/pixi")
@@ -78,9 +78,9 @@ def test_list_says_where_each_is_and_which_types_default_to_it(setup):
     root = setup.root
     # The real cellpose type defaults to cellpose4 too.
     assert rows["cellpose4"] == ["cellpose4", "pixi", "no", "no", "cellpose,", "cellpose-test",
-                                 f"{root}/.pixi/envs/cellpose4"]
-    assert rows["dacapo"] == ["dacapo", "pixi", "yes", "yes", "-", f"{root}/.pixi/envs/dacapo"]
-    assert rows["mine"] == ["mine", "alias", "yes", "unchecked", "-", f"{root}/conda"]
+                                 str(root / ".pixi" / "envs" / "cellpose4")]
+    assert rows["dacapo"] == ["dacapo", "pixi", "yes", "yes", "-", str(root / ".pixi" / "envs" / "dacapo")]
+    assert rows["mine"] == ["mine", "alias", "yes", "unchecked", "-", str(root / "conda")]
     assert rows["nowhere"] == ["nowhere", "missing", "-", "-", "nowhere-test", "-"]
     assert "Decided per model:\n" in result.output and "  per-model-test: fly for a raw checkpoint\n" in result.output
 
@@ -93,13 +93,14 @@ def test_install_runs_pixi_on_the_lock_as_it_is(setup):
 
 @pytest.mark.parametrize("name, python", [
     ("cellpose4", ["/opt/pixi", "run", "--frozen", "--manifest-path", "MANIFEST", "-e", "cellpose4", "python"]),
-    ("mine", ["ROOT/conda/bin/python"]),
+    ("mine", ["PYTHON"]),
     ("current", [sys.executable]),
 ])
 def test_check_imports_cellmap_flow_in_the_env(setup, name, python):
     result = _invoke("check", name)
     assert result.exit_code == 0 and result.output.endswith(f"{name}: ok\n"), result.output
-    python = [a.replace("MANIFEST", str(setup.manifest)).replace("ROOT", str(setup.root)) for a in python]
+    python = [a.replace("MANIFEST", str(setup.manifest)).replace("PYTHON", envs.env_python(setup.root / "conda"))
+              for a in python]
     assert setup.ran == [[*python, "-P", "-c", "import cellmap_flow; print(cellmap_flow.__file__)"]]
     assert ("not installed" in result.output) is (name == "cellpose4")
 
@@ -115,8 +116,7 @@ def test_a_pixi_env_whose_install_stopped_part_way_is_not_installed(setup):
     from cellmap_flow.models import envs
 
     half = setup.root / ".pixi" / "envs" / "cellpose4"
-    (half / "bin").mkdir(parents=True)
-    (half / "bin" / "python").write_text("")
+    make_python(half)
     (half / "conda-meta").mkdir()
     (half / "conda-meta" / "pixi_env_prefix").write_text(str(half))  # there once the conda packages are
 
@@ -128,6 +128,7 @@ def test_a_pixi_env_whose_install_stopped_part_way_is_not_installed(setup):
     assert envs.is_installed("cellpose4")
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("terminal, foreground, answer, agreed", [
     (True, True, True, True), (True, True, False, False), (False, False, None, True), (True, False, None, True)])
 def test_the_commands_ask_at_a_terminal_before_installing_a_models_env(terminal, foreground, answer, agreed,

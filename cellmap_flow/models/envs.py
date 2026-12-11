@@ -26,10 +26,10 @@ model's inference server, and its finetuning job, run instead::
   sets), else the ``pixi`` on PATH.
 - an absolute path to a conda environment or virtualenv that has
   cellmap-flow installed. The program runs as ``<path>/bin/python -P -m
-  <module>``.
+  <module>`` (on Windows the environment's ``python.exe``: ``env_python``).
 
-A value with a ``/`` in it, or starting with ``~``, is a path; anything
-else is a pixi environment's name.
+A value with a ``/`` in it (or a ``\\``, on Windows), or starting with
+``~``, is a path; anything else is a pixi environment's name.
 
 A name that ``~/.cellmap_flow/envs.yaml`` maps to a path is that path: an
 alias, which wins over a pixi environment of the same name. It is how a
@@ -88,7 +88,7 @@ _warned = set()
 
 def is_path(env: str) -> bool:
     """Whether ``env`` names a directory rather than a pixi environment."""
-    return "/" in env or env.startswith("~")
+    return "/" in env or "\\" in env or env.startswith("~")
 
 
 def aliases_file() -> Path:
@@ -172,12 +172,24 @@ def has_pixi() -> bool:
     return bool(os.environ.get("PIXI_EXE") or shutil.which("pixi"))
 
 
+def env_python(directory) -> str:
+    """The python of the environment in ``directory``: ``bin/python``, or on
+    Windows ``python.exe`` (a conda or pixi environment's) or
+    ``Scripts\\python.exe`` (a virtualenv's). Where there is none, the path
+    one would have."""
+    if os.name != "nt":
+        return os.path.join(directory, "bin", "python")
+    at_root = os.path.join(directory, "python.exe")
+    in_scripts = os.path.join(directory, "Scripts", "python.exe")
+    return in_scripts if os.path.exists(in_scripts) and not os.path.exists(at_root) else at_root
+
+
 def _check_directory(what: str, path: str, model_name: str) -> None:
     if not os.path.isabs(path):
         raise ConfigError(f"Model '{model_name}': {what} must be an absolute path")
-    if not os.path.exists(os.path.join(path, "bin", "python")):
+    if not os.path.exists(env_python(path)):
         raise ConfigError(
-            f"Model '{model_name}': {what} has no bin/python; it must be a "
+            f"Model '{model_name}': {what} has no python ({env_python(path)}); it must be a "
             "conda environment or virtualenv with cellmap-flow installed"
         )
 
@@ -267,7 +279,7 @@ def is_installed(env: str) -> bool:
     is looked for, else ``mark_installed``'s.
     """
     directory = prefix(env)
-    if not os.path.exists(os.path.join(directory, "bin", "python")):
+    if not os.path.exists(env_python(directory)):
         return False
     if _directory(env) is not None:
         return True
@@ -282,7 +294,7 @@ def mark_installed(env: str) -> None:
     again. Nothing is written where pixi's file is, or where there is no
     environment (a pixi with detached environments installs elsewhere)."""
     directory = prefix(env)
-    if is_installed(env) or not os.path.exists(os.path.join(directory, "bin", "python")):
+    if is_installed(env) or not os.path.exists(env_python(directory)):
         return
     try:
         Path(directory, "conda-meta").mkdir(exist_ok=True)
@@ -442,7 +454,7 @@ def python(env: str) -> List[str]:
     """The python of ``env``: a directory's ``bin/python``, or ``pixi run ... python``."""
     directory = _directory(env)
     if directory is not None:
-        return [os.path.join(directory, "bin", "python")]
+        return [env_python(directory)]
     return _pixi_run(env) + ["python"]
 
 

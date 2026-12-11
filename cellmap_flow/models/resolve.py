@@ -457,7 +457,7 @@ def _bioimage(model: str, name: str, how: str, request: _Request, notes=(), list
 
 def _bioimage_name(source: str) -> str:
     """A model name from a bioimage.io source: its nickname, record or folder, not "files" or "1.2"."""
-    parts = [p for p in re.split(r"[/:]", source) if p]
+    parts = [p for p in re.split(r"[/\\:]", source) if p]  # a backslash: a path on Windows
     for part in reversed(parts):
         stem = part
         for suffix in (*_RDF_SUFFIXES, ".zip", ".yaml"):

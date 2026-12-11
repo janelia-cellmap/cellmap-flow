@@ -12,9 +12,15 @@ burst of output (a traceback) wait on the file server line by line.
 
 Standard library only, and run as a script (``python -P <this file> LOG``),
 so it works with any interpreter and needs nothing of cellmap-flow's.
+
+``python -P <this file> LOG -- COMMAND ARG...`` runs the command itself, with
+its output and errors as the input, and exits as the command did: what
+``set -o pipefail; COMMAND 2>&1 | tee LOG`` is in a shell, for where there is
+none (Windows).
 """
 
 import os
+import subprocess
 import sys
 import threading
 
@@ -54,7 +60,21 @@ def tee(source, sink, path, interval=SYNC_INTERVAL_S):
             sync_now()
 
 
+def run(command, sink, path, interval=SYNC_INTERVAL_S):
+    """Run ``command`` (an argv), its output and errors copied as ``tee``
+    copies them, and return its exit status."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    try:
+        tee(process.stdout, sink, path, interval)
+    finally:
+        process.stdout.close()
+    return process.wait()
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit(f"usage: {sys.argv[0]} LOG_FILE")
-    tee(sys.stdin.buffer, sys.stdout.buffer, sys.argv[1])
+    if len(sys.argv) == 2:
+        tee(sys.stdin.buffer, sys.stdout.buffer, sys.argv[1])
+    elif len(sys.argv) > 3 and sys.argv[2] == "--":
+        sys.exit(run(sys.argv[3:], sys.stdout.buffer, sys.argv[1]))
+    else:
+        sys.exit(f"usage: {sys.argv[0]} LOG_FILE [-- COMMAND ARG...]")

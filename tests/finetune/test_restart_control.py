@@ -26,6 +26,7 @@ SCRIPT_TEST = os.path.join(os.path.dirname(__file__), os.pardir, "script_test")
 RAW = os.path.join(SCRIPT_TEST, "dummy.zarr", "raw")
 
 
+@pytest.mark.posix
 def test_the_token_is_private_and_made_once(tmp_path):
     assert read_restart_token(tmp_path) is None
     token = read_or_create_restart_token(tmp_path)  # a run from before tokens gets one on demand

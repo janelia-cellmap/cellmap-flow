@@ -338,7 +338,8 @@ def raw_layer_name(dataset_path) -> str:
     path's last part; "data" with no path, and a name that ends in "raw" is
     left as it is. The browser's viewer names it the
     same (web/src/viewer/layers.ts rawLayerName)."""
-    parts = [part for part in str(dataset_path or "").split("/") if part and not part.endswith(":")]
+    # Either slash: a volume on a Windows disk is given as D:\data\volume.zarr.
+    parts = [part for part in re.split(r"[/\\]", str(dataset_path or "")) if part and not part.endswith(":")]
     container = next((part for part in parts if _CONTAINER.search(part)), None)
     name = _CONTAINER.sub("", container) if container else (parts[-1] if parts else "")
     if not name:

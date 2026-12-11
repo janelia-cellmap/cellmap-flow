@@ -9,8 +9,22 @@ which is the dashboard's.
 
 import json
 import os
+import time
 import uuid
 from pathlib import Path
+
+
+def replace(source, target) -> None:
+    """``os.replace``. On Windows it is refused (PermissionError) while
+    another process has ``target`` open, as a reader does for a moment: it
+    is tried again for a second before the error is raised."""
+    for attempt in range(10):
+        try:
+            return os.replace(source, target)
+        except PermissionError:
+            if os.name != "nt" or attempt == 9:
+                raise
+            time.sleep(0.1)
 
 
 def write_json_atomically(path, data) -> None:
@@ -28,6 +42,6 @@ def write_json_atomically(path, data) -> None:
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
     try:
         tmp.write_text(text)
-        os.replace(tmp, path)
+        replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)  # still there only if the write or the replace failed
