@@ -1,5 +1,5 @@
 // A served model's view as stages of chunkmirage's engine (Engine.serveStages,
-// web/chunkmirage/web/src/stages.ts): the browser's side of the Python
+// web/chunkmirage/web/engine/src/stages.ts): the browser's side of the Python
 // server's pipeline (serving/chunkmirage_ops.py), two stages as there are two
 // ops there:
 //
@@ -34,10 +34,10 @@
 // The forward pass is a function the engine wires (chunkmirage's Onnx.run),
 // so everything here runs in node and the tests feed the stages fake blocks
 // and a fake model.
-import type { Output } from "../../chunkmirage/web/src/onnx";
-import { inputBox } from "../../chunkmirage/web/src/stages";
-import type { Block, Stage, StageAt } from "../../chunkmirage/web/src/stages";
-import type { Numbers } from "../../chunkmirage/web/src/asread";
+import type { Output } from "../../chunkmirage/web/engine/src/onnx";
+import { inputBox } from "../../chunkmirage/web/engine/src/stages";
+import type { Block, Stage, StageAt } from "../../chunkmirage/web/engine/src/stages";
+import type { Numbers } from "../../chunkmirage/web/engine/src/asread";
 import type { Chain, ModelEntry, Step } from "../contracts";
 import { canonicalJson } from "../shared/args";
 import { asDtype } from "./dtype";

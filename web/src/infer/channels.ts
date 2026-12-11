@@ -4,7 +4,7 @@
 // channel the chain picks (norms.ts selectedChannel), as the server reads it
 // (io/raw.py channel_select).
 //
-// The reader has two ways with channels (web/chunkmirage/web/src/sources.ts).
+// The reader has two ways with channels (web/chunkmirage/web/engine/src/sources.ts).
 // A precomputed volume of several, or a stack://, is read whole: every block
 // holds all its channels, one after another, and its SourceInfo counts them.
 // A zarr image's leading axes (OME-Zarr's c, of the czyx light microscopy
@@ -15,7 +15,7 @@
 // the labels from the group's omero metadata. The axis is the one the
 // server's rule picks: the leading axis named as a channel axis is
 // (PYTHON.channels.axis_names), else the first.
-import type { SourceInfo } from "../../chunkmirage/web/src/types";
+import type { SourceInfo } from "../../chunkmirage/web/engine/src/types";
 import { PYTHON } from "../generated/python-data";
 
 export interface RawChannels {
@@ -37,7 +37,7 @@ const ONE: RawChannels = { count: 1, labels: null, axis: null };
 export async function rawChannels(url: string, source: SourceInfo): Promise<RawChannels> {
   if (source.channels > 1) return { count: source.channels, labels: null, axis: null };
   // zarrita on the page only for this, the reader worker has its own
-  const { fetchStore, openImage, zarr } = await import("../../chunkmirage/web/src/ome");
+  const { fetchStore, openImage, zarr } = await import("../../chunkmirage/web/engine/src/ome");
   let image: Awaited<ReturnType<typeof openImage>>;
   try {
     image = await openImage(url);

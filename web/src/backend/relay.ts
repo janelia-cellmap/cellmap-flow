@@ -5,7 +5,7 @@
 // and a request the service worker does not see goes to the static host and
 // 404s. listenForApiRequests() then answers each relayed request through the
 // Backend: the service worker (src/sw.ts, on chunkmirage's relay) posts the
-// request as an Ask (web/chunkmirage/web/src/types.ts) with a MessagePort,
+// request as an Ask (web/chunkmirage/web/engine/src/types.ts) with a MessagePort,
 // chunkmirage's route() (routes.ts there) hands the ones under /api/ here,
 // and the answer goes back on the port as a Reply (whole) or a Reply head
 // with `stream: true` and then Laters (an event stream's pieces, then
@@ -15,8 +15,8 @@
 // declining what is not theirs would answer for each other.
 //
 // toApiRequest and sendResponse are the pure parts, exported for the tests.
-import { route } from "../../chunkmirage/web/src/routes";
-import type { Ask, Later, Reply } from "../../chunkmirage/web/src/types";
+import { route } from "../../chunkmirage/web/engine/src/routes";
+import type { Ask, Later, Reply } from "../../chunkmirage/web/engine/src/types";
 import type { ApiRequest, ApiResponse, Backend } from "../contracts";
 
 /** sessionStorage key set across the one reload that makes the service
