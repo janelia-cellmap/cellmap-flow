@@ -1,0 +1,83 @@
+cellmap_flow.serving.post_pool
+==============================
+
+.. py:module:: cellmap_flow.serving.post_pool
+
+.. autoapi-nested-parse::
+
+   Postprocessing steps that hold Python's lock, run in processes of their own.
+
+   A model server computes the chunks of a view on threads. A step that keeps
+   Python's lock while it works (the mutex watershed of ``AffinityPostprocessor``)
+   runs one chunk at a time on them however many cores the job has: four chunks
+   of a ViT's 128-voxel affinities took 19.8 s on four threads, 5 s each as one
+   alone does, and 6.7 s in four processes. So a step that says
+   ``separate_process`` is run here, in a pool of worker processes, one per core
+   the job may use; the thread that asked waits for it without the lock.
+
+   Only a step with no state of its own can: the worker builds its own copy from
+   the step as the Processing tab sent it (``{"name": ..., **params}``), so what
+   a step learns from one chunk (a blockwise merger's equivalences) would stay
+   in the worker. The chunk and its result are copied to and from the worker,
+   tens of ms against the seconds such a step takes.
+
+   ``CELLMAP_FLOW_POSTPROCESS_WORKERS`` sets the number of workers; 0 runs every
+   step in the server's own process, as with one core.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   cellmap_flow.serving.post_pool.logger
+   cellmap_flow.serving.post_pool.WORKERS_ENV
+   cellmap_flow.serving.post_pool.MAX_WORKERS
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   cellmap_flow.serving.post_pool.worker_count
+   cellmap_flow.serving.post_pool.warm
+   cellmap_flow.serving.post_pool.run
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: WORKERS_ENV
+   :value: 'CELLMAP_FLOW_POSTPROCESS_WORKERS'
+
+
+.. py:data:: MAX_WORKERS
+   :value: 16
+
+
+.. py:function:: worker_count() -> int
+
+   How many worker processes to run: ``WORKERS_ENV``, else the cores this
+   job may use (the smaller of the cores the process is allowed on and the
+   slots LSF gave it) up to MAX_WORKERS, and none when that is one.
+
+
+.. py:function:: warm(step: dict)
+
+   Start the workers and have them build ``step``, without waiting: the
+   first chunks of a layer then do not wait for Python to start in each.
+
+
+.. py:function:: run(step: dict, post, block, **kwargs)
+
+   ``post(block, **kwargs)``, computed in a worker by its own copy of
+   ``step`` (which ``post`` was built from). In this process when there are
+   no workers, the step is not cellmap_flow's own (``_in_workers``), or once
+   the pool has broken (a worker killed): the chunk is still computed, as
+   before there were workers. What the step raises is raised here.
+
+

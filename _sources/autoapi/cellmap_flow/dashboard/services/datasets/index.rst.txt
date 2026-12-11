@@ -1,0 +1,98 @@
+cellmap_flow.dashboard.services.datasets
+========================================
+
+.. py:module:: cellmap_flow.dashboard.services.datasets
+
+.. autoapi-nested-parse::
+
+   Showing the running models on the dataset the person opens.
+
+   An inference server serves one model, and can hold more than one dataset:
+   the one it serves and the one before (serving.protocol.DATASET_CONTROL_PATH).
+   So opening another dataset (POST /api/set-data) asks each running server to
+   open it there, rather than start a new job or load its model again, and
+   draws each model's layer on the new viewer as its server answers.
+
+   - ``switch_job(job, path)``: have ``job``'s server serve ``path``; why it
+     could not, or None.
+   - ``to_open_dataset(job)``: the same for the session's dataset, when the
+     job's server serves another: a model that came up after an Open
+     (services.launch), a finetune's next iteration (finetune_layers), a model
+     the ranking reads (routes.finetune.rank_routes).
+   - ``switch_all(path, viewer)``: every running server, in parallel and in the
+     background, each model's layer drawn into ``viewer`` as its server
+     answers.
+
+   A job keeps where it is (``dataset_path``), the switch under way
+   (``switching_to``) and why its last one failed (``switch_error``), as
+   jobs.spec.Job lists them. Session.on_current_dataset reads the first: only a
+   job on the open dataset gets a layer (routes.pipeline's redraw,
+   services.launch._show); the Models tab's Loaded models list says why another
+   is not shown, and its Submit starts that one again
+   (services.launch.update_run_models).
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   cellmap_flow.dashboard.services.datasets.logger
+   cellmap_flow.dashboard.services.datasets.MAX_PARALLEL_SWITCHES
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   cellmap_flow.dashboard.services.datasets.switch_job
+   cellmap_flow.dashboard.services.datasets.to_open_dataset
+   cellmap_flow.dashboard.services.datasets.switch_all
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: MAX_PARALLEL_SWITCHES
+   :value: 8
+
+
+.. py:function:: switch_job(job, path) -> Optional[str]
+
+   Have ``job``'s server open ``path`` and serve it from now on, unless
+   it serves it already. Returns why it could not, or None.
+
+   On success the job's ``dataset_path`` is ``path`` and its
+   ``switch_error`` None; on failure ``switch_error`` says why, and the job
+   is where it was, or on no dataset ("") when its server did not answer.
+   Never raises (client.switch_dataset does not); one
+   job's switches run one at a time.
+
+
+.. py:function:: to_open_dataset(job) -> Optional[str]
+
+   Have ``job``'s server serve the session's dataset when it serves
+   another (Session.on_current_dataset). Returns why it could not, or None:
+   it does now, it did already, or there is nothing open to serve.
+
+
+.. py:function:: switch_all(path, viewer) -> threading.Thread
+
+   Switch every running server to ``path``, in the background, and draw
+   each model's layer into ``viewer`` as soon as its own server has
+   switched: as Submit draws one (services.launch.draw_layer), from the
+   model_info the switch answered with. Returns the thread.
+
+   Up to MAX_PARALLEL_SWITCHES servers are asked at once, each on its
+   own: one that is slow, cannot read the dataset or cannot switch at all
+   holds up no other. A layer is drawn only while ``path`` is still the
+   session's dataset and ``viewer`` its viewer: an Open after this one
+   wins, and its own switch_all asks each server again. A job not yet up
+   (no host) is not asked; services.launch._show switches it as it comes
+   up. It ends with one log line, which says which could not and why.
+
+

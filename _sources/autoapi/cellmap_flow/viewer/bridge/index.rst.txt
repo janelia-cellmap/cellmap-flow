@@ -1,0 +1,88 @@
+cellmap_flow.viewer.bridge
+==========================
+
+.. py:module:: cellmap_flow.viewer.bridge
+
+.. autoapi-nested-parse::
+
+   The dashboard's script in neuroglancer's page (static/js/lib/viewer-bridge.js).
+
+   The viewer is served by neuroglancer's own Python server, on another port
+   than the dashboard: another origin, so the dashboard's page cannot reach
+   into the frame it shows the viewer in. What it needs done there (set the
+   paint value and arm the brush without a state push, which would make
+   neuroglancer build its layers again; see the script's head) is done by a
+   script in the viewer's page, which the dashboard posts its commands to.
+
+   ``install_viewer_bridge`` has neuroglancer serve its client as it does, with
+   that script added to the page. The script is the dashboard's own module, the
+   one the browser mode calls directly, with its ``export`` keywords taken off.
+
+
+
+Attributes
+----------
+
+.. autoapisummary::
+
+   cellmap_flow.viewer.bridge.logger
+   cellmap_flow.viewer.bridge.BRIDGE_MODULE
+
+
+Classes
+-------
+
+.. autoapisummary::
+
+   cellmap_flow.viewer.bridge.BridgedContentSource
+
+
+Functions
+---------
+
+.. autoapisummary::
+
+   cellmap_flow.viewer.bridge.bridge_script
+   cellmap_flow.viewer.bridge.add_bridge
+   cellmap_flow.viewer.bridge.install_viewer_bridge
+
+
+Module Contents
+---------------
+
+.. py:data:: logger
+
+.. py:data:: BRIDGE_MODULE
+
+.. py:function:: bridge_script() -> str
+
+   The bridge module as a plain script that listens once it has run.
+
+
+.. py:class:: BridgedContentSource(inner)
+
+
+
+   neuroglancer's client from ``inner``, its page with the bridge script in it.
+
+
+   .. py:attribute:: inner
+
+
+   .. py:method:: get(name, query)
+
+
+.. py:function:: add_bridge(page: bytes) -> bytes
+
+   ``page`` (the client's index.html) with the bridge script before ``</body>``.
+
+
+.. py:function:: install_viewer_bridge()
+
+   Serve neuroglancer's client with the bridge script in its page.
+
+   Safe to call again: the source is wrapped once. A neuroglancer whose
+   static source cannot be wrapped keeps its own, and painting works as
+   neuroglancer has it (the brush by its key).
+
+
