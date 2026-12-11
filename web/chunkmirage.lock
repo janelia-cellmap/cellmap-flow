@@ -2,4 +2,4 @@
 # web/scripts/fetch-chunkmirage.sh clones into web/chunkmirage/ (gitignored).
 # One line to bump; CI and local builds read the same file.
 repo=https://github.com/JaneliaSciComp/chunkmirage
-sha=0c3cf9d9d9b1e517198b98c29bb3119a1d3a3b11
+sha=fbd49cfdb4e242a5711f60e324055d02c6f72414

@@ -7,7 +7,7 @@
 // A sample must be, byte for byte, the block the model stage feeds the model
 // when it serves a chunk of the layer, or the head would train on inputs it
 // never sees at inference. So the steps here are the engine's for a stage's
-// input (web/chunkmirage/web/src/engine.ts: stagedChunk, input), with the
+// input (web/chunkmirage/web/engine/src/engine.ts: stagedChunk, input), with the
 // same functions where there are functions to share:
 //
 //   - the chunk's box on the served output grid, clipped to the level
@@ -27,7 +27,7 @@
 // the volume was made), as the server's PatchReader normalizes through the
 // session's own input_norm_config: the paint was drawn over the prediction
 // that chain produced.
-import { inputBox, padded, type StageAt } from "../../chunkmirage/web/src/stages";
+import { inputBox, padded, type StageAt } from "../../chunkmirage/web/engine/src/stages";
 import type { Inference } from "../contracts";
 import { chooseRawLevel, geometryOf, halo as haloOf, inputShape, outputLevel, outputShape, ratio } from "../infer/geometry";
 import { selectedChannel } from "../infer/norms";

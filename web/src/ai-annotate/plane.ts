@@ -9,7 +9,7 @@
 // server's for the same volume and point, by construction.
 //
 // Where voxel 0 is, on the raw side. A DatasetInfo level's `origin` is the
-// OME translation as chunkmirage reads it (web/chunkmirage/web/src/ome.ts
+// OME translation as chunkmirage reads it (web/chunkmirage/web/engine/src/ome.ts
 // openImage composes each level's coordinateTransformations and takes the
 // shift as the origin, converted to nm by infer/geometry.ts datasetInfoFrom),
 // and an OME translation is voxel 0's CENTRE: that is how the Python reads a
@@ -25,7 +25,7 @@
 // corner of its voxel 0; it is not, by the code above (the comment only
 // shifts the initial view centre by half a voxel, which is why nothing
 // shows it).
-import { padded } from "../../chunkmirage/web/src/stages";
+import { padded } from "../../chunkmirage/web/engine/src/stages";
 import type { DatasetInfo, Inference, PaintVolume } from "../contracts";
 import { chooseRawLevel, clipBox, type Level } from "../infer/geometry";
 import { buildRecolorPrompt } from "./prompts";

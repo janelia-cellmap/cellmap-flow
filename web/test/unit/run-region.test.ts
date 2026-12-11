@@ -23,7 +23,7 @@ import { DATASET, entry, type FakeContext, fakeContext, NAME_54, NAME_56 } from 
 
 const asked = vi.hoisted(() => ({ materialize: [] as { view: string; store: unknown; options: Record<string, unknown> }[] }));
 
-vi.mock("../../chunkmirage/web/src/engine", () => ({
+vi.mock("../../chunkmirage/web/engine/src/engine", () => ({
   Engine: class {
     /** The raw volume as the engine opens it: one 8 nm level, 1000 voxels a side. */
     sources = {

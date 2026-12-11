@@ -5,13 +5,13 @@
 // agree with the Python server (models/geometry.py, io/multiscale.py,
 // serving/chunkmirage_server.py) where the two differed. The input box of a
 // chunk, its clipping to the volume and the padding past it are chunkmirage's
-// engine's (web/chunkmirage/web/src/stages.ts: inputBox, padded), given the
+// engine's (web/chunkmirage/web/engine/src/stages.ts: inputBox, padded), given the
 // halo and the ratio from here.
 //
 // Axis order is (z, y, x) throughout. Lengths named *_shape are in nm, as
 // Python's ModelGeometry has them; a shape in voxels says so.
 import type { DatasetInfo, ModelEntry } from "../contracts";
-import type { SourceInfo } from "../../chunkmirage/web/src/types";
+import type { SourceInfo } from "../../chunkmirage/web/engine/src/types";
 import { PYTHON } from "../generated/python-data";
 import type { RawChannels } from "./channels";
 

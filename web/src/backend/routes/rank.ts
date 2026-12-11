@@ -65,8 +65,8 @@
 // next listing is of what it read, and POST /api/finetune/rank/add {ref}
 // adds a model by hand, by any ref the tab's Add a model takes, to every
 // listing after, without serving it.
-import { TYPED } from "../../../chunkmirage/web/src/asread";
-import { inputBox } from "../../../chunkmirage/web/src/stages";
+import { TYPED } from "../../../chunkmirage/web/engine/src/asread";
+import { inputBox } from "../../../chunkmirage/web/engine/src/stages";
 import { percentile } from "../../ai-annotate/mask";
 import type { AppContext, Chain, DatasetInfo, ModelEntry, PaintVolume, ServedModel, Step } from "../../contracts";
 import { FINETUNED_REPO } from "../../contracts";

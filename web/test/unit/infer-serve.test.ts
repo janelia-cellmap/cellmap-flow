@@ -14,7 +14,7 @@ import { entry } from "./backend-fakes";
 
 const engineCalls = vi.hoisted(() => ({ served: [] as string[], unserved: [] as string[] }));
 
-vi.mock("../../chunkmirage/web/src/engine", () => ({
+vi.mock("../../chunkmirage/web/engine/src/engine", () => ({
   Engine: class {
     sources = {
       raw: {

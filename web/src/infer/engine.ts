@@ -36,10 +36,10 @@
 // writes the OME-Zarr. Nothing of the walk or the zarr is here; this file
 // names the view's one level and the format.
 import { PORTABLE_MODULES } from "../../build/portable";
-import { Engine } from "../../chunkmirage/web/src/engine";
-import { Onnx, type OnnxModel } from "../../chunkmirage/web/src/onnx";
-import type { Stage } from "../../chunkmirage/web/src/stages";
-import type { ViewInfo } from "../../chunkmirage/web/src/types";
+import { Engine } from "../../chunkmirage/web/engine/src/engine";
+import { Onnx, type OnnxModel } from "../../chunkmirage/web/engine/src/onnx";
+import type { Stage } from "../../chunkmirage/web/engine/src/stages";
+import type { ViewInfo } from "../../chunkmirage/web/engine/src/types";
 import type { Chain, DatasetInfo, GpuLimits, Inference, InferenceStats, ModelEntry, OutputActivation, RegionPlan, RegionStore, RegionWrite, RegionWritten, ServedModel, SessionStore } from "../contracts";
 import { servingName, viewModelName, viewName } from "../shared/args";
 import { modelInfo, networkActivation } from "../shared/model-info";

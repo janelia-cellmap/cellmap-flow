@@ -1,5 +1,5 @@
 // The two stages of a served model's view, fed what chunkmirage's engine
-// feeds them (its own inputBox and padded, from web/chunkmirage/web/src/
+// feeds them (its own inputBox and padded, from web/chunkmirage/web/engine/src/
 // stages.ts, over a fake raw volume) and checked as it checks them (its
 // fitted): the model stage's input (normalized where there is data, its
 // normalized edge repeated past the volume, whole for a chunk the volume
@@ -9,7 +9,7 @@
 // under for revisits.
 import { describe, expect, it } from "vitest";
 
-import { fitted, inputBox, padded, type Block, type StageAt } from "../../chunkmirage/web/src/stages";
+import { fitted, inputBox, padded, type Block, type StageAt } from "../../chunkmirage/web/engine/src/stages";
 import type { Chain, ModelEntry, Step } from "../../src/contracts";
 import { type BlockGeometry, halo as haloOf, ratio } from "../../src/infer/geometry";
 import { buildPostprocessors, type Postprocessor } from "../../src/infer/post";

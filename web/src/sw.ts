@@ -1,6 +1,6 @@
 // The service worker: the one piece of the browser mode that can answer an
 // HTTP request, which a page cannot. Built on chunkmirage's relay module
-// (web/chunkmirage/web/src/relay.ts), as chunkmirage's own sw.ts is, with a
+// (web/chunkmirage/web/engine/src/relay.ts), as chunkmirage's own sw.ts is, with a
 // route of its own beside it. For requests from pages on this origin:
 //
 // - /api/*: the dashboard's own requests (fetch, EventSource, and the
@@ -35,8 +35,8 @@
 // files and the viewer are the network's (and the browser's HTTP cache's)
 // as they are.
 /// <reference lib="webworker" />
-import { fromStore, metadata, relay, stats } from "../chunkmirage/web/src/relay";
-import type { StoreStats } from "../chunkmirage/web/src/types";
+import { fromStore, metadata, relay, stats } from "../chunkmirage/web/engine/src/relay";
+import type { StoreStats } from "../chunkmirage/web/engine/src/types";
 import { PAINT_ROUTE } from "./contracts";
 import { FileSystemStore, getHandle } from "./state/local-store";
 import { servePaint } from "./state/paint-route";
