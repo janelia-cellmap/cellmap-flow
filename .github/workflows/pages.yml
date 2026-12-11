@@ -14,9 +14,10 @@ name: Pages
 # The viewer is built here rather than loaded from neuroglancer-demo.appspot.com:
 # the page answers the viewer's chunk requests through a service worker, which
 # only sees requests from pages on its own site, so the viewer has to be served
-# from this site too. And it is briossant's fork (web/neuroglancer.lock, the
-# commit pixi.toml pins for the server mode) because upstream Neuroglancer has
-# no painting tools yet, and the Finetune tab paints. Its build is cached by
+# from this site too. And it is a commit of google/neuroglancer's master
+# (web/neuroglancer.lock, the commit pixi.toml pins for the server mode)
+# because no Neuroglancer release has the painting tools yet, and the Finetune
+# tab paints. Its build is cached by
 # the pinned commit: only a bump of the lock, or a change to the script that
 # builds it, builds it again.
 on:
@@ -86,7 +87,7 @@ jobs:
         with:
           path: web/ng
           key: neuroglancer-${{ hashFiles('web/neuroglancer.lock', 'web/scripts/fetch-neuroglancer.sh') }}
-      - name: Build the Neuroglancer fork (web/neuroglancer.lock)
+      - name: Build Neuroglancer (web/neuroglancer.lock)
         if: steps.neuroglancer.outputs.cache-hit != 'true'
         run: bash scripts/fetch-neuroglancer.sh
         working-directory: web

@@ -1,5 +1,5 @@
 // The paint route (src/state/paint-route.ts) on a memory store: the S3
-// semantics the Neuroglancer fork's s3+http kvstore and its zarr source need
+// semantics Neuroglancer's s3+http kvstore and its zarr source need
 // of the service worker, without a worker.
 import { describe, expect, it } from "vitest";
 
@@ -48,7 +48,7 @@ describe("servePaint: GET and HEAD", () => {
     expect(head.body).toBeNull();
   });
 
-  it("answers HEAD with GET's headers and no body (the fork's stat)", async () => {
+  it("answers HEAD with GET's headers and no body (Neuroglancer's stat)", async () => {
     const response = await servePaint(await painted(), req("HEAD", CHUNK));
     expect(response.status).toBe(200);
     expect(response.body).toBeNull();
@@ -56,7 +56,7 @@ describe("servePaint: GET and HEAD", () => {
     expect(response.headers["content-type"]).toBe("application/octet-stream");
   });
 
-  it("honours one byte range (what the fork's reader sends) as a 206 with content-range", async () => {
+  it("honours one byte range (what Neuroglancer's reader sends) as a 206 with content-range", async () => {
     const store = await painted();
     const part = await servePaint(store, req("GET", CHUNK, { range: "bytes=2-4" }));
     expect(part.status).toBe(206);
@@ -76,7 +76,7 @@ describe("servePaint: GET and HEAD", () => {
     expect(head.body).toBeNull();
   });
 
-  it("is a 416 for a range past the end: the fork probes an empty object with bytes=0-0 and expects one", async () => {
+  it("is a 416 for a range past the end: Neuroglancer probes an empty object with bytes=0-0 and expects one", async () => {
     const store = await painted();
     await store.put(VOL, "empty", new Uint8Array());
     const empty = await servePaint(store, req("GET", `${VOL}/empty`, { range: "bytes=0-0" }));
@@ -89,7 +89,7 @@ describe("servePaint: GET and HEAD", () => {
   });
 });
 
-describe("servePaint: PUT and DELETE (the fork's write and delete)", () => {
+describe("servePaint: PUT and DELETE (Neuroglancer's write and delete)", () => {
   it("stores a PUT's body and gives it back on GET, byte for byte; the PUT is a 200 with an empty body", async () => {
     const store = new MemoryPaintStore();
     const painted = new Uint8Array([2, 2, 0, 1, 1, 0, 0, 2]);
@@ -148,10 +148,14 @@ describe("servePaint: what is refused", () => {
     expect(await store.volumes()).toEqual([VOL]);
   });
 
-  it("is a 404 for any request with a query (an S3 listing probe), even of an object that is there", async () => {
+  it("is a 404 for a request with a query (an S3 listing probe), even of an object that is there, but not for Neuroglancer's cache-busting one", async () => {
     const store = await painted();
     expect((await servePaint(store, req("GET", `${VOL}/annotation/s0/`, { query: "?list-type=2&prefix=annotation%2Fs0%2F&delimiter=%2F" }))).status).toBe(404);
     expect((await servePaint(store, req("GET", CHUNK, { query: "?x=1" }))).status).toBe(404);
     expect((await servePaint(store, req("GET", CHUNK, { query: "" }))).status).toBe(200);  // URL.search of a plain URL
+    // Every read and stat of Neuroglancer's S3 store carries ?neuroglancer=<random>.
+    expect((await servePaint(store, req("GET", CHUNK, { query: "?neuroglancer=3f9a1c" }))).status).toBe(200);
+    expect((await servePaint(store, req("HEAD", CHUNK, { query: "?neuroglancer=3f9a1c" }))).status).toBe(200);
+    expect((await servePaint(store, req("GET", CHUNK, { query: "?neuroglancer=3f9a1c&list-type=2" }))).status).toBe(404);
   });
 });

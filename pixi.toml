@@ -6,8 +6,8 @@
 # install, PyTorch's CUDA libraries with them (its Linux wheels bring their
 # own: no CUDA toolkit is installed, as nothing here compiles CUDA); this file
 # adds what PyPI cannot provide: the MinIO server and client and the
-# neuroglancer fork that annotation painting needs, and the compiler that
-# fork is built with.
+# neuroglancer commit that annotation painting needs, and the compiler it is
+# built with.
 #
 # Linux is what deploys (Fileglancer, the cluster); Apple-silicon Macs
 # (osx-arm64) and Windows (win-64) can install it too, to run the viewer and
@@ -26,6 +26,10 @@ platforms = ["linux-64", "osx-arm64", "win-64"]
 requires-pixi = ">=0.68.0"
 
 [activation.env]
+# neuroglancer's build runs `npm install`, whose Playwright (there for
+# neuroglancer's own browser tests) would download a Chromium, about 170 MB,
+# into ~/.cache/ms-playwright at every build. The build needs none.
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"
 # Inference servers are LSF jobs on other nodes, where this environment is
 # not on PATH; jobs/launch.py reads this to start them from the lockfile's env.
 CELLMAP_FLOW_SERVER_COMMAND = "pixi run cellmap_flow serve"
@@ -43,11 +47,11 @@ zarr = "==2.18.4"
 numcodecs = "==0.15.0"
 
 [target.unix.activation.env]
-# The neuroglancer fork's C++ extension declares `uint64_t` while including
+# neuroglancer's C++ extension declares `uint64_t` while including
 # only <cstddef>/<memory>/<string>. GCC 13+ stopped pulling <cstdint> in
 # transitively and this environment resolves GCC 15, so the build fails with
 # "'uint64_t' has not been declared". Force the include instead of carrying a
-# patched fork; harmless for every other compile. Not on Windows, where the
+# patched copy; harmless for every other compile. Not on Windows, where the
 # compiler is Microsoft's: it has no such flag, and its headers need none.
 CXXFLAGS = "-include cstdint"
 
@@ -100,7 +104,7 @@ minio-server = "*"
 minio-client = "*"
 
 [feature.finetune.target.linux-64.dependencies]
-# The neuroglancer fork below has no wheel: it is built at install, a C++
+# The neuroglancer commit below has no wheel: it is built at install, a C++
 # extension among it, with the environment's compiler (CXXFLAGS above). That
 # compiler used to arrive with the CUDA toolkit, which nothing else needed.
 # On a Mac, Apple's command-line tools build it. On Windows, Microsoft's
@@ -112,15 +116,15 @@ minio-client = "*"
 cxx-compiler = "*"
 
 [feature.finetune.pypi-dependencies]
-# The neuroglancer fork with the voxel-annotation tools: the Draw tab, its
-# brush and flood fill (pre-bound to A and F), and the S3 writes that save
-# the painting to MinIO. Upstream neuroglancer, which PyPI has, has none of
-# them, and without this the dashboard's annotation layers cannot be painted.
-# Here, not in pyproject: a direct reference there would make the PyPI
-# release unuploadable. Pinned to a commit, the one the conda installs
-# (docs/finetuning.md) have been painting with, so a push to the branch does
-# not change what deploys.
-neuroglancer = { git = "https://github.com/briossant/neuroglancer.git", rev = "fae54db8c667176a602a34f0d9d1028956009836" }
+# Neuroglancer with the voxel-editing tools: the Draw tab, its brush and
+# flood fill (pre-bound to A and F), and the S3 writes that save the painting
+# to MinIO. They were merged upstream (google/neuroglancer#858, 2026-11-10)
+# but no release has them yet: PyPI's newest, 2.41.2, has none, and without
+# them the dashboard's annotation layers cannot be painted. So this pins a
+# commit of google/neuroglancer's master; once a release carries the tools,
+# a plain version pin replaces it. Here, not in pyproject: a direct reference
+# there would make the PyPI release unuploadable.
+neuroglancer = { git = "https://github.com/google/neuroglancer.git", rev = "78255dd0457c4e5f4ba1c9bfc1b116aefc4dab01" }
 # cellmap-models with model_export.onnx_web, which the web export of a model
 # finetuned here runs (finetune/export_web.py), and model_export.student,
 # which makes the small copy finetune/distill.py trains, and
@@ -129,7 +133,7 @@ neuroglancer = { git = "https://github.com/briossant/neuroglancer.git", rev = "f
 # configs/mia.py), and its export extra: onnx, and onnxruntime for the
 # export's checks. From the branch of its pull request #16 (onto #15, onto
 # Marwan's onnx-web-export-and-pruning) until a release has them, so here and
-# not in pyproject, as the fork above; pinned to the commit these were
+# not in pyproject, as Neuroglancer above; pinned to the commit these were
 # written against.
 cellmap-models = { git = "https://github.com/janelia-cellmap/cellmap-models.git", rev = "6089ea4a3b296e73c5dc39d0f9ea8da3afbc7327", extras = ["export"] }
 
@@ -255,7 +259,7 @@ dacapo = { features = ["finetune", "dacapo"] }
 bioimageio = { features = ["finetune", "bioimageio"] }
 # The `onnx` model type's. Solved on its own, so that onnxruntime-gpu does not
 # move the deployed environment's packages; not finetunable, so without the
-# finetune feature's MinIO and neuroglancer fork, which only the dashboard uses.
+# finetune feature's MinIO and neuroglancer commit, which only the dashboard uses.
 onnx = { features = ["onnx"] }
 # Cellpose's (the `cellpose` model type's default); its own solve group, so
 # cellpose 4 can have the torch and numpy it needs without moving the

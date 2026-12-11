@@ -20,7 +20,7 @@ import { MemoryKeyValueStore } from "../../src/models/listing-cache";
 import { entryFor } from "../../src/models/manifest";
 import { encodeArgs } from "../../src/shared/args";
 import { DATASET_FLAG } from "../../src/state";
-import { paintLayerUrl } from "../../src/viewer/layers";
+import { PAINT_TOOL_BINDINGS, paintLayerUrl } from "../../src/viewer/layers";
 import { encodeState } from "../../src/viewer/share";
 import type { NgState } from "../../src/viewer/state";
 import { fakeContext, request } from "./backend-fakes";
@@ -232,7 +232,8 @@ describe("linkedView", () => {
   const HERE = "vol-0badcafe-20261015-101500", ELSEWHERE = "vol-1a2b3c4d-20261016-083000";
   const view = (name: string) => `zarr3://${PAGE}virtual/a30d4ff4/${name}${ARGS_KEY}${encodeArgs({ input_norm: [], postprocess: [] })}${ARGS_KEY}/`;
   const raw = { type: "image", name: "data", source: "zarr://https://bucket.s3.amazonaws.com/paint/raw.zarr/s0" };
-  const paintHere = { type: "segmentation", name: `annotation_${HERE}`, source: { url: paintLayerUrl(HERE, PAGE), subsources: { default: { writingEnabled: true } } } };
+  // As a view saved before the move to upstream Neuroglancer has it: the fork's tool ids.
+  const paintHere = { type: "segmentation", name: `annotation_${HERE}`, source: { url: paintLayerUrl(HERE, PAGE), subsources: { default: { writingEnabled: true } } }, toolBindings: { A: "vox-brush", F: "vox-flood-fill" } };
   const paintElsewhere = { type: "segmentation", name: `annotation_${ELSEWHERE}`, source: `${paintLayerUrl(ELSEWHERE, PAGE).replace(ELSEWHERE, `${ELSEWHERE}~2`)}` };
   const served = { type: "image", name: BASE_NAME, source: view(BASE_NAME), shader: "#uicontrol vec3 color" };
   const renamed = { type: "image", name: FT(1), source: { url: view(FT(1)), transform: { outputDimensions: { z: [1.6e-8, "m"] } } }, visible: false };
@@ -245,10 +246,10 @@ describe("linkedView", () => {
   };
   const here = { served: new Set([BASE_NAME, FT(2)]), renamed: { [FT(1)]: FT(2) } };
 
-  it("leaves out paint painted elsewhere and models not served here, renames a renamed model's layer, and keeps the rest", () => {
+  it("leaves out paint painted elsewhere and models not served here, renames a renamed model's layer, rebinds a kept paint layer's keys, and keeps the rest", () => {
     const { state: shown, dropped } = linkedView(state, { ...here, volumes: new Set([HERE]) });
     expect(dropped).toEqual([{ name: `annotation_${ELSEWHERE}`, why: "paint", volume: ELSEWHERE }, { name: "mito_aff_setup54_16nm", why: "model" }]);
-    expect(shown.layers).toEqual([raw, paintHere, served, { ...renamed, name: FT(2), source: { ...renamed.source, url: view(FT(2)) } }, regions]);
+    expect(shown.layers).toEqual([raw, { ...paintHere, toolBindings: { ...PAINT_TOOL_BINDINGS } }, served, { ...renamed, name: FT(2), source: { ...renamed.source, url: view(FT(2)) } }, regions]);
     expect(shown.selectedLayer).toEqual({ layer: FT(2), visible: true, side: "left" });
     expect(shown.position).toEqual([1, 2, 3]);
     // The renamed layer still names the chain it was drawn through.

@@ -402,7 +402,7 @@ class LoadCrops(BaseModel):
     ``load_id`` names the import's progress. ``model_name``, the model
     picked, is only asked for when the session has no volume yet, to lay a
     new one on its grid; without one the new volume is painted before any
-    model, as New Volume makes one."""
+    model, as Start painting makes one."""
 
     yaml: Annotated[str, _required("yaml", message="Missing 'yaml' field")] = Field(None, validate_default=True)
     model_name: Optional[str] = None

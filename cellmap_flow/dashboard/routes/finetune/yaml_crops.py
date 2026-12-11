@@ -3,7 +3,7 @@
 Design
 ------
 A YAML manifest is conceptually a different way to **seed an annotation
-volume**, alongside "New Volume" (empty) and "Resume Existing Volume"
+volume**, alongside "Start painting" (empty) and "Resume Existing Volume"
 (copy a prior session). Importing crops writes them straight into the
 session's ``annotation_volume.zarr`` at their correct physical offsets, so
 the result is identical in shape to a painted volume — one editable layer
@@ -176,7 +176,7 @@ def load_crops_from_yaml():
         _, corrections_dir = ensure_corrections_storage(output_path)
 
         # Reuse the session's annotation_volume if the user already created one
-        # (via "New Volume" or "Resume Existing"). Otherwise spin up a fresh one
+        # (via "Start painting" or "Resume Existing"). Otherwise spin up a fresh one
         # so the YAML import has a destination.
         # The model is only needed for that: with a volume in the session
         # the crops go into it whatever model is picked, and with neither the

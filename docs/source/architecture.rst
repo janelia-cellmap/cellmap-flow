@@ -643,7 +643,7 @@ A finetune job
 Annotation volumes and MinIO sync
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-#. New Volume posts ``/api/finetune/create-volume``
+#. Start painting posts ``/api/finetune/create-volume``
    (``routes/finetune/annotation_core.py``). The model's geometry comes from
    ``models.geometry_cache.resolve_model_geometry``: its running server,
    else the cache, else a build. ``finetune.session.volume.plan_volume`` sizes

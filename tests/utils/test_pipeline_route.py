@@ -18,7 +18,7 @@ import pytest
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.pipeline_spec import PipelineSpec
 from cellmap_flow.serving.protocol import split_dataset_url
-from cellmap_flow.viewer.layers import raw_layer
+from cellmap_flow.viewer.layers import raw_layer, raw_layer_name
 
 # The chain configured and drawn before each request.
 SHOWN = {"input_norm": [{"name": "MinMaxNormalizer", "min_value": 0, "max_value": 255}], "postprocess": []}
@@ -41,6 +41,10 @@ APPLIED_CHAIN = {"input_norm": [{"min_value": 0, "max_value": 255, "name": "MinM
                  "postprocess": [{"threshold": 0.5, "name": "ThresholdPostprocessor"}]}
 
 
+def _raw_name():
+    """The raw layer's name: its dataset's (viewer.layers.raw_layer_name)."""
+    return raw_layer_name(get_session().dataset_path)
+
 @pytest.fixture
 def call(dashboard, viewer, ome_pyramid, monkeypatch):
     """``call(method, url, body)`` -> (status, the JSON answer or None), over a
@@ -50,7 +54,7 @@ def call(dashboard, viewer, ome_pyramid, monkeypatch):
     monkeypatch.setattr(pipeline, "fetch_model_info", lambda host: {"output_voxel_size": [16] * 3, "output_class": "unit"})
     get_session().dataset_path = ome_pyramid((((24, 12, 12), None),))
     with viewer.txn() as s:  # every viewer is made with its raw (bootstrap.new_viewer)
-        s.layers["data"] = raw_layer(get_session().dataset_path)
+        s.layers[_raw_name()] = raw_layer(get_session().dataset_path)
     get_session().jobs = [SimpleNamespace(model_name="mito", host="http://gpu:8000"), SimpleNamespace(model_name="queued", host=None)]
 
     def call(method, url, body):
@@ -92,6 +96,16 @@ def test_the_old_routes_still_set_the_chain_and_say_they_are_deprecated(call, da
     assert _drawn() == PipelineSpec.from_json_data(chain)
 
 
+def test_apply_draws_no_layer_for_a_model_whose_server_serves_another_dataset(call):
+    """After an Open, a server that has not switched (it could not, or is
+    still at it) serves the dataset open before: Apply drew its prediction
+    of that one over this raw."""
+    session = get_session()
+    session.jobs = session.jobs + [SimpleNamespace(model_name="nuc", host="http://gpu:8001", dataset_path="/data/old.zarr")]
+    assert call("PUT", "/api/pipeline", SUBMITTED)[1]["layers"] == ["mito"]
+    assert "nuc" not in session.viewer.state.layers
+
+
 def test_what_the_user_set_on_a_layer_survives_a_redraw(call):
     """A redraw rebuilds every layer, and neuroglancer showed each as built: a
     model's additive blending and the raw's opacity were back at their
@@ -100,25 +114,25 @@ def test_what_the_user_set_on_a_layer_survives_a_redraw(call):
     with viewer.txn() as s:
         s.layers["mito"].blend = "additive"
         s.layers["mito"].opacity = 0.6
-        s.layers["data"].opacity = 0.3
+        s.layers[_raw_name()].opacity = 0.3
     get_session().jobs = get_session().jobs + [SimpleNamespace(model_name="nuc", host="http://gpu:8001")]
     assert call("PUT", "/api/pipeline", SHOWN)[1]["layers"] == ["mito", "nuc"]
     layers = viewer.state.layers
-    assert (layers["mito"].blend, layers["mito"].opacity, layers["data"].opacity) == ("additive", 0.6, 0.3)
+    assert (layers["mito"].blend, layers["mito"].opacity, layers[_raw_name()].opacity) == ("additive", 0.6, 0.3)
 
     # A new chain that still gives an image: drawn through it, as the user set it.
     renormalized = {"input_norm": SUBMITTED["input_norm"], "postprocess": []}
     assert call("PUT", "/api/pipeline", renormalized)[0] == 200
     layers = viewer.state.layers
     assert _drawn() == PipelineSpec.from_json_data(renormalized), "drawn through the new chain"
-    assert (layers["mito"].blend, layers["mito"].opacity, layers["data"].opacity) == ("additive", 0.6, 0.3)
-    assert [layer.name for layer in layers] == ["data", "mito", "nuc"], "each in its place"
+    assert (layers["mito"].blend, layers["mito"].opacity, layers[_raw_name()].opacity) == ("additive", 0.6, 0.3)
+    assert [layer.name for layer in layers] == [_raw_name(), "mito", "nuc"], "each in its place"
 
     # One that ends in labels makes the layer a segmentation, which has no
     # blending to keep; the raw's opacity stays.
     assert call("PUT", "/api/pipeline", SUBMITTED)[0] == 200
     layers = viewer.state.layers
-    assert layers["mito"].type == "segmentation" and layers["data"].opacity == 0.3
+    assert layers["mito"].type == "segmentation" and layers[_raw_name()].opacity == 0.3
 
 
 def test_the_raw_is_drawn_again_only_through_a_new_input_normalization(call):
@@ -127,7 +141,7 @@ def test_the_raw_is_drawn_again_only_through_a_new_input_normalization(call):
     raw was black for a long while after an Apply that changed only the
     postprocessing."""
     def raw():
-        return get_session().viewer.state.layers["data"].to_json()["source"]
+        return get_session().viewer.state.layers[_raw_name()].to_json()["source"]
 
     shown = raw()
     postprocessed = {"input_norm": SHOWN["input_norm"], "postprocess": SUBMITTED["postprocess"]}

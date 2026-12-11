@@ -101,6 +101,28 @@ export function mapSourceUrls(source: unknown, fn: (url: string) => string | nul
  * layer of another type (an image layer become a segmentation when the
  * chain now ends in labels) has no settings this one would read, and keeps
  * only being hidden. */
+/** What a layer built anew sets only as a start, so the old layer's wins: a
+ * prediction's blending (additive), which the user may have set back
+ * (layers.py's DEFAULTED_LAYER_KEYS). */
+const DEFAULTED = new Set(["blend"]);
+
+/** `spec` with the look the user set on `base`, another layer (or none): its
+ * blending, opacity and contrast range. For a finetuned model's first layer,
+ * beside its base model's: the two are compared, so they are drawn alike,
+ * but for the colour, which stays `spec`'s own: of two segmentations, the
+ * new one's segments are coloured from the next seed. A base of another type
+ * gives nothing (layers.py's layer_like). */
+export function likeLayer(base: LayerSpec | null | undefined, spec: LayerSpec): LayerSpec {
+  if (!base || base.type !== spec.type) return spec;
+  const like: LayerSpec = { ...spec };
+  if (spec.type === "segmentation") like.colorSeed = (Number(base.colorSeed) || 0) + 1;
+  if (base.blend) like.blend = base.blend;
+  if (base.opacity !== undefined) like.opacity = base.opacity;
+  const { color: _color, ...controls } = (base.shaderControls ?? {}) as Record<string, unknown>;
+  if (Object.keys(controls).length) like.shaderControls = controls;
+  return like;
+}
+
 export function carriedLayer(old: NgLayer | undefined, spec: LayerSpec, name: string): NgLayer {
   const next: NgLayer = { ...spec, name };
   if (!old) return next;
@@ -110,7 +132,7 @@ export function carriedLayer(old: NgLayer | undefined, spec: LayerSpec, name: st
   }
   const sameSource = JSON.stringify(sourceUrls(old.source)) === JSON.stringify(sourceUrls(spec.source));
   for (const [key, value] of Object.entries(old)) {
-    if (next[key] !== undefined || key === "name") continue;
+    if (key === "name" || (next[key] !== undefined && !DEFAULTED.has(key))) continue;
     if (!sameSource && SOURCE_BOUND.has(key)) continue;
     next[key] = value;
   }
@@ -311,11 +333,13 @@ export function sourceUrl(source: unknown): string | null {
  * `https://...`) or after it, as its source field's completion writes a
  * source edited there (`https://host/root/|n5:em/` gives
  * `https://host/root/em/`), as the session's datasetUrl holds it. The raw
- * layer is the one named "data" (RAW_LAYER_NAME), else the first image
- * layer. Null without one. */
+ * layer is the one named for its dataset (layers.ts rawLayerName: "... raw")
+ * or "data", as it was before, else the first image layer. Null without
+ * one. */
 export function datasetUrlFromState(state: NgState | null | undefined): string | null {
   const layers = layersOf(state);
-  const raw = layers.find((layer) => layer.name === "data") ?? layers.find((layer) => layer.type === "image");
+  const named = (layer: NgLayer): boolean => typeof layer.name === "string" && (layer.name === "data" || layer.name.toLowerCase().endsWith("raw"));
+  const raw = layers.find(named) ?? layers.find((layer) => layer.type === "image");
   const url = raw ? sourceUrl(raw.source) : null;
   return url ? pastedPath(url) || null : null;
 }

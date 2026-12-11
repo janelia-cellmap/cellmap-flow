@@ -14,6 +14,8 @@ they all place and shade it the same way:
   ends in labels and an image otherwise, open on the channel
   ``display_channel()`` gives, at ``channel_position()``.
 - ``raw_layer()``: the raw data, with the user's shader put back.
+- ``limit_downloads()``: the viewer asks for as many chunks at once as the
+  browser sends, so a new layer's requests do not wait behind a view's.
 - ``replace_layer()``: a layer drawn again in place of one of the same name,
   keeping what the user set on that one (``carried_layer_json()``).
 - ``deleted_layers()``: the layers gone from one viewer state to the next,
@@ -198,7 +200,11 @@ def prediction_layer(model, host, url_blob, *, dataset_path, postprocess, shader
     if chain_is_segmentation(postprocess):
         return neuroglancer.SegmentationLayer(source=source, **opens_on)
     shader = shader or prediction_shader_for(model, host, postprocess, previous_shader, color, info=info)
-    layer = {"source": source, "shader": shader, **opens_on}
+    # Additive: the prediction's colour is added to the raw under it, which
+    # shows through, and two models' colours mix where both find something.
+    # Only as a new layer's start: a layer redrawn keeps the user's blending
+    # (carried_layer_json).
+    layer = {"source": source, "shader": shader, "blend": "additive", **opens_on}
     if shader_controls:
         layer["shaderControls"] = shader_controls
     return neuroglancer.ImageLayer(**layer)
@@ -289,6 +295,97 @@ def _source_urls(source):
     return []
 
 
+# The requests a browser sends one server at once (HTTP/1.1); the rest it is
+# given wait in its line, in the order they were given.
+REQUESTS_PER_SERVER = 6
+
+
+def limit_downloads(state):
+    """Have the viewer of ``state`` ask for only as many chunks at once as
+    the browser sends: REQUESTS_PER_SERVER for each model server its layers
+    read (and as many with none).
+
+    Neuroglancer asks for 32 chunks at once by default, and a browser sends
+    six of them to a server and holds the rest in line. Where a chunk takes
+    seconds (an affinity model's watershed over a 128-voxel chunk), a view's
+    chunks then arrive in the order they were first asked for, not nearest
+    the centre first, and what is asked for next waits behind them all: the
+    layer an Apply had just drawn sent its first request 30 s to a minute
+    later, once the old layer's chunks were through, or once a zoom
+    cancelled them. Asking for no more than are sent, neuroglancer picks
+    the next chunk each time one arrives, and a new layer's requests go out
+    with the next. Called wherever a prediction layer is drawn."""
+    servers = set()
+    for layer in state.layers:
+        # A viewer's own layers; a stand-in's (a test's) may be anything.
+        to_json = getattr(layer, "to_json", None)
+        for url in _source_urls(to_json().get("source")) if to_json else ():
+            found = re.match(r"(?:\w+://)?(https?://[^/]+)/.*" + re.escape(ARGS_KEY), url)
+            if found:
+                servers.add(found.group(1))
+    state.concurrent_downloads = REQUESTS_PER_SERVER * max(1, len(servers))
+
+
+_CONTAINER = re.compile(r"\.(zarr|n5|precomputed)$", re.IGNORECASE)
+
+
+def raw_layer_name(dataset_path) -> str:
+    """The raw data's layer's name: its dataset's and "raw" (``jrc_jurkat-1
+    raw`` for ``/nrs/.../jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8``), so the
+    layer says which dataset it shows, as it did not while every one was
+    "data" and another could be opened in its place. The dataset's name is
+    its .zarr, .n5 or .precomputed folder's without the extension, else the
+    path's last part; "data" with no path, and a name that ends in "raw" is
+    left as it is. The browser's viewer names it the
+    same (web/src/viewer/layers.ts rawLayerName)."""
+    parts = [part for part in str(dataset_path or "").split("/") if part and not part.endswith(":")]
+    container = next((part for part in parts if _CONTAINER.search(part)), None)
+    name = _CONTAINER.sub("", container) if container else (parts[-1] if parts else "")
+    if not name:
+        return "data"
+    # A dataset called raw (raw.zarr) is not "raw raw".
+    return name if name.lower().endswith("raw") else f"{name} raw"
+
+
+# What a layer built anew sets only as a start, so the old layer's wins: the
+# blending of a prediction (additive), which the user may have set back. The
+# browser's carriedLayer has the same list (web/src/viewer/state.ts).
+DEFAULTED_LAYER_KEYS = frozenset({"blend"})
+
+# What a finetuned model's first layer takes from its base model's.
+LIKE_LAYER_KEYS = ("blend", "opacity", "shaderControls")
+
+
+def layer_like(base, new):
+    """``new``, a layer's JSON, with the look the user set on ``base``, another
+    layer's (or None): its blending, opacity and contrast range. For a
+    finetuned model's first layer, beside its base model's: the two are
+    compared, so they are drawn alike, but for the colour, which stays
+    ``new``'s own: of two segmentations (a chain that ends in labels), the
+    new one's segments are coloured from the next seed, or the same id had
+    the same colour in both. A base of another type gives nothing. The
+    browser's likeLayer does the same (web/src/viewer/state.ts)."""
+    merged = dict(new)
+    if base is None or base.get("type") != new.get("type"):
+        return merged
+    if new.get("type") == "segmentation":
+        merged["colorSeed"] = (base.get("colorSeed") or 0) + 1
+    for key in LIKE_LAYER_KEYS:
+        value = base.get(key)
+        if key == "shaderControls":
+            value = {k: v for k, v in (value or {}).items() if k != "color"}
+        if value:
+            merged[key] = value
+    return merged
+
+
+def unused_prediction_color(layers) -> str:
+    """The first prediction colour none of ``layers`` (a viewer state's, as
+    JSON) is drawn in, the first of all when every one is taken."""
+    used = {match.group(1) for layer in layers for match in [_COLOR_RE.search(layer.get("shader") or "")] if match}
+    return next((color for color in PREDICTION_COLORS if color not in used), PREDICTION_COLORS[0])
+
+
 def carried_layer_json(old, new):
     """``new``, a layer's JSON, as it takes the place of ``old`` (or None),
     keeping what the user set on ``old``.
@@ -315,7 +412,7 @@ def carried_layer_json(old, new):
         return merged
     same_source = _source_urls(old.get("source")) == _source_urls(new.get("source"))
     for key, value in old.items():
-        if merged.get(key) is not None or key == "name":
+        if key == "name" or (merged.get(key) is not None and key not in DEFAULTED_LAYER_KEYS):
             continue
         if not same_source and key in SOURCE_BOUND_LAYER_KEYS:
             continue

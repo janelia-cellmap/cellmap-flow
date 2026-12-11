@@ -40,7 +40,9 @@ from cellmap_flow.portable import rank
 from cellmap_flow.post.postprocessors import get_postprocessors_list
 from cellmap_flow.viewer.raw import PREDICTION_COLORS, view_of
 from cellmap_flow.serving.client import fetch_model_info
-from cellmap_flow.viewer.layers import prediction_layer, prediction_url, raw_layer, replace_layer
+from cellmap_flow.viewer.layers import (
+    limit_downloads, prediction_layer, prediction_url, raw_layer, raw_layer_name, replace_layer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +69,26 @@ def _save_shaders_from_viewer() -> None:
                 session.shader_controls[layer.name] = shader_controls
     except Exception as exc:
         logger.warning(f"Could not save shaders from viewer: {exc}")
+
+
+def forget_prediction_ranges() -> None:
+    """Drop the contrast range the user set on each model's layer, keeping
+    the rest of what they set (its shader, so its colour): the range was
+    fitted to what the model predicted on the dataset open until now, and
+    each layer is drawn on the next one over its chain's own range
+    (viewer.layers.prediction_shader_for), as a model started there is."""
+    session = get_session()
+    for job in session.jobs:
+        name = getattr(job, "model_name", None)
+        controls = session.shader_controls.get(name)
+        if not controls:
+            continue
+        controls = dict(controls.to_json() if hasattr(controls, "to_json") else controls)
+        controls.pop("normalized", None)
+        if controls:
+            session.shader_controls[name] = controls
+        else:
+            session.shader_controls.pop(name, None)
 
 
 def _chain_signature(steps) -> str:
@@ -167,15 +189,21 @@ def update_equivalences():
     return jsonify({"message": "Equivalences updated successfully"})
 
 
+def _shown(session):
+    """The jobs a redraw gives a layer: each that has a host and serves the
+    open dataset (Session.on_current_dataset). One whose server serves
+    another (it could not switch, or its switch is under way) is left out:
+    its layer would show that dataset's prediction over this raw."""
+    return [job for job in session.jobs if job.host and session.on_current_dataset(job)]
+
+
 def _shows(viewer, jobs, url_blob) -> bool:
-    """Whether ``viewer`` already shows each job that has a host its layer
-    over ``url_blob``: then a redraw would show nothing new. The raw is not
-    asked for: a viewer is made with it, so one without it is one the person
-    deleted it from, and a redraw does not put it back."""
+    """Whether ``viewer`` already shows each of ``jobs`` (``_shown``'s) its
+    layer over ``url_blob``: then a redraw would show nothing new. The raw is
+    not asked for: a viewer is made with it, so one without it is one the
+    person deleted it from, and a redraw does not put it back."""
     layers = viewer.state.layers
     for job in jobs:
-        if not job.host:
-            continue
         if job.model_name not in layers:
             return False
         if layers[job.model_name].source[0].url != prediction_url(job.host, job.model_name, url_blob):
@@ -205,8 +233,9 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     (a layer hidden, an opacity).
 
     Returns the names of the prediction layers shown through the chain. A
-    job with no host yet gets no layer, and with no viewer yet (no dataset
-    opened) nothing is drawn.
+    job with no host yet gets no layer, nor one whose server serves another
+    dataset than the one open (``_shown``), and with no viewer yet (no
+    dataset opened) nothing is drawn.
     """
     session = get_session()
     previous_digest = session.pipeline_spec.digest()
@@ -234,9 +263,10 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # The blob every other path gives a layer (Session.layer_blob), so a
     # layer a launch drew over this chain is left as it is.
     st_data = session.layer_blob(dashboard_url)
-    if spec.digest() == previous_digest and _shows(session.viewer, session.jobs, st_data):
+    shown = _shown(session)
+    if spec.digest() == previous_digest and _shows(session.viewer, shown, st_data):
         logger.debug("The viewer already shows this chain; it is left as it is")
-        return [job.model_name for job in session.jobs if job.host]
+        return [job.model_name for job in shown]
 
     # Save current shader state from viewer before refreshing layers
     _save_shaders_from_viewer()
@@ -248,29 +278,34 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # the old normalization would then map every voxel outside the new range,
     # showing solid black or white. Drop it and let get_raw_layer() recompute
     # percentiles through the normalizers now in effect.
+    raw_name = raw_layer_name(session.dataset_path)
     input_changed = previous_norm_signature != _chain_signature(session.input_norms)
     if input_changed:
-        if session.shaders.pop("data", None) is not None:
+        if session.shaders.pop(raw_name, None) is not None:
             logger.info(
                 "Input normalization changed; recomputing the raw contrast "
                 "range instead of restoring the previous one"
             )
-        session.shader_controls.pop("data", None)
+        session.shader_controls.pop(raw_name, None)
 
     # Prediction layers have the same problem for the same reason: their
     # contrast range is a property of the postprocessing chain, and adding a
     # DefaultPostprocessor moves the output from [0, 1] to 0-255. A restored
-    # [0, 1] range over 0-255 data renders every voxel saturated.
+    # [0, 1] range over 0-255 data renders every voxel saturated. And a range
+    # the user fitted to what a model predicted (neuroglancer's 1-99% button)
+    # is of the prediction under the old input normalization: on raw the
+    # model saw as flat it is a sliver (0.2707 to 0.2730), and with the
+    # normalization put right every voxel above it is one solid colour.
     dropped_shaders = {}
     postprocess_changed = previous_post_signature != _chain_signature(session.postprocess)
-    if postprocess_changed:
+    if postprocess_changed or input_changed:
         for job in session.jobs:
             name = getattr(job, "model_name", None)
             dropped_shaders[name] = session.shaders.pop(name, None)
             if dropped_shaders[name] is not None:
                 logger.info(
-                    f"Postprocessing changed; recomputing the contrast range "
-                    f"for {name}"
+                    f"{'Postprocessing' if postprocess_changed else 'Input normalization'} changed; "
+                    f"recomputing the contrast range for {name}"
                 )
             session.shader_controls.pop(name, None)
 
@@ -281,10 +316,10 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # shown stays, with the shader and controls the user has on it. A raw
     # the person deleted is not drawn again.
     # .state, not .txn(): this only reads.
-    redraw_raw = input_changed and "data" in session.viewer.state.layers
+    redraw_raw = input_changed and raw_name in session.viewer.state.layers
     # Without a contrast of the user's to restore, the raw's is sampled where
     # the viewer is looking, as neuroglancer's 1-99% button would be.
-    view = view_of(session.viewer.state) if redraw_raw and session.shaders.get("data") is None else None
+    view = view_of(session.viewer.state) if redraw_raw and session.shaders.get(raw_name) is None else None
 
     drawn = []
     with session.viewer.txn() as s:
@@ -292,9 +327,9 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
             # The user's raw-layer contrast/shader, instead of the fresh
             # default get_raw_layer() always builds, which otherwise resets
             # it every time the pipeline is (re)submitted.
-            session.raw = raw_layer(session.dataset_path, shader=session.shaders.get("data"),
-                                    shader_controls=session.shader_controls.get("data"), view=view)
-            replace_layer(s.layers, "data", session.raw)
+            session.raw = raw_layer(session.dataset_path, shader=session.shaders.get(raw_name),
+                                    shader_controls=session.shader_controls.get(raw_name), view=view)
+            replace_layer(s.layers, raw_name, session.raw)
         for index, job in enumerate(session.jobs):
             model = job.model_name
             host = job.host
@@ -302,6 +337,9 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
                 # Submitted without waiting for a host (wait_for_host=False)
                 # and not up yet: there is no URL to point a layer at.
                 logger.info(f"Skipping layer for {model}: its job has no host yet")
+                continue
+            if not session.on_current_dataset(job):
+                logger.info(f"Skipping layer for {model}: its server serves {job.dataset_path}, not this dataset")
                 continue
             # Without a shader of the user's, one over the chain's range in
             # the colour the layer had, if its shader was dropped above.
@@ -312,6 +350,7 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
                 info=fetch_model_info(host), channel=session.shown_channel(model),
             ))
             drawn.append(model)
+        limit_downloads(s)
 
     logger.debug(f"Input normalizers: {session.input_norms}")
     return drawn

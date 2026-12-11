@@ -34,3 +34,29 @@ def test_replace_layer_keeps_the_users_settings_and_hands_a_layer_over():
 
     replace_layer(state.layers, "data", neuroglancer.ImageLayer(source="zarr://http://x/raw", shader="raw2"))
     assert [layer.name for layer in state.layers] == ["data", "m-ft2", "z"] and state.layers["data"].visible
+
+
+def test_the_raw_layer_is_named_for_its_dataset():
+    """As the browser's rawLayerName names it (web/test/unit/viewer-layers.test.ts)."""
+    from cellmap_flow.viewer.layers import raw_layer_name
+
+    assert raw_layer_name("s3://bucket/jrc_jurkat-1/jrc_jurkat-1.zarr/recon-1/em/fibsem-uint8") == "jrc_jurkat-1 raw"
+    assert raw_layer_name("/nrs/data/x.n5/em/") == "x raw"
+    assert raw_layer_name("gs://bucket/em/fibsem-uint8") == "fibsem-uint8 raw"
+    assert raw_layer_name("/data/raw.zarr/s0") == "raw"
+    assert raw_layer_name("") == "data"
+
+
+def test_a_prediction_starts_additive_and_a_finetunes_first_layer_looks_like_its_base():
+    from cellmap_flow.viewer.layers import carried_layer_json, layer_like, unused_prediction_color
+
+    new = {"type": "image", "source": "ft", "shader": 'color(default="green")', "blend": "additive"}
+    # The user's blending wins over the one a redrawn layer starts with.
+    assert carried_layer_json({"type": "image", "source": "ft", "blend": "default"}, new)["blend"] == "default"
+    base = {"type": "image", "name": "mito", "shader": 'color(default="red")', "blend": "default", "opacity": 0.3,
+            "shaderControls": {"normalized": {"range": [0.2, 0.9]}, "color": "#ff0000"}}
+    assert layer_like(base, new) == {**new, "blend": "default", "opacity": 0.3,
+                                     "shaderControls": {"normalized": {"range": [0.2, 0.9]}}}
+    assert unused_prediction_color([base, new]) == "blue"
+    # Two segmentations (a chain ending in labels) colour their segments from different seeds.
+    assert layer_like({"type": "segmentation"}, {"type": "segmentation", "source": "ft"})["colorSeed"] == 1

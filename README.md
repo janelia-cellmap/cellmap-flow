@@ -41,14 +41,14 @@
 - **Pre- and postprocessing.** Input normalizers and postprocessing steps
   (thresholds, watersheds, instance ids, Cellpose masks) are chained in the
   dashboard and redrawn as soon as you apply them.
-- **Which model to start from.** Paint a few objects and some background, and
+- **Rank models.** Paint a few objects and some background, and
   the models are ranked by how well each one already matches the paint.
 - **Finetune in place.** Paint where a model is wrong and train it: with LoRA
   or the whole network on the cluster, or in the browser on your GPU. The
   finetuned model is served beside the original to compare. *Seed from
   Prediction*, AI-assisted annotation and *Mark as Good* make the painting quick.
 - **Whole volumes.** Blockwise runs over a volume on the cluster, or the
-  browser's *Save predictions* tab over a box you draw, saved as OME-Zarr.
+  browser's *Export* tab over a box you draw, saved as OME-Zarr.
 - **Share.** In the browser app, *Share* copies a link that opens the volume,
   the models, the view and the settings they run with.
 - **In the browser too.** The dashboard as a web page, with the models running

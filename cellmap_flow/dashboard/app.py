@@ -147,8 +147,8 @@ def create_and_run_app(neuroglancer_url=None, server=None):
     if not logging.getLogger().handlers:
         configure_logging()
     load_plugins()
-    # A pip install has upstream neuroglancer, whose client lacks the paint
-    # fork's brush, flood fill and MinIO writes: say so here, with the
+    # A pip install has PyPI's neuroglancer, a release from before the brush,
+    # flood fill and MinIO writes were merged: say so here, with the
     # install line, rather than let the Draw tab come up without a brush.
     unavailable = painting_unavailable()
     if unavailable:

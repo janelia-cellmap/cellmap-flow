@@ -24,7 +24,8 @@ import { finetuneNumber } from "../models/finetuned";
 import { chainDigest, encodeArgs, servedViewName, viewName } from "../shared/args";
 import { outputClass } from "../shared/model-info";
 import { shaderColor } from "../viewer/display";
-import { channelPosition, displayChannel, PREDICTION_COLORS, predictionLayer, RAW_LAYER_NAME, rawChannelShown } from "../viewer/layers";
+import { likeLayer } from "../viewer/state";
+import { channelPosition, displayChannel, PREDICTION_COLORS, predictionLayer, LEGACY_RAW_LAYER_NAME, rawChannelShown, rawLayerName } from "../viewer/layers";
 
 /** The dashboard's address as the Python routes put it in the blob
  * (request.host_url: the scheme, host and the page's base, with the
@@ -77,7 +78,10 @@ export async function setChain(ctx: AppContext, chain: Chain): Promise<ServedMod
   if (!dataset) return null;
   if (selectedChannel(chain.input_norm) !== selectedChannel(previous.input_norm)) showRawChannel(ctx, dataset, selectedChannel(chain.input_norm));
   if (digest === previousDigest && allServed(ctx, entries, blob)) return ctx.infer.served().filter((s) => entries.some((e) => e.id === s.entry.id));
-  const postprocessChanged = JSON.stringify(previous.postprocess) !== JSON.stringify(chain.postprocess);
+  // The input normalization too: a contrast range the user fitted to a
+  // prediction is of the prediction under the old one (pipeline.py).
+  const postprocessChanged = JSON.stringify(previous.postprocess) !== JSON.stringify(chain.postprocess)
+    || JSON.stringify(previous.input_norm) !== JSON.stringify(chain.input_norm);
   const served = await serveModels(ctx, entries, chain, { blob, postprocessChanged });
   ctx.log(`Chain ${digest}: ${served.length ? served.map((s) => s.entry.name).join(", ") : "no model"} drawn through it`);
   return served;
@@ -273,6 +277,10 @@ export interface ServeOptions {
    * name): its layer's place and the user's settings on it go to the new
    * one's (a finetune's next iteration, `x-ft2` for `x-ft1`). */
   replacing?: Record<string, string>;
+  /** For a model of `entries` with no layer yet, the model whose layer's
+   * look it takes (viewer/state.ts's likeLayer): a finetune's first
+   * iteration, drawn as the model it started from. */
+  like?: Record<string, string>;
 }
 
 /** Serve `entries` through `chain`, in their order, and nothing else: a
@@ -318,7 +326,7 @@ export async function serveModels(ctx: AppContext, entries: ModelEntry[], chain:
     if (!names.has(old.entry.name)) await stopServing(ctx, old.entry.name, [old], { keepLayer: handedOver.has(old.entry.name) });
     else await old.park();
   }
-  showLayers(ctx, result, chain, options.postprocessChanged ?? false, replacing);
+  showLayers(ctx, result, chain, options.postprocessChanged ?? false, replacing, options.like);
   return result;
 }
 
@@ -348,15 +356,24 @@ export async function stopServing(ctx: AppContext, name: string, views: readonly
  * layer the user knows by its colour stays that colour (pipeline.py's
  * previous_shader). Each opens on the channel the session shows for it
  * (shownChannel), which a new chain's source would otherwise lose. */
-export function showLayers(ctx: AppContext, served: ServedModel[], chain: Chain, postprocessChanged: boolean, replacing: Record<string, string> = {}): void {
+export function showLayers(ctx: AppContext, served: ServedModel[], chain: Chain, postprocessChanged: boolean, replacing: Record<string, string> = {}, like: Record<string, string> = {}): void {
   if (!served.length) return;
   const layers: Record<string, ReturnType<typeof predictionLayer>> = {};
+  // A model's layer, or the one it takes over from (a finetune's previous
+  // iteration: paint more, train again, and the layer looks as it was left).
+  const shaderOf = (name: string) => ctx.viewer.layerShader(name) ?? (replacing[name] ? ctx.viewer.layerShader(replacing[name]) : null);
+  // A model with no layer yet is drawn in the first colour no model's layer
+  // has, which for models shown together is its position's.
+  const used = new Set(served.map((s) => shaderColor(shaderOf(s.entry.name)?.shader)));
   served.forEach((s, i) => {
     const name = s.entry.name;
-    const current = ctx.viewer.layerShader(name);
-    const color = (postprocessChanged ? shaderColor(current?.shader) : null) ?? PREDICTION_COLORS[i % PREDICTION_COLORS.length];
+    const current = shaderOf(name);
+    const fresh = PREDICTION_COLORS.find((c) => !used.has(c)) ?? PREDICTION_COLORS[i % PREDICTION_COLORS.length];
+    const color = shaderColor(current?.shader) ?? fresh;
+    used.add(color);
     const shown = shownChannel(ctx.session.state.shownChannels, name)?.channel ?? null;
-    layers[name] = predictionLayer(s, chain, color, postprocessChanged ? undefined : (current ?? undefined), shown);
+    const layer = predictionLayer(s, chain, color, postprocessChanged ? undefined : (current ?? undefined), shown);
+    layers[name] = !current && like[name] ? likeLayer(ctx.viewer.layer(like[name]), layer) : layer;
   });
   ctx.viewer.setLayers(layers, replacing);
 }
@@ -405,8 +422,10 @@ export function showChannel(ctx: AppContext, model: string): boolean {
  * rawChannelShown), otherwise as it is; nothing for a volume of one
  * channel, or with no raw layer. */
 export function showRawChannel(ctx: AppContext, dataset: DatasetInfo, channel: number): void {
-  const layer = ctx.viewer.layer(RAW_LAYER_NAME);
-  if (layer && dataset.channels > 1) ctx.viewer.setLayers({ [RAW_LAYER_NAME]: rawChannelShown(layer, dataset, channel) });
+  // Under its dataset's name, or "data" in a view from before it had one.
+  const name = [rawLayerName(dataset.url), LEGACY_RAW_LAYER_NAME].find((each) => ctx.viewer.layer(each));
+  const layer = name && ctx.viewer.layer(name);
+  if (name && layer && dataset.channels > 1) ctx.viewer.setLayers({ [name]: rawChannelShown(layer, dataset, channel) });
 }
 
 /** "148" for a cubic block, "148x148x64" otherwise. */

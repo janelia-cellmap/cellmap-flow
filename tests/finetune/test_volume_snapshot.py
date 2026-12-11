@@ -123,7 +123,7 @@ def test_the_layer_a_volume_is_painted_in_comes_selected_with_the_draw_tools_bou
     assert (state.selected_layer.layer, state.selected_layer.visible) == (layer, True)
     bindings = state.layers[layer].to_json()["toolBindings"]
     assert {key: tool if isinstance(tool, str) else tool["type"] for key, tool in bindings.items()} == {
-        "A": "vox-brush", "F": "vox-flood-fill"}
+        "A": "paintBrush", "F": "floodFill", "P": "pickPaintValue"}
 
 
 def test_a_painted_session_resumes_elsewhere_with_its_strokes(world):
@@ -182,7 +182,7 @@ def test_a_session_resumes_only_over_the_dataset_it_was_painted_on(world):
 
 
 def test_a_volume_painted_before_any_model_is_ranked_and_carried(world, monkeypatch):
-    """No model loaded: New Volume offers the raw's levels and plans on the
+    """No model loaded: Start painting offers the raw's levels and plans on the
     raw's grid at the one asked for, a volume for no model and without a
     training manifest. The rank lists it, the running model ticked and none
     its model, scores the model on its paint, and Use this model carries the
@@ -271,7 +271,7 @@ def test_new_volume_without_a_model_or_a_size_is_at_the_level_the_viewer_shows(w
 def test_crops_load_with_no_model_picked(world):
     """Load crops from YAML refused at once with no model picked, a volume
     in the session or not: the model only lays a new volume on its grid.
-    With neither, the volume is painted before any model, as New Volume
+    With neither, the volume is painted before any model, as Start painting
     makes one; with a volume, the crops go into it."""
     from cellmap_flow.dashboard.state import get_session
 

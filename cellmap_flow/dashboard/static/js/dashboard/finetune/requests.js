@@ -57,16 +57,16 @@ export function watchProgress(progressUrl, show) {
   return { loadId, stop: poller.stop };
 }
 
-// What the New Volume button's click came to (crops.js): detail.ok, whether
+// What the Start painting button's click came to (crops.js): detail.ok, whether
 // a volume was made.
 export const VOLUME_CREATED = "cellmap-flow:volume-created";
 
 // A refusal that needs an annotation volume first (the answer says
-// needs_volume): says why, and offers to start one with the New Volume
+// needs_volume): says why, and offers to start one with the Start painting
 // button, brought into view. Cancel leaves it to the user, e.g. to resume an
 // existing volume instead. Once the volume is made, ``then`` runs (the action
 // that needed it, again), so what was said, that there is no volume, gives
-// way to what happens now; a New Volume that made none leaves no ``then``
+// way to what happens now; a Start painting that made none leaves no ``then``
 // behind for a later one.
 export function offerNewVolume(message, then) {
   const create = confirm(

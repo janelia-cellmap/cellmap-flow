@@ -11,7 +11,7 @@
 // is one volume, so the file is at the volume's root in the paint store
 // (finetune/good-regions.ts). Without a volume a mark is refused with
 // needs_volume, as the server refuses one it has nowhere to save (the tab
-// offers New Volume on it). The region a mark makes, its size and the
+// offers Start painting on it). The region a mark makes, its size and the
 // layer's boxes are the server's rules, cellmap_flow/portable/regions.py,
 // called in the engine's Pyodide worker.
 //

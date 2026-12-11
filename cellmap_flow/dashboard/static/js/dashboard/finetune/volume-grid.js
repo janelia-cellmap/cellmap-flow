@@ -1,9 +1,9 @@
-// New Volume's voxel size, for a volume painted before any model (a
+// Start painting's voxel size, for a volume painted before any model (a
 // "paint-first" volume, portable/volume.py plan_paint_volume): with no model
-// in the picker, the template's #volumeVoxelRow is shown beside New Volume,
+// in the picker, the template's #volumeVoxelRow is shown beside Start painting,
 // its field offering the raw's levels (the models answer's raw_voxel_sizes,
 // finest first) and taking any size typed. Blank asks for the level the
-// viewer shows when New Volume is clicked, which the route works out. With a
+// viewer shows when Start painting is clicked, which the route works out. With a
 // model picked the row is hidden: that volume lies on the model's grid.
 //
 // The picker (models.js) fills #modelSelect with an option per model and
@@ -12,12 +12,15 @@
 // have changed since.
 import { getAnswer } from "./requests.js";
 
-// Returns { voxelSize() }: the size typed, as New Volume sends it (crops.js).
+// Returns { voxelSize() }: the size typed, as Start painting sends it (crops.js).
 export function initVolumeGrid() {
   const row = document.getElementById("volumeVoxelRow");
   const field = document.getElementById("volumeVoxelSize");
   const choices = document.getElementById("volumeVoxelSizes");
   const modelSelect = document.getElementById("modelSelect");
+  // With a model picked, Paint says whose grid the paint lies on: the picker
+  // itself is under Train.
+  const note = document.getElementById("paintGridNote");
 
   // The raw's levels as the field's choices: "8" for an isotropic level,
   // "40, 8, 8" (z, y, x) for another.
@@ -34,6 +37,9 @@ export function initVolumeGrid() {
   // the levels that answer lists.
   let asked = 0;
   function follow() {
+    const picked = modelSelect.selectedOptions[0];
+    note.hidden = !picked;
+    if (picked) note.textContent = `You paint on the grid of ${picked.textContent.trim()}, the model under Train.`;
     if (modelSelect.options.length) {
       row.hidden = true;
       return;
@@ -49,6 +55,7 @@ export function initVolumeGrid() {
       .catch(() => {});
   }
   new MutationObserver(follow).observe(modelSelect, { childList: true });
+  modelSelect.addEventListener("change", follow);
   follow();
 
   return {

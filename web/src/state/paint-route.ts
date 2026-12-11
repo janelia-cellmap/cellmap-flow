@@ -1,16 +1,18 @@
 // The paint route: what the service worker answers under `paint/` (src/sw.ts),
 // as a function of the request and the paint store, so that the tests run it
-// without a worker. It is the little of S3's object API that the Neuroglancer
-// fork's `s3+http(s)://` kvstore uses (src/kvstore/s3/common.ts and
+// without a worker. It is the little of S3's object API that
+// Neuroglancer's `s3+http(s)://` kvstore uses (src/kvstore/s3/common.ts and
 // src/kvstore/http/read.ts at the commit web/neuroglancer.lock pins), which
 // MinIO answers in server mode: GET of an object, whole or one byte range
-// (206); HEAD for its size (the fork's stat); PUT of a whole object (a chunk
+// (206); HEAD for its size (Neuroglancer's stat); PUT of a whole object (a chunk
 // the brush painted, a volume's metadata); DELETE, fine whether or not the
 // object was there. An object that is not there is a 404, which a zarr reader
-// takes as the fill value (a chunk never painted). No listing: the fork lists
+// takes as the fill value (a chunk never painted). No listing: Neuroglancer lists
 // only to complete a URL in its UI and a zarr array is read by key, so a
 // request with a query (an S3 listing probe, `?list-type=2&prefix=...`) is a
-// 404 like any object that is not there.
+// 404 like any object that is not there. One query is not a listing: every
+// read and stat carries `?neuroglancer=<random>`, which Neuroglancer adds so
+// that no cached answer is used and S3 ignores, as the route does.
 import type { PaintStore } from "../contracts";
 
 /** A request as the route sees it, the worker's Request reduced to what the
@@ -42,8 +44,14 @@ export const PAINT_METHODS = "GET, HEAD, PUT, DELETE";
 /** The volume is zarr v2 (finetune/volume.ts): these are its metadata files. */
 const METADATA_FILE = /(^|\/)\.z(array|attrs|group)$/;
 
+/** Whether `query` asks for more than an object: anything but nothing, or
+ * the `neuroglancer` parameter alone (see the head of this file). */
+function isListing(query: string | undefined): boolean {
+  return [...new URLSearchParams(query ?? "").keys()].some((key) => key !== "neuroglancer");
+}
+
 export async function servePaint(store: PaintStore, request: PaintRequest): Promise<PaintResponse> {
-  if (request.query) return text(404, "nothing is listed here: an annotation volume's files are read by their path");
+  if (isListing(request.query)) return text(404, "nothing is listed here: an annotation volume's files are read by their path");
   const target = parsePath(request.path);
   if ("error" in target) return text(400, target.error);
   const { volume, path } = target;
@@ -128,10 +136,10 @@ function object(bytes: Uint8Array, path: string, range: string | null): PaintRes
 }
 
 /** The bytes [first, last] of an object of `length` bytes that a Range
- * header asks for: `bytes=a-b` (what the fork sends), `bytes=a-` and
+ * header asks for: `bytes=a-b` (what Neuroglancer sends), `bytes=a-` and
  * `bytes=-n` (S3 takes both). "whole" for a header that is not one such
  * range (several ranges, a typo: HTTP lets a server ignore it and answer
- * 200), "unsatisfiable" for one past the end (416), which the fork expects
+ * 200), "unsatisfiable" for one past the end (416), which Neuroglancer expects
  * for its one-byte probe of an empty object. */
 function byteRange(header: string, length: number): "whole" | "unsatisfiable" | [number, number] {
   const m = /^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/.exec(header);

@@ -31,6 +31,9 @@ const SOURCE_TITLES = {
   finetuned: "Made by a finetune on the Finetune tab",
 };
 
+// How often the list is asked again while a server is switching datasets.
+const SWITCHING_POLL_MS = 2000;
+
 // ``untick(model)`` unticks the model's rows wherever they are on the tab;
 // ``log(line)`` writes to the tab's submission log. Returns ``refresh()``,
 // which asks for the list again.
@@ -46,6 +49,8 @@ export function init({ untick, log }) {
   // The number of the latest deletion in the viewer the answers have
   // listed; null until the first answer.
   let deletionsSeen = null;
+  // The next look at a list with a server still switching datasets.
+  let switchingTimer = null;
 
   function row(model) {
     // A name has no spaces: a line may break after each _, - or ., so a long
@@ -88,9 +93,17 @@ export function init({ untick, log }) {
     document.getElementById("loadedModelsEmpty").hidden = models.length > 0;
     const startingCount = models.filter((m) => m.status === "starting").length;
     const waitingCount = models.filter((m) => m.status === "waiting").length;
+    // A server moving to the volume just opened, or one that could not
+    // (services/datasets.py): running, but not shown here. Only the server
+    // dashboard has these; the browser's models run on whatever is open.
+    const switchingCount = models.filter((m) => m.status === "switching").length;
+    const offVolumeCount = models.filter((m) => m.status === "not on this volume").length;
+    const runningCount = models.length - startingCount - waitingCount - switchingCount - offVolumeCount;
     const counts = [];
-    if (models.length - startingCount - waitingCount) counts.push((models.length - startingCount - waitingCount) + " running");
+    if (runningCount) counts.push(runningCount + " running");
     if (startingCount) counts.push(startingCount + " starting");
+    if (switchingCount) counts.push(switchingCount + " switching to this volume");
+    if (offVolumeCount) counts.push(offVolumeCount + " not on this volume");
     if (waitingCount) counts.push(waitingCount + " waiting for a volume");
     document.getElementById("loadedModelsCount").textContent = counts.length ? "(" + counts.join(", ") + ")" : "";
     // The Cellpose panel's "N running", after a remove or a Submit as on load.
@@ -122,6 +135,13 @@ export function init({ untick, log }) {
         if (mine !== seq) return;
         render(data.models || []);
         untickDeleted(data.deleted_in_viewer || []);
+        // A switch ends in the backend, which cannot say so here: the list
+        // is asked again until none is under way, so its row does not stay
+        // at "switching" once its layer is shown.
+        clearTimeout(switchingTimer);
+        if ((data.models || []).some((m) => m.status === "switching")) {
+          switchingTimer = setTimeout(refresh, SWITCHING_POLL_MS);
+        }
       })
       .catch((err) => console.warn("Could not list the loaded models:", err));
   }

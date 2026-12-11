@@ -3,7 +3,7 @@ dist/
 .vite/
 # cloned by scripts/fetch-chunkmirage.sh at the commit chunkmirage.lock names
 chunkmirage/
-# a Neuroglancer build (the fork that paints), by scripts/fetch-neuroglancer.sh
+# a Neuroglancer build (the Neuroglancer that paints), by scripts/fetch-neuroglancer.sh
 ng/
 # rendered from cellmap_flow/dashboard/templates by build/render.py
 index.html
