@@ -113,16 +113,16 @@ class LocalJob(Job):
             self.status = JobStatus.KILLED
 
     def _kill_tree_windows(self) -> None:
-        """End the process and every process under it, at once: Windows has
-        no signal that asks a process to stop."""
+        """End the process and every process under it, at once."""
         try:
-            # /T: its children too; /F: ended, not asked (which only a
-            # process with a window can be).
-            subprocess.run(
+            # /T: its children too; /F: ended, not asked.
+            done = subprocess.run(
                 ["taskkill", "/PID", str(self.process.pid), "/T", "/F"],
-                capture_output=True, timeout=30,
+                capture_output=True, text=True, timeout=30,
             )
             if self.process.poll() is None:
+                # Only the process itself can be ended now: what it started may go on.
+                logger.error(f"taskkill failed ({done.returncode}): {done.stderr.strip()}")
                 self.process.kill()
             self.process.wait(timeout=10)
         except Exception as e:
@@ -239,9 +239,8 @@ def run(
     # line spec.shell_join wrote, whose quoting those rules undo (a Windows
     # path's backslashes included, which shell_join doubles).
     args = shlex.split(command) if isinstance(command, str) else list(command)
-    # Its own session, so kill() can signal everything under it. On Windows
-    # its own process group, so a Ctrl+C in this console does not reach it
-    # before cleanup_handler has decided what to stop.
+    # Its own session, so kill() can signal everything under it; on Windows
+    # its own process group, so a Ctrl+C in this console does not reach it.
     if os.name == "nt":
         own_group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
     else:

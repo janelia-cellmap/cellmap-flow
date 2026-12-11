@@ -114,7 +114,7 @@ class MiaModelConfig(ModelConfig):
         self.repo = repo or None
         self.path = os.path.abspath(os.path.expanduser(path)) if path else None
         self.revision = revision or None
-        self.name = name or (self.repo.split("/")[-1] if self.repo else os.path.basename(os.path.normpath(self.path)))
+        self.name = name or (self.repo.split("/")[-1] if self.repo else os.path.basename(self.path.rstrip("/")))
         self.scale = scale
         # The export served, once _served() has made sure of it; the one
         # found in the cache by _cached(), which made nothing; and, before

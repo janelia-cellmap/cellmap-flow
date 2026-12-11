@@ -4,6 +4,7 @@ restart. What the trainer prints is test_finetune_cli's, and what the
 dashboard's listener does test_finetune_layers'."""
 
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -104,6 +105,21 @@ def test_a_model_in_its_own_environment_is_trained_there(submit, pixi_manifest, 
     # As its entry, the only flag that carries the env on to the serving YAMLs the trainer writes.
     entry = job.command.split("--model-entry ", 1)[1].split()[0]
     assert decode_model_entry(entry)["env"] == env
+
+
+def test_the_windows_training_line_runs_the_trainer_and_exits_as_it_does(monkeypatch, tmp_path):
+    """Windows has no bash: the line is the tee's own, which runs the trainer.
+    Built as on Windows and run here, with a module that does not exist."""
+    from cellmap_flow.finetune.job_manager import submit as submit_module
+
+    class Windows:
+        name = "nt"
+        __getattr__ = lambda self, attribute: getattr(os, attribute)
+
+    monkeypatch.setattr(submit_module, "os", Windows())
+    line = submit_module.module_command(_Script(), "no_such_trainer", ["--a", "b c"], tmp_path / "log.txt")
+    assert subprocess.run(shlex.split(line), capture_output=True).returncode == 1
+    assert "no_such_trainer" in (tmp_path / "log.txt").read_text()
 
 
 @pytest.mark.posix

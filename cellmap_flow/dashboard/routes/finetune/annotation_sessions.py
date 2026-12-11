@@ -160,7 +160,7 @@ def _same_dataset(a, b):
     """Whether two dataset paths name one dataset: a trailing slash and a
     trailing scale level (``/s2``) aside."""
     def bare(path):
-        return re.sub(r"/s\d+$", "", str(path).rstrip("/"))
+        return re.sub(r"[/\\]s\d+$", "", str(path).rstrip("/\\"))
     return bare(a) == bare(b)
 
 

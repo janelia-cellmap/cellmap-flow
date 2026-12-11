@@ -69,27 +69,24 @@ PYTORCH_ENABLE_MPS_FALLBACK = "1"
 libopenblas = { version = "*", build = "pthreads*" }
 
 [target.win-64.activation.env]
-# Windows' Python reads and writes text in the machine's code page unless
-# told otherwise (before 3.15), not UTF-8: the dashboard's templates and
-# scripts, which have characters outside it, failed to load ("'charmap'
-# codec can't decode byte 0x8f").
+# Windows' Python reads text in the machine's code page, not UTF-8, unless
+# told otherwise: the dashboard's templates failed to load ("'charmap' codec
+# can't decode byte 0x8f").
 PYTHONUTF8 = "1"
 
 [target.win-64.dependencies]
 # OpenBLAS, as on Linux and the Mac. conda-forge's Windows default is MKL,
-# which loads llvm-openmp's libomp.dll with numpy; PyTorch's wheel loads
-# Intel's libiomp5md.dll, and with two OpenMP runtimes in one process the
-# second aborts it ("OMP: Error #15: Initializing libomp.dll, but found
-# libiomp5md.dll already initialized").
+# whose OpenMP runtime and PyTorch's abort the process when both load
+# ("OMP: Error #15: Initializing libomp.dll, but found libiomp5md.dll").
 libblas = { version = "*", build = "*openblas" }
 libopenblas = { version = "*", build = "pthreads*" }
 
 [target.win-64.pypi-dependencies]
-# PyPI's torch wheel for Windows is built without CUDA: with it every model
-# would serve and train on the CPU. PyTorch's own index has the CUDA builds;
-# CUDA 13, as the Linux wheels are (they come from PyPI with it). The wheel
-# carries the CUDA libraries, so the machine needs only an NVIDIA driver.
+# PyPI's Windows wheels of torch and torchvision are built without CUDA.
+# PyTorch's own index has the CUDA builds (CUDA 13, as on Linux), which carry
+# the CUDA libraries: the machine needs only an NVIDIA driver.
 torch = { version = "*", index = "https://download.pytorch.org/whl/cu130" }
+torchvision = { version = "*", index = "https://download.pytorch.org/whl/cu130" }
 
 [pypi-dependencies]
 # finetune: peft and tensorboard; postprocess: edt; ai-annotate: google-genai,
@@ -108,11 +105,9 @@ minio-client = "*"
 # extension among it, with the environment's compiler (CXXFLAGS above). That
 # compiler used to arrive with the CUDA toolkit, which nothing else needed.
 # On a Mac, Apple's command-line tools build it. On Windows, Microsoft's
-# "Build Tools for Visual Studio" (the C++ workload), which setuptools finds
-# where they are installed; conda's cxx-compiler is not used there: its
-# activation told the build to take the compiler from PATH
-# (DISTUTILS_USE_SDK), where pixi's build of a PyPI package did not have it
-# ("cl.exe ... The system cannot find the file specified").
+# "Build Tools for Visual Studio" (the C++ workload); conda's cxx-compiler
+# is not used there: with it the build looked for cl.exe on PATH and did
+# not find it.
 cxx-compiler = "*"
 
 [feature.finetune.pypi-dependencies]

@@ -18,6 +18,7 @@ sampled from the data where it can be read.
 """
 
 import logging
+import os
 import math
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -456,7 +457,10 @@ def _pyramid(dataset_path):
     scales, each at ``volume/<key>``. A pyramid of one level, or a volume of
     one scale, is shown as one array.
     """
-    parent, _, leaf = dataset_path.rstrip("/").rpartition("/")
+    # Either slash: a volume on a Windows disk is given with backslashes.
+    path = dataset_path.rstrip("/" + os.sep)
+    cut = max(path.rfind("/"), path.rfind(os.sep))
+    parent, leaf = path[:max(cut, 0)], path[cut + 1:]
     for group, level in ((dataset_path, None), (parent, leaf)):
         if level is not None and not _is_sn(level):
             break

@@ -320,8 +320,8 @@ def install_cleanup_handlers() -> bool:
     if threading.current_thread() is not threading.main_thread():
         logger.debug("Not on the main thread; leaving signal handlers alone")
         return False
-    # SIGHUP: the terminal went away. Windows has none; there closing the
-    # console window, or Ctrl+Break, arrives as SIGBREAK.
+    # SIGHUP: the terminal went away. Windows has none: Ctrl+Break is
+    # SIGBREAK there, and closing the console ends the servers with it.
     for name in ("SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), cleanup_handler)

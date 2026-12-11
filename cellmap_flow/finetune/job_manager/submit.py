@@ -431,9 +431,7 @@ def module_command(model_config, module: str, args: List[str], log_file: Path) -
     if os.name == "nt":
         # No bash, and no LSF either: launch() splits this line and starts
         # it with no shell. The tee runs the trainer itself and exits as it
-        # does (jobs/synced_tee.py); local.run sets PYTHONUNBUFFERED, and a
-        # Windows program finds its environment's libraries without a
-        # loader path.
+        # does (jobs/synced_tee.py); local.run sets PYTHONUNBUFFERED.
         return shell_join([TEE_PYTHON, "-P", SYNCED_TEE, str(log_file), "--", *argv])
     command = shell_join(argv)
 

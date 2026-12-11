@@ -285,13 +285,9 @@ def _expanded(ref: str) -> str:
     return os.path.abspath(os.path.expanduser(ref))
 
 
-# As Windows writes a path: from a drive (D:\\models, D:/models) or relative with backslashes.
-_WINDOWS_PATH = re.compile(r"[A-Za-z]:[\\/]|\.{0,2}\\")
-
-
 def _looks_like_path(ref: str) -> bool:
     """Whether ``ref`` is written as a path, so that its absence is worth saying."""
-    return ref.startswith(("/", "./", "../", "~")) or (os.name == "nt" and _WINDOWS_PATH.match(ref)) or (
+    return ref.startswith(("/", "./", "../", "~")) or (
         "://" not in ref and ref.lower().endswith((".py", ".ts", ".pt", ".zip", ".yaml", ".yml", ".onnx"))
     )
 
@@ -306,7 +302,7 @@ def _local_path(ref: str, request: _Request) -> Optional[Resolved]:
 
 
 def _folder(path: str, request: _Request) -> Resolved:
-    folder = os.path.basename(os.path.normpath(path))
+    folder = os.path.basename(path.rstrip("/"))
     if os.path.isfile(os.path.join(path, EXPORT_METADATA)):
         if not os.path.isfile(os.path.join(path, EXPORT_MODEL)):
             raise ValueError(

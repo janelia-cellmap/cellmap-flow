@@ -152,12 +152,9 @@ jobs:
 
   windows:
     name: Windows, pixi test environment
-    # Nothing else runs on Windows, where there is no bash, no POSIX signals
-    # or process groups, and a path has a drive letter and backslashes. The
-    # test environment has the finetune feature, so this also builds the
-    # neuroglancer fork with Microsoft's compiler, which the runner has. No
-    # GPU here: torch is the CUDA build the lockfile pins for Windows, running
-    # on the CPU.
+    # The test environment has the finetune feature, so this also builds
+    # neuroglancer with Microsoft's compiler. No GPU here: torch is the CUDA
+    # build the lockfile pins for Windows, running on the CPU.
     runs-on: windows-latest
     timeout-minutes: 90
     env:

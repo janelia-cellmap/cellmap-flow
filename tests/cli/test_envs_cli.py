@@ -16,15 +16,8 @@ from click.testing import CliRunner
 from cellmap_flow.cli import envs_cli
 from cellmap_flow.cli.main import cli
 from cellmap_flow.models.configs.base import ModelConfig
-from pathlib import Path
 from cellmap_flow.models import envs
-
-
-def make_python(directory):
-    """An environment's python in ``directory``, where this platform has it."""
-    python = Path(envs.env_python(directory))
-    python.parent.mkdir(parents=True, exist_ok=True)
-    python.write_text("")
+from tests.utils.test_model_envs import make_python
 
 MANIFEST = """
 [pypi-dependencies]
