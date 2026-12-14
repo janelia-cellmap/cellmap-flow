@@ -24,7 +24,15 @@ runnables:
       - flag: -d
         name: Dataset Path
         type: directory
-        description: Path to the EM dataset (e.g., Zarr file).
+        # Fileglancer lets a path field through only as a path or as a URL
+        # starting https://, s3:// or gs:// (its apps/command.py
+        # _URI_PREFIXES), so a format in front (zarr://, zarr2://) is refused
+        # by the form; cellmap-flow finds the format without it.
+        description: >-
+          The image folder inside the dataset: the one that holds s0, s1, ...
+          (e.g. /nrs/.../jrc_x.zarr/recon-1/em/fibsem-uint8). Or its address,
+          starting https://, s3:// or gs://, with no zarr:// or zarr2:// in
+          front.
         required: true
 
     resources:
