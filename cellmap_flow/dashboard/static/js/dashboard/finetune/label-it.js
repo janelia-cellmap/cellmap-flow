@@ -94,6 +94,20 @@ export function initLabelIt({ log }) {
     }
     return body;
   }
+  // Split Objects' box. With no model there is no output patch to be the
+  // default box, which then fell back to one chunk of the volume (64
+  // voxels a side): far less than the plane an AI annotation or a brush
+  // had just covered, so Split found nothing. It only reads the paint, so
+  // without a patch, and with no Box typed, it covers the field of view.
+  function splitBody() {
+    const body = componentsBody();
+    if (!patchVoxels && !body.box_voxels && !body.field_of_view) {
+      body.field_of_view = true;
+      const frame = document.querySelector("#my_iframe");
+      if (frame) body.viewer_px = [frame.clientWidth, frame.clientHeight];
+    }
+    return body;
+  }
   // The box and the connected-components settings, shared by a seed and Split Objects.
   function componentsBody() {
     const body = boxBody();
@@ -220,6 +234,16 @@ export function initLabelIt({ log }) {
   seedModel.addEventListener("mousedown", () => seedSources.restart());
   seedModel.addEventListener("change", showMethods);
 
+  // What the last label action did, under the buttons: the log bar is at
+  // the foot of the page, and a Split that changed nothing looked like a
+  // click that did nothing.
+  const viewLabelsResult = document.getElementById("viewLabelsResult");
+  function say(text) {
+    log.add(text);
+    viewLabelsResult.textContent = text;
+    viewLabelsResult.hidden = false;
+  }
+
   function labelView(button, url, what, describe, confirmed, body = {}) {
     setBusy(button, true);
     return postAnswer(url, confirmed ? { ...body, confirm: true } : body)
@@ -229,18 +253,18 @@ export function initLabelIt({ log }) {
         }
         if (d.can_undo !== undefined) undoViewLabelsBtn.disabled = !d.can_undo;
         if (!d.success) {
-          log.add(`Could not ${what}: ${d.error}`);
+          say(`Could not ${what}: ${d.error}`);
           if (d.needs_volume) offerNewVolume(`Could not ${what}: ${d.error}`, () => labelView(button, url, what, describe, confirmed, body));
           else alert(`Could not ${what}:\n\n${d.error}`);
         } else if (d.reload_viewer) {
-          log.add(describe(d, body) + (d.layer_refreshed ? "" : "; reloading the viewer"));
+          say(describe(d, body) + (d.layer_refreshed ? "" : "; reloading the viewer"));
           if (!d.layer_refreshed) reloadViewer();
         } else {
-          log.add(describe(d, body));
+          say(describe(d, body));
         }
         log.showEnd();
       })
-      .catch((e) => log.add(`Could not ${what}: ${e}`))
+      .catch((e) => say(`Could not ${what}: ${e}`))
       .finally(() => setBusy(button, false));
   }
 
@@ -266,10 +290,15 @@ export function initLabelIt({ log }) {
     const objects = `${d.objects} object${d.objects === 1 ? "" : "s"}`;
     const where = boxCovered(d, body);
     const oneSlice = seedPerSlice.checked || (d.shape_voxels || []).includes(1);
-    if (!d.reload_viewer && oneSlice) return `Nothing to relabel in ${where}: ${objects}, each already one id.`;
+    // Split only tells apart what a wall already separates, and only in
+    // the box: both are said, since a click that changes nothing is most
+    // often a wall not painted yet, or one outside the box.
+    const how = "To split an object, paint a Background line across it first, then click again" +
+                (body.field_of_view ? "." : "; tick Field of view to cover everything on screen.");
+    if (!d.reload_viewer && oneSlice) return `Nothing to relabel in ${where}: ${objects}, each already one piece. ${how}`;
     if (!d.reload_viewer) {
-      return `Nothing to relabel in ${where}: ${objects}, each already one id. A cut has to go through ` +
-             "every slice the object spans: paint the wall in the slices above and below too.";
+      return `Nothing to relabel in ${where}: ${objects}, each already one piece. ${how} A cut has to go ` +
+             "through every slice the object spans (in one slice, with Per z slice).";
     }
     return `Relabelled ${where}: ${objects}, ${d.split} split off, ${d.merged} merged`;
   }
@@ -288,7 +317,7 @@ export function initLabelIt({ log }) {
   const splitObjectsBtn = document.getElementById("splitObjectsBtn");
   splitObjectsBtn.addEventListener("click", () =>
     labelView(splitObjectsBtn, "/api/finetune/view-labels/split", "split the view's objects", describeSplit,
-              false, componentsBody()));
+              false, splitBody()));
 
   // The box the three buttons cover, said where it shows: the Box field's
   // placeholder (what blank means) and each button's title, the template's

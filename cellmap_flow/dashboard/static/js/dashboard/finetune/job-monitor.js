@@ -422,7 +422,7 @@ export function initJobMonitor({ picker, form, log }) {
         refused("");
         appendLog("\n=== TRAINING CANCELLED BY USER ===\n");
       } else {
-        alert(`Failed to cancel: ${result.error}`);
+        appendLog(`\nCould not cancel: ${result.error}\n`);
       }
     } catch (error) {
       alert(`Error: ${error.message}`);

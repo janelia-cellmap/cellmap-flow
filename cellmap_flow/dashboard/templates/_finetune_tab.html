@@ -166,6 +166,8 @@
           Undo
         </button>
       </div>
+      {# What the last of these buttons did (label-it.js); it is in the log too. #}
+      <small class="text-muted d-block mt-1" id="viewLabelsResult" hidden></small>
       <details class="patch-tools-settings" id="seedSettings">
         <summary>Seed, split and box settings</summary>
         <div class="d-flex align-items-center gap-2 mt-2">
@@ -996,6 +998,8 @@
       <p class="mb-1"><strong>Training with:</strong> <span id="jobTraining">-</span></p>
       <p class="mb-1"><strong>Status:</strong> <span id="jobStatus" class="badge bg-secondary">-</span></p>
       <p class="mb-1"><strong>Progress:</strong> <span id="jobProgress">-</span></p>
+      {# How long an epoch and the run take, once the trainer has timed a step (job-card.js). #}
+      <p class="mb-1 text-muted small" id="jobPace" hidden></p>
       {# Why a job failed: the line of its log that says so (job-card.js). #}
       <p class="mb-1 text-danger" id="jobFailure" hidden></p>
     </div>
