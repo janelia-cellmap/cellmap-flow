@@ -159,7 +159,7 @@ assert os.listdir(os.environ["HOME"]) == [], os.listdir(os.environ["HOME"])
 
 @pytest.mark.parametrize("row", ROWS)
 def test_importing_leaves_the_process_alone(tmp_path, row):
-    env = {**os.environ, "HOME": str(tmp_path), "PYTHONPATH": ROOT, "MPLBACKEND": "Agg"}
+    env = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path), "PYTHONPATH": ROOT, "MPLBACKEND": "Agg"}
     result = subprocess.run(
         [sys.executable, "-c", PRELUDE + ROWS[row]],
         capture_output=True, text=True, env=env, cwd=ROOT, timeout=300,

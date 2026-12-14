@@ -4,6 +4,7 @@ restart. What the trainer prints is test_finetune_cli's, and what the
 dashboard's listener does test_finetune_layers'."""
 
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -88,6 +89,7 @@ def pixi_manifest(tmp_path, monkeypatch):
     return write
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("kind", ["pixi", "directory"])
 def test_a_model_in_its_own_environment_is_trained_there(submit, pixi_manifest, tmp_path, kind):
     manifest = pixi_manifest()
@@ -105,6 +107,22 @@ def test_a_model_in_its_own_environment_is_trained_there(submit, pixi_manifest, 
     assert decode_model_entry(entry)["env"] == env
 
 
+def test_the_windows_training_line_runs_the_trainer_and_exits_as_it_does(monkeypatch, tmp_path):
+    """Windows has no bash: the line is the tee's own, which runs the trainer.
+    Built as on Windows and run here, with a module that does not exist."""
+    from cellmap_flow.finetune.job_manager import submit as submit_module
+
+    class Windows:
+        name = "nt"
+        __getattr__ = lambda self, attribute: getattr(os, attribute)
+
+    monkeypatch.setattr(submit_module, "os", Windows())
+    line = submit_module.module_command(_Script(), "no_such_trainer", ["--a", "b c"], tmp_path / "log.txt")
+    assert subprocess.run(shlex.split(line), capture_output=True).returncode == 1
+    assert "no_such_trainer" in (tmp_path / "log.txt").read_text()
+
+
+@pytest.mark.posix
 def test_a_trainer_that_fails_fails_its_job(submit, monkeypatch, tmp_path):
     """The trainer's output is piped through tee, and a pipeline's status was
     tee's: a trainer that exited 1 was DONE to LSF, and its job COMPLETED. Here
@@ -157,6 +175,7 @@ def test_a_job_that_has_not_started_moves_to_the_next_queue_ticked(submit, monke
     assert "--queue gpu_h100 gpu_h200" in run.command, "the served finetune may run on either"
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("override", [pytest.param(False, id="its own checkpoint"),
                                       pytest.param(True, id="a checkpoint override")])
 def test_the_trainer_builds_a_fly_model_as_the_dashboard_has_it(submit, tmp_path, override):
@@ -262,7 +281,8 @@ def test_a_completed_job_takes_the_trainers_name_and_yaml(monitored, tmp_path, y
                      + "TRAINING_ITERATION_COMPLETE: m_2\n"], final="COMPLETED")
     assert run.job.status.value == run.metadata["status"] == "COMPLETED"
     assert run.job.finetuned_model_name == run.metadata["finetuned_model_name"] == "m_2"
-    assert (run.job.model_yaml_path, run.metadata["model_yaml_path"]) == (Path(yaml_2) if yaml_2 else None, yaml_2)
+    assert (run.job.model_yaml_path, run.metadata["model_yaml_path"]) == (
+        Path(yaml_2) if yaml_2 else None, str(Path(yaml_2)) if yaml_2 else None)
     assert not (tmp_path / "models").exists(), "no YAML of its own"
 
 

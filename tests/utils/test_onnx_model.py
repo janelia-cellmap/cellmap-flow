@@ -7,6 +7,7 @@ environments do not, so that test skips there). Geometry runs against a
 stand-in onnxruntime, so it is checked everywhere."""
 
 import json
+import os
 import shutil
 import sys
 import types
@@ -171,7 +172,7 @@ def test_a_hub_folder_serves_fp32_at_its_largest_block_by_default(hub, ort):
                                 ["mito_aff_z", "mito_aff_y", "mito_aff_x"], [60, 60, 60, 3])
     assert hub == [("cellmap/onnx-web-models", "setup_54/manifest.json", None),
                    ("cellmap/onnx-web-models", "setup_54/setup_54_in148_fp32.onnx", None)]
-    assert ort.sessions[-1].path.endswith("setup_54/setup_54_in148_fp32.onnx")
+    assert ort.sessions[-1].path.endswith(os.path.join("setup_54", "setup_54_in148_fp32.onnx"))
     assert model.config.slice_wise is False
 
 

@@ -139,6 +139,7 @@ def test_a_private_key_file_is_read_and_registered(tmp_path):
     assert secrets.redact(KEY) == "[REDACTED]"
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("mode", [0o640, 0o604, 0o660, 0o644, 0o610])
 def test_a_key_file_with_group_or_world_bits_is_rejected(tmp_path, mode):
     path = tmp_path / "key"
@@ -152,6 +153,7 @@ def test_a_key_file_with_group_or_world_bits_is_rejected(tmp_path, mode):
     assert secrets.redact(KEY) == KEY  # never registered: it was never accepted
 
 
+@pytest.mark.posix
 def test_a_key_file_owned_by_someone_else_is_rejected(tmp_path, monkeypatch):
     path = tmp_path / "key"
     path.write_text(KEY)
@@ -205,6 +207,7 @@ def test_a_private_google_credentials_file_is_loaded_and_its_secrets_registered(
     assert secrets.redact(text) == f"refresh [REDACTED] secret [REDACTED] id {_ADC['client_id']}"
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("mode", [0o640, 0o604, 0o660])
 def test_a_google_credentials_file_others_can_read_is_rejected(tmp_path, mode):
     pytest.importorskip("google.auth")

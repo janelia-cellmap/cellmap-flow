@@ -9,6 +9,7 @@ reported; LSF itself is never called.
 import collections
 import json
 import logging
+import os
 import signal
 import stat
 import subprocess
@@ -144,7 +145,9 @@ def test_start_hosts_hands_each_job_a_ready_file_and_a_token_and_reads_it(fake_l
     assert job.host == "http://10.1.2.3:8123" and started_jobs() == [job]
     assert fake_lsf.commands() == ["which", "bjobs", "bsub"], "no bpeek, and no bjobs for the job itself"
     (token_file,) = token_files
-    assert token_file.parent == launch.SERVER_LOG_DIR and stat.S_IMODE(token_file.stat().st_mode) == 0o600
+    assert token_file.parent == launch.SERVER_LOG_DIR
+    if os.name != "nt":  # Windows has no such mode bits: a file there is its user's by its folder's ACL
+        assert stat.S_IMODE(token_file.stat().st_mode) == 0o600
     assert job.control_token and job.control_token == token_file.read_text()
     assert not any(job.control_token in word for argv in fake_lsf.calls for word in argv)
 
@@ -192,11 +195,13 @@ def test_the_cleanup_handler_kills_a_job_still_waiting_to_start(monkeypatch):
 
 def test_the_cleanup_handlers_cover_the_terminal_going_away(monkeypatch):
     """SIGHUP: the terminal closed, its connection dropped, or the
-    interactive LSF session the dashboard ran in ended."""
+    interactive LSF session the dashboard ran in ended. On Windows, which
+    has no SIGHUP, a closed console arrives as SIGBREAK."""
     installed = {}
     monkeypatch.setattr(launch.signal, "signal", lambda signum, handler: installed.setdefault(signum, handler))
     assert launch.install_cleanup_handlers()
-    assert {signal.SIGINT, signal.SIGTERM, signal.SIGHUP} <= set(installed)
+    gone = signal.SIGBREAK if os.name == "nt" else signal.SIGHUP
+    assert {signal.SIGINT, signal.SIGTERM, gone} <= set(installed)
 
 
 # --- installing a server's environment before submitting it -----------------------

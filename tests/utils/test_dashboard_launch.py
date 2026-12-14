@@ -113,7 +113,7 @@ def test_add_builds_a_pasted_models_entry_and_runs_it_in_its_environment(viewer,
     answer = dashboard.post("/api/models/add", json={"entry": {"type": "script", "script_path": str(script), "name": "mine"}})
     assert answer.status_code == 200 and answer.get_json()["name"] == "mine"
     assert [m.name for m in session.models_config] == ["mine"]
-    assert len(commands) == 1 and "serve" in commands[0] and str(script) in commands[0]
+    assert len(commands) == 1 and "serve" in commands[0] and script.name in commands[0]
 
     session.jobs = [_Job("mine")]
     assert dashboard.post("/api/models/add", json={"entry": {"type": "script", "script_path": str(script),

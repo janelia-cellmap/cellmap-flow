@@ -6,6 +6,7 @@ painted on. mc and s3fs are fakes; nothing is served.
 """
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -176,7 +177,7 @@ def test_a_session_resumes_only_over_the_dataset_it_was_painted_on(world):
     get_session().dataset_path = str(world.tmp / "other.zarr" / "em")
     refused = post("/api/finetune/load-existing-volume", output_path=str(world.tmp / "b"),
                    source_session_path=str(Path(created["zarr_path"]).parents[1]))
-    assert refused.status_code == 409 and "raw.zarr/em" in refused.get_json()["error"]
+    assert refused.status_code == 409 and os.path.join("raw.zarr", "em") in refused.get_json()["error"]
     assert not (world.tmp / "b").exists()
 
 

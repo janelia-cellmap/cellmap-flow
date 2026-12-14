@@ -58,7 +58,7 @@
 
 ## Install
 
-With [pixi](https://pixi.sh) 0.68 or later, on Linux (x86-64) or an Apple-silicon Mac:
+With [pixi](https://pixi.sh) 0.68 or later, on Linux (x86-64), an Apple-silicon Mac or Windows:
 
 ```bash
 git clone https://github.com/janelia-cellmap/cellmap-flow.git

@@ -28,6 +28,7 @@ import s3fs
 import worldarray as wa
 import zarr
 
+from cellmap_flow.finetune.json_files import replace
 from cellmap_flow.finetune.session import minio
 from cellmap_flow.finetune.session.volume import NotAnAnnotationVolume, read_volume
 
@@ -83,7 +84,7 @@ def copy_chunks_parallel(s3, copy_pairs) -> set:
         tmp = dst.with_name(f".{dst.name}.{uuid.uuid4().hex}.part")
         try:
             s3.get(src, str(tmp))
-            os.replace(tmp, dst)
+            replace(tmp, dst)
         finally:
             if tmp.exists():
                 tmp.unlink()

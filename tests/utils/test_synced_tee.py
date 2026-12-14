@@ -36,3 +36,16 @@ def test_as_a_script_it_copies_stdin_to_stdout_and_the_file(tmp_path):
                           input=b"a\nb\n", capture_output=True, timeout=30)
     assert done.returncode == 0, done.stderr
     assert done.stdout == b"a\nb\n" and log.read_bytes() == b"a\nb\n", "truncated first, as tee does"
+
+
+def test_given_a_command_it_runs_it_and_exits_as_it_does(tmp_path):
+    """What ``set -o pipefail; COMMAND 2>&1 | tee LOG`` is in a shell, for
+    Windows, which has none: output and errors in the log, the command's
+    exit status as its own."""
+    log = tmp_path / "training_log.txt"
+    trainer = "import sys; print('Epoch 1'); print('failed', file=sys.stderr); sys.exit(3)"
+    done = subprocess.run([sys.executable, "-P", "-I", synced_tee.__file__, str(log), "--", sys.executable, "-c", trainer],
+                          capture_output=True, timeout=30)
+    assert done.returncode == 3, done.stderr
+    assert sorted(log.read_bytes().split()) == [b"1", b"Epoch", b"failed"]
+    assert done.stdout == log.read_bytes()

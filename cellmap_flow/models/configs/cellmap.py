@@ -167,8 +167,8 @@ class CellMapModelConfig(ModelConfig):
 
         self.cellmap_model = CellmapModel(folder_path=folder_path)
         if name is None:
-            # folder name 
-            name = folder_path.rstrip("/").split("/")[-1]
+            # The folder's name (os.path: a Windows path's separators too).
+            name = os.path.basename(os.path.normpath(str(folder_path)))
         self.name = name
         self.scale = scale
         self._metadata_file = None

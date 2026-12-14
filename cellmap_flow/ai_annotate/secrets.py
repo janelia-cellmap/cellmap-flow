@@ -175,6 +175,11 @@ def _read_private_file(path, what):
     check and the read. ``O_NONBLOCK`` keeps a FIFO named by mistake from
     hanging the open; it is refused just after. ``what`` names the file in
     the messages.
+
+    On Windows neither the owner nor the permission bits are checked: a
+    file there has no owner id or group and world bits to read (Python
+    reports every file as readable by all), and who may read it is its
+    folder's access list, which for a user's own folders is that user.
     """
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
@@ -184,9 +189,9 @@ def _read_private_file(path, what):
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode):
             raise AIAnnotateError("config", f"The {what} {path} is not a regular file.")
-        if info.st_uid != os.getuid():
+        if os.name != "nt" and info.st_uid != os.getuid():
             raise AIAnnotateError("config", f"The {what} {path} must be owned by you.")
-        if info.st_mode & 0o077:
+        if os.name != "nt" and info.st_mode & 0o077:
             raise AIAnnotateError(
                 "config",
                 f"The {what} {path} can be read or written by other users: run `chmod 600 {path}`.",

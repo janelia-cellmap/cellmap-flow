@@ -91,6 +91,7 @@ def test_each_launcher_submits_the_split_server_command(launched, launcher):
     assert (json.loads(argv[5]), argv[7], argv[8:]) == (entry, data, flags)
 
 
+@pytest.mark.posix
 @pytest.mark.parametrize("launcher", list(LAUNCHERS))
 def test_each_launcher_s_command_reaches_the_server_whole_through_lsf(launched, launcher, monkeypatch, tmp_path):
     """LSF runs a job's `bash -c` line wrapped in single quotes of its own, so

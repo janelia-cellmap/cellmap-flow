@@ -36,6 +36,7 @@ CENTRE_NM = [128.0, 128.0, 128.0]
 def ai_config(tmp_path, monkeypatch):
     """``ai_config(**settings)``: write the config (enabled, a ``fake`` provider) and use it; its path."""
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # what "~" is on Windows
 
     def write(**settings):
         config = {

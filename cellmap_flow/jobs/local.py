@@ -28,7 +28,9 @@ class LocalJob(Job):
 
     The process leads its own session (see run), so kill() can take down
     everything under it -- a ``bash -c`` wrapper, the python it runs, a
-    ``tee`` -- rather than only the direct child. Its output goes to
+    ``tee`` -- rather than only the direct child. Windows has no sessions or
+    process groups to signal: there ``taskkill`` ends the process and
+    everything it started. Its output goes to
     ``log_file``, which is where the host marker is read from.
     """
 
@@ -80,6 +82,9 @@ class LocalJob(Job):
             return
 
         logger.info(f"Killing local process group {self.process.pid}")
+        if os.name == "nt":
+            self._kill_tree_windows()
+            return
         group = self._own_group()
         try:
             self._signal(signal.SIGTERM)
@@ -102,6 +107,24 @@ class LocalJob(Job):
                 else:
                     self.process.kill()
                 self.process.wait()
+        except Exception as e:
+            logger.error(f"Error killing process: {e}")
+        finally:
+            self.status = JobStatus.KILLED
+
+    def _kill_tree_windows(self) -> None:
+        """End the process and every process under it, at once."""
+        try:
+            # /T: its children too; /F: ended, not asked.
+            done = subprocess.run(
+                ["taskkill", "/PID", str(self.process.pid), "/T", "/F"],
+                capture_output=True, text=True, timeout=30,
+            )
+            if self.process.poll() is None:
+                # Only the process itself can be ended now: what it started may go on.
+                logger.error(f"taskkill failed ({done.returncode}): {done.stderr.strip()}")
+                self.process.kill()
+            self.process.wait(timeout=10)
         except Exception as e:
             logger.error(f"Error killing process: {e}")
         finally:
@@ -212,7 +235,16 @@ def run(
     # Use shlex.split + shell=False to avoid shell-injection on user-controlled
     # command strings. Callers must not rely on shell features (pipes, &&, env
     # expansion) — pass a plain argv-style command.
+    # A string is split by the POSIX shell's rules on Windows too: it is a
+    # line spec.shell_join wrote, whose quoting those rules undo (a Windows
+    # path's backslashes included, which shell_join doubles).
     args = shlex.split(command) if isinstance(command, str) else list(command)
+    # Its own session, so kill() can signal everything under it; on Windows
+    # its own process group, so a Ctrl+C in this console does not reach it.
+    if os.name == "nt":
+        own_group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    else:
+        own_group = {"start_new_session": True}
 
     if log_file is None:
         log_dir = default_log_dir()
@@ -231,7 +263,7 @@ def run(
             stdout=log_handle,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
-            start_new_session=True,
+            **own_group,
             # Otherwise a python child block-buffers a file and the log
             # trails what the process has actually done.
             env={**os.environ, **(env or {}), "PYTHONUNBUFFERED": "1"},
