@@ -144,7 +144,8 @@ def test_the_viewer_bills_models_to_the_launching_jobs_project(monkeypatch, tmp_
             # What the dashboard watches for a layer the person deletes
             # (services.launch.watch_layer_deletes).
             import types
-            return types.SimpleNamespace(raw_state={}, add_changed_callback=lambda callback: None)
+            return types.SimpleNamespace(raw_state={}, set_state=lambda *args, **kwargs: None,
+                                         add_changed_callback=lambda callback: None)
 
     monkeypatch.setattr(neuroglancer, "Viewer", FakeViewer)
     raw_layers = []
