@@ -361,7 +361,9 @@ export function initAiAnnotate({ log }) {
       "Used as soon as it is pasted, kept in this page only (paste it again after a reload), and sent only to Google " +
       "(generativelanguage.googleapis.com) with each plane. On the Gemini API's free tier Google may use what is sent to improve " +
       "its products; on the paid tier it does not."],
-    vertex_gemini: ["Kept in this page only, and sent only to Google.",
+    // Said in the line itself: the token's field used to hold the command
+    // as its placeholder, with nothing to say it is one to run.
+    vertex_gemini: ["The token is what gcloud auth print-access-token prints, and lasts about an hour. Kept in this page only, and sent only to Google.",
       "Used as soon as they are pasted, kept in this page only (paste them again after a reload), and sent only to Google " +
       "(aiplatform.googleapis.com) with each plane; Vertex AI does not use what is sent to train its models. The token is the " +
       "output of gcloud auth print-access-token and lasts about an hour: paste a new one when a call fails asking you to sign in."],
