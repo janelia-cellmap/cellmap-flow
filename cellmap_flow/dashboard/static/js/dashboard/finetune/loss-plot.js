@@ -5,6 +5,9 @@
 // 0.011371", as [line, epoch, total, loss]. Per-batch lines don't match.
 export const EPOCH_LOSS = /Epoch\s+(\d+)\/(\d+)\s*-\s*Loss:\s*([0-9]*\.?[0-9]+)/i;
 
+// The largest loss over the smallest from which the plot's axis is logarithmic.
+const LOG_FROM = 3;
+
 export function createLossPlot(canvas, summary) {
   const lossByEpoch = new Map();
 
@@ -43,20 +46,20 @@ export function createLossPlot(canvas, summary) {
 
     const minLoss = Math.min(...points.map(p => p.loss));
     const maxLoss = Math.max(...points.map(p => p.loss));
+    // A loss that drops fast at first, or one that swings (an anchor term of
+    // 1 to 6 over a supervised 0.4), flattens everything small into one line
+    // on a linear axis. Past a factor of LOG_FROM between the largest and
+    // the smallest the axis is logarithmic, so every epoch is on it. It
+    // used to fit the later epochs and let the first run off the top.
+    const logScale = minLoss > 0 && maxLoss / minLoss > LOG_FROM;
+    const scaled = logScale ? Math.log10 : (loss) => loss;
+    const unscaled = logScale ? (value) => 10 ** value : (value) => value;
     // The axis spans the losses, or 10% around one alone: a span of nothing
     // labelled every tick with the same number.
     const flat = maxLoss - minLoss < 1e-9;
     const half = Math.max(Math.abs(maxLoss) * 0.05, 1e-6);
-    const axisMin = flat ? minLoss - half : minLoss;
-    // A loss that drops fast at first flattens everything after it into one
-    // line. Once the first quarter of the epochs stands that far above the
-    // rest (three times their span), the axis fits the rest, and the first
-    // ones run off the top; the summary says from where.
-    const settled = points.slice(Math.max(1, Math.floor(points.length / 4)));
-    const settledMax = Math.max(...settled.map(p => p.loss));
-    const settledSpan = Math.max(settledMax - minLoss, Math.abs(minLoss) * 0.01, 1e-6);
-    const zoomed = points.length >= 4 && maxLoss - minLoss > 3 * settledSpan;
-    const axisMax = flat ? maxLoss + half : zoomed ? minLoss + settledSpan * 1.15 : maxLoss;
+    const axisMin = flat ? minLoss - half : scaled(minLoss);
+    const axisMax = flat ? maxLoss + half : scaled(maxLoss);
     const minEpoch = points[0].epoch;
     const maxEpoch = points[points.length - 1].epoch;
     const pad = 48;
@@ -70,7 +73,7 @@ export function createLossPlot(canvas, summary) {
     const epochSpan = Math.max(1, maxEpoch - minEpoch);
 
     const xFor = (e) => pad + ((e - minEpoch) / epochSpan) * chartW;
-    const yFor = (l) => padTop + (1 - ((l - axisMin) / lossSpan)) * chartH;
+    const yFor = (l) => padTop + (1 - (((flat ? l : scaled(l)) - axisMin) / lossSpan)) * chartH;
 
     // Axes
     ctx.strokeStyle = colorBorder;
@@ -103,18 +106,20 @@ export function createLossPlot(canvas, summary) {
     const yTickCount = 5;
     for (let i = 0; i < yTickCount; i++) {
       const t = yTickCount === 1 ? 0 : i / (yTickCount - 1);
-      const lossTick = axisMax - t * lossSpan;
-      const y = yFor(lossTick);
+      const y = padTop + t * chartH;
+      const lossTick = flat ? axisMax - t * lossSpan : unscaled(axisMax - t * lossSpan);
       ctx.beginPath();
       ctx.moveTo(pad - 4, y);
       ctx.lineTo(pad, y);
       ctx.stroke();
-      const label = lossTick.toFixed(4);
+      // A logarithmic axis's ticks span decades: three figures each, where
+      // four decimals would label 0.00003 as 0.0000.
+      const label = logScale ? lossTick.toPrecision(3) : lossTick.toFixed(4);
       const labelW = ctx.measureText(label).width;
       ctx.fillText(label, pad - 6 - labelW, y + 3);
     }
 
-    // Line, cut off at the top of the chart where it runs off the axis.
+    // Line, within the chart.
     ctx.save();
     ctx.beginPath();
     ctx.rect(pad, padTop - 2, chartW + 6, chartH + 6);
@@ -139,9 +144,9 @@ export function createLossPlot(canvas, summary) {
     ctx.arc(lx, ly, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    if (zoomed) {
+    if (logScale) {
       ctx.fillStyle = colorMuted;
-      ctx.fillText(`from ${maxLoss.toFixed(4)}, off scale`, pad + 6, padTop - 6);
+      ctx.fillText("log scale", pad + 6, padTop - 6);
     }
 
     summary.textContent = `Epoch ${last.epoch}: ${last.loss.toFixed(6)} (min ${minLoss.toFixed(6)})`;
