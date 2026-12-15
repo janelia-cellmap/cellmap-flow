@@ -107,18 +107,27 @@ def keep_navigation(viewer):
                 result = set_state(new_state, generation, existing_generation)
                 if navigation(shared.raw_state) != before:
                     moved["here"] = True
+                logger.debug("Viewer state: set here, now %s%s", result, " (moved the view)" if moved["here"] else "")
                 return result
             try:
                 result = set_state(new_state, generation, existing_generation)
             except neuroglancer.trackable_state.ConcurrentModificationError:
                 current = shared.raw_state
                 same_space = isinstance(new_state, dict) and new_state.get("dimensions") == current.get("dimensions")
-                if same_space and not moved["here"] and navigation(new_state) != navigation(current):
+                kept = same_space and not moved["here"] and navigation(new_state) != navigation(current)
+                logger.debug(
+                    "Viewer state: the page's update %s on %s refused, the state is at %s; its position %s, "
+                    "the state's %s; %s", generation, existing_generation, shared.state_generation,
+                    new_state.get("position") if isinstance(new_state, dict) else None, current.get("position"),
+                    "its navigation kept" if kept else f"nothing kept (same space {same_space}, moved here {moved['here']})")
+                if kept:
                     merged = {key: value for key, value in current.items() if key not in NAVIGATION_KEYS}
                     merged.update(navigation(new_state))
                     set_state(merged)
                 raise
             moved["here"] = False
+            logger.debug("Viewer state: the page's update %s taken, position %s", generation,
+                         new_state.get("position") if isinstance(new_state, dict) else None)
             return result
 
     shared.set_state = keeping
