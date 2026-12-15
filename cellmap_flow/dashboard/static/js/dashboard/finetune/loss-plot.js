@@ -56,10 +56,11 @@ export function createLossPlot(canvas, summary) {
     const unscaled = logScale ? (value) => 10 ** value : (value) => value;
     // The axis spans the losses, or 10% around one alone: a span of nothing
     // labelled every tick with the same number.
+    // (Never logarithmic: its largest and smallest are the same.)
     const flat = maxLoss - minLoss < 1e-9;
     const half = Math.max(Math.abs(maxLoss) * 0.05, 1e-6);
-    const axisMin = flat ? minLoss - half : scaled(minLoss);
-    const axisMax = flat ? maxLoss + half : scaled(maxLoss);
+    const axisMin = scaled(minLoss) - (flat ? half : 0);
+    const axisMax = scaled(maxLoss) + (flat ? half : 0);
     const minEpoch = points[0].epoch;
     const maxEpoch = points[points.length - 1].epoch;
     const pad = 48;
@@ -73,7 +74,7 @@ export function createLossPlot(canvas, summary) {
     const epochSpan = Math.max(1, maxEpoch - minEpoch);
 
     const xFor = (e) => pad + ((e - minEpoch) / epochSpan) * chartW;
-    const yFor = (l) => padTop + (1 - (((flat ? l : scaled(l)) - axisMin) / lossSpan)) * chartH;
+    const yFor = (l) => padTop + (1 - ((scaled(l) - axisMin) / lossSpan)) * chartH;
 
     // Axes
     ctx.strokeStyle = colorBorder;
@@ -107,7 +108,7 @@ export function createLossPlot(canvas, summary) {
     for (let i = 0; i < yTickCount; i++) {
       const t = yTickCount === 1 ? 0 : i / (yTickCount - 1);
       const y = padTop + t * chartH;
-      const lossTick = flat ? axisMax - t * lossSpan : unscaled(axisMax - t * lossSpan);
+      const lossTick = unscaled(axisMax - t * lossSpan);
       ctx.beginPath();
       ctx.moveTo(pad - 4, y);
       ctx.lineTo(pad, y);

@@ -94,40 +94,37 @@ def keep_navigation(viewer):
     shared = viewer.shared_state
     set_state = shared.set_state
     # Whether this process moved the view in a state the page has not answered yet.
-    moved = {"here": False}
+    moved = False
 
     def navigation(state):
         return {key: state[key] for key in NAVIGATION_KEYS if key in state}
 
     def keeping(new_state, generation=None, existing_generation=None):
+        nonlocal moved
         with shared._lock:
             if generation is None:
                 # This process's own change (a txn): it names no generation.
                 before = navigation(shared.raw_state)
                 result = set_state(new_state, generation, existing_generation)
-                if navigation(shared.raw_state) != before:
-                    moved["here"] = True
-                logger.debug("Viewer state: set here, now %s%s", result, " (moved the view)" if moved["here"] else "")
+                moved = moved or navigation(shared.raw_state) != before
                 return result
             try:
                 result = set_state(new_state, generation, existing_generation)
             except neuroglancer.trackable_state.ConcurrentModificationError:
                 current = shared.raw_state
-                same_space = isinstance(new_state, dict) and new_state.get("dimensions") == current.get("dimensions")
-                kept = same_space and not moved["here"] and navigation(new_state) != navigation(current)
+                page = new_state if isinstance(new_state, dict) else {}
+                kept = (page.get("dimensions") == current.get("dimensions") and not moved
+                        and navigation(page) != navigation(current))
                 logger.debug(
-                    "Viewer state: the page's update %s on %s refused, the state is at %s; its position %s, "
-                    "the state's %s; %s", generation, existing_generation, shared.state_generation,
-                    new_state.get("position") if isinstance(new_state, dict) else None, current.get("position"),
-                    "its navigation kept" if kept else f"nothing kept (same space {same_space}, moved here {moved['here']})")
+                    "The page's viewer update %s was refused (it was on %s, the state is at %s); its position %s, "
+                    "the state's %s; its navigation %s", generation, existing_generation, shared.state_generation,
+                    page.get("position"), current.get("position"), "kept" if kept else "not kept")
                 if kept:
                     merged = {key: value for key, value in current.items() if key not in NAVIGATION_KEYS}
-                    merged.update(navigation(new_state))
+                    merged.update(navigation(page))
                     set_state(merged)
                 raise
-            moved["here"] = False
-            logger.debug("Viewer state: the page's update %s taken, position %s", generation,
-                         new_state.get("position") if isinstance(new_state, dict) else None)
+            moved = False
             return result
 
     shared.set_state = keeping

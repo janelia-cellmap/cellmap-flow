@@ -362,15 +362,15 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
         for model, layer in layers.items():
             replace_layer(s.layers, model, layer)
         limit_downloads(s)
-    drawn = list(layers)
+    done = time.perf_counter()
     # Where an Apply's time went, when it is slow: the page shows "Applying…" for all of it.
     logger.info(
-        f"Chain applied in {time.perf_counter() - began:.1f} s: {read - began:.1f} s setting it and reading the "
+        f"Chain applied in {done - began:.1f} s: {read - began:.1f} s setting it and reading the "
         f"viewer, {built_at - read:.1f} s building {len(layers)} layer(s){' and the raw' if redraw_raw else ''}, "
-        f"{time.perf_counter() - built_at:.1f} s updating the viewer")
+        f"{done - built_at:.1f} s updating the viewer")
 
     logger.debug(f"Input normalizers: {session.input_norms}")
-    return drawn
+    return list(layers)
 
 
 def _declared_steps(model_config, data_range) -> list:

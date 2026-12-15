@@ -91,8 +91,6 @@ function displayModelInfo(model) {
 // field's instead (training-form.js setBrowserTraining): there is no rank to
 // pick there, and its group is server-only.
 // refusal: why the model cannot be finetuned at all, when its server says.
-const DEFAULT_RANK = "64";  // the template's selected option
-
 function applyFinetuneModes(modes, refusal) {
   const rank = document.getElementById("loraRank");
   const note = document.getElementById("loraRankNote");
@@ -107,7 +105,9 @@ function applyFinetuneModes(modes, refusal) {
   // was saved with the form, so every later run trained the whole network.
   const offered = Array.from(rank.options).filter((option) => !option.disabled).map((option) => option.value);
   const picked = rank.dataset.picked;
-  if (offered.length) rank.value = offered.includes(picked) ? picked : offered.includes(DEFAULT_RANK) ? DEFAULT_RANK : offered[0];
+  // The recommended rank is the template's selected option.
+  const preset = Array.from(rank.options).find((option) => option.defaultSelected)?.value;
+  if (offered.length) rank.value = offered.includes(picked) ? picked : offered.includes(preset) ? preset : offered[0];
   rank.disabled = !lora && !full;
   if (!lora && !full) {
     setHint(note, "This model cannot be finetuned.", refusal || "Its weights are in a format that cannot be trained.");

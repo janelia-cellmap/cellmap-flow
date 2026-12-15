@@ -463,12 +463,17 @@ class Finetuner:
             # the hold's mean over the epoch, a mean squared distance.
             others_moved = self.last_others_loss
             others_extra = f" - Other channels moved: {others_moved:.6f}" if math.isfinite(others_moved) else ""
+            # How the epoch's time split between training and waiting for
+            # patches, said in its line: a run whose loader cannot keep up
+            # looks, from the batch lines alone, like slow training.
+            data_wait, compute = self._last_epoch_timing
             log(
                 f"Epoch {epoch+1}/{self.num_epochs} - "
                 f"Loss: {epoch_loss:.6f} - "
                 f"Supervised: {selection_loss:.6f} - "
                 f"Best supervised: {self.best_loss:.6f}"
-                f"{bce_extra}{others_extra}{self._timing_text()}"
+                f"{bce_extra}{others_extra}"
+                f" - Time: {compute:.1f} s training, {data_wait:.1f} s waiting for patches"
                 + ("" if supervised else " (nothing supervised: not ranked)")
             )
 
@@ -490,7 +495,6 @@ class Finetuner:
             })
 
             if self.tb.on:
-                data_wait, compute = self._last_epoch_timing
                 self.tb.log_epoch(
                     loss=epoch_loss, supervised=selection_loss if supervised else None,
                     best_supervised=self.best_loss, bce_metrics=bce_metrics,
@@ -529,15 +533,6 @@ class Finetuner:
             'total_steps': self.global_step,
             'training_time': total_time,
         }
-
-    def _timing_text(self) -> str:
-        """How the epoch's time split between training and waiting for patches.
-
-        Said in the epoch's line because a run whose loader cannot keep up
-        looks, from the batch lines alone, like slow training.
-        """
-        data_wait, compute = self._last_epoch_timing
-        return f" - Time: {compute:.1f} s training, {data_wait:.1f} s waiting for patches"
 
     def _abort_epoch(self, why) -> float:
         """Drop the epoch before a non-finite value reaches the weights; its loss is NaN.

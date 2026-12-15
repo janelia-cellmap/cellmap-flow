@@ -77,6 +77,9 @@ export function initLabelIt({ log }) {
   // One model output patch (z, y, x voxels), the box when none is typed, as
   // the sources' answer gives it; null until it has.
   let patchVoxels = null;
+  // Whether the volume was made with no model (/sources' paint_first): its
+  // default box is then a chunk of the volume, not a model's patch.
+  let paintFirst = false;
   // The box, in annotation voxels: "z, y, x" or one number. Blank: the
   // server's default, one output patch. Anything else is sent as typed, for
   // the server to refuse with a reason. With Field of view, the routes take
@@ -84,24 +87,10 @@ export function initLabelIt({ log }) {
   // it looks along (blank: the slice on screen), and need the size of the
   // viewer's frame: its panels are in Neuroglancer's own page, which in
   // server mode is of another origin and cannot be measured from here.
-  function boxBody() {
+  function boxBody(fieldOfView = seedFieldOfView.checked) {
     const text = seedBox.value.trim();
     const body = text ? { box_voxels: text.split(/[\s,x×]+/).filter(Boolean).map(Number) } : {};
-    if (seedFieldOfView.checked) {
-      body.field_of_view = true;
-      const frame = document.querySelector("#my_iframe");
-      if (frame) body.viewer_px = [frame.clientWidth, frame.clientHeight];
-    }
-    return body;
-  }
-  // Split Objects' box. With no model there is no output patch to be the
-  // default box, which then fell back to one chunk of the volume (64
-  // voxels a side): far less than the plane an AI annotation or a brush
-  // had just covered, so Split found nothing. It only reads the paint, so
-  // without a patch, and with no Box typed, it covers the field of view.
-  function splitBody() {
-    const body = componentsBody();
-    if (!patchVoxels && !body.box_voxels && !body.field_of_view) {
+    if (fieldOfView) {
       body.field_of_view = true;
       const frame = document.querySelector("#my_iframe");
       if (frame) body.viewer_px = [frame.clientWidth, frame.clientHeight];
@@ -109,8 +98,8 @@ export function initLabelIt({ log }) {
     return body;
   }
   // The box and the connected-components settings, shared by a seed and Split Objects.
-  function componentsBody() {
-    const body = boxBody();
+  function componentsBody(fieldOfView) {
+    const body = boxBody(fieldOfView);
     if (seedConnectivity.value !== "1") body.connectivity = Number(seedConnectivity.value);
     if (seedPerSlice.checked) body.per_slice = true;
     return body;
@@ -210,6 +199,7 @@ export function initLabelIt({ log }) {
         const names = (d && d.models) || [];
         methodsByModel = (d && d.methods) || {};
         patchVoxels = (d && d.box_voxels) || null;
+        paintFirst = Boolean(d && d.paint_first);
         showBox();
         if (!names.length) {
           showOnly("no model running");
@@ -318,6 +308,14 @@ export function initLabelIt({ log }) {
   splitObjectsBtn.addEventListener("click", () =>
     labelView(splitObjectsBtn, "/api/finetune/view-labels/split", "split the view's objects", describeSplit,
               false, splitBody()));
+  // Split Objects' box. A volume made with no model has no output patch to
+  // be the default box, which is then one chunk of the volume (64 voxels a
+  // side): far less than the plane an AI annotation or a brush had just
+  // covered, so Split found nothing. It only reads the paint, so in such a
+  // volume, and with no Box typed, it covers the field of view.
+  function splitBody() {
+    return componentsBody(seedFieldOfView.checked || (paintFirst && !seedBox.value.trim()));
+  }
 
   // The box the three buttons cover, said where it shows: the Box field's
   // placeholder (what blank means) and each button's title, the template's

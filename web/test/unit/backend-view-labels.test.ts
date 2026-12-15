@@ -116,6 +116,7 @@ describe("GET /api/finetune/view-labels/sources", () => {
       methods: { [NAME_54]: ["mutex_watershed", "components"], [NAME_56]: ["components"] },
       can_undo: false,
       box_voxels: null,
+      paint_first: false,
     });
   });
 });

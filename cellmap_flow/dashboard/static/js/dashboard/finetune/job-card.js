@@ -161,6 +161,7 @@ export function createJobCard(lossPlot, picked) {
   }
 
   function resetProgressBarToWaiting() {
+    showPace("");
     progressBar.style.width = "0%";
     progressBar.className = "progress-bar progress-bar-striped progress-bar-animated";
     progressBar.textContent = "0%";
@@ -222,8 +223,9 @@ export function createJobCard(lossPlot, picked) {
     badge.className = "badge bg-" + (STATUS_COLORS[status] || "secondary");
     // A job that is over has nothing left to cancel: the button stayed
     // clickable, and a second click was answered "already finished".
-    cancelBtn.disabled = TERMINAL.includes(status);
-    if (TERMINAL.includes(status)) showPace("");
+    const over = TERMINAL.includes(status);
+    cancelBtn.disabled = over;
+    if (over) showPace("");
     showFailure();
   }
 
@@ -264,7 +266,6 @@ export function createJobCard(lossPlot, picked) {
     isServingReady = false;
     liveEpochState = null;
     problem = "";
-    showPace("");
     serverStatus.style.display = "none";
     progressText.textContent = "Restarting training...";
     resetProgressBarToWaiting();
@@ -292,7 +293,6 @@ export function createJobCard(lossPlot, picked) {
       showOutputType(outputType);
       $("jobTraining").textContent = "-";
       problem = "";
-      showPace("");
       showStatus("SUBMITTED");
       liveEpochState = null;
       restartEpochResetPending = false;
