@@ -79,7 +79,10 @@ PYTHONUTF8 = "1"
 # whose OpenMP runtime and PyTorch's abort the process when both load
 # ("OMP: Error #15: Initializing libomp.dll, but found libiomp5md.dll").
 libblas = { version = "*", build = "*openblas" }
-libopenblas = { version = "*", build = "pthreads*" }
+# Not 0.3.34: conda-forge's Windows build of it crashes (access violation) in
+# its double-precision matrix product on AMD Zen 4 processors (EPYC 9V74),
+# with numpy alone. 0.3.33 does not; a later version is taken when it comes.
+libopenblas = { version = "!=0.3.34", build = "pthreads*" }
 
 [target.win-64.pypi-dependencies]
 # PyPI's Windows wheels of torch and torchvision are built without CUDA.
