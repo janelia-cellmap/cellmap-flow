@@ -95,7 +95,9 @@ def probe_precision(trainer):
     if not precision.enabled:
         return
     try:
-        probe_raw = next(iter(trainer.dataloader))[0][:1].to(trainer.device)
+        # From the trainer's own iterator: a second one over a loader with
+        # persistent workers makes it wait for every batch already asked for.
+        probe_raw = next(trainer.batches())[0][:1].to(trainer.device)
         with torch.no_grad(), precision.autocast(enabled=True):
             probe_out = trainer.model(probe_raw)
         if not torch.isfinite(probe_out).all():

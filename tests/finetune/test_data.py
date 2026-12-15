@@ -184,3 +184,21 @@ def test_a_one_slice_patch_is_cut_in_the_plane_its_paint_was_drawn_in(annotation
         assert (np.diff(where[rows], axis=0) == 1).all() and (np.diff(where[columns], axis=1) == 1).all()
         assert (ann == labels[tuple(where)]).all(), "each label paired with the raw it covers"
         assert (ann > 0).sum() > 8, "paint, not a line of it"
+
+
+def test_the_training_loader_goes_on_past_an_epoch_and_stays_endless_at_a_smaller_batch():
+    """Its workers read the next epoch's patches while this one trains, which
+    they cannot when the loader ends with the epoch."""
+    import torch
+
+    from cellmap_flow.finetune.data.loader import make_training_loader, rebuild_loader
+
+    dataset = torch.utils.data.TensorDataset(torch.zeros(5, 1))
+    loader = make_training_loader(dataset, batch_size=2, num_workers=0)
+    assert len(loader) == 3  # an epoch is still 5 patches' worth of batches
+    stream = iter(loader)
+    assert [len(next(stream)[0]) for _ in range(7)] == [2] * 7
+
+    smaller = rebuild_loader(loader, 1)
+    stream = iter(smaller)
+    assert len(smaller) == 5 and [len(next(stream)[0]) for _ in range(6)] == [1] * 6

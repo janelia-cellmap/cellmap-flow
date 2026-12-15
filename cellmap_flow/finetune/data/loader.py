@@ -8,6 +8,7 @@ fallback's included, keeps its workers from one epoch to the next.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 from typing import Optional, Sequence, Tuple
@@ -212,6 +213,37 @@ def create_dataloader(
     return make_training_loader(dataset, actual_batch_size, num_workers)
 
 
+class EndlessPatches(torch.utils.data.Sampler):
+    """Indices without end, for a dataset that draws its own patches.
+
+    ``len()`` is the patches of one epoch, so ``len(loader)`` is still the
+    batches of one; iterating never stops. The trainer takes an epoch's
+    batches from one iterator it keeps (``Finetuner.batches``), and the
+    workers go on reading the next epoch's while the GPU trains on this
+    one's and while a checkpoint is written.
+
+    A DataLoader that ends with the epoch starts reading only when the next
+    one is asked for. A 178-voxel patch resampled from a remote 8 nm volume
+    takes over a second to read, so with eight to a batch every epoch began
+    with about nine seconds of the GPU waiting, and the workers idle for
+    the rest of it.
+
+    Every batch is full: an epoch of 22 patches in batches of 8 is 24.
+    """
+
+    endless = True
+
+    def __init__(self, patches_per_epoch: int):
+        self.patches_per_epoch = patches_per_epoch
+
+    def __len__(self) -> int:
+        return self.patches_per_epoch
+
+    def __iter__(self):
+        # The dataset ignores the index.
+        return itertools.repeat(0)
+
+
 def make_training_loader(dataset, batch_size: int, num_workers: int) -> torch.utils.data.DataLoader:
     """The DataLoader the trainer reads patches through.
 
@@ -219,11 +251,14 @@ def make_training_loader(dataset, batch_size: int, num_workers: int) -> torch.ut
     RNG, from one epoch to the next. Non-persistent workers are re-spawned
     every epoch from a fresh pickle of the dataset -- RNG unset, same seed --
     so every epoch would draw the identical patches and augmentations.
+
+    It has no end (``EndlessPatches``): take ``len(loader)`` batches for an
+    epoch, from one iterator.
     """
     return torch.utils.data.DataLoader(
         dataset,
         batch_size=batch_size,
-        shuffle=False,  # the dataset samples randomly already
+        sampler=EndlessPatches(len(dataset)),  # the dataset samples randomly already
         num_workers=num_workers,
         # Pinned memory is CUDA's: on a Mac, PyTorch warns it is unsupported.
         pin_memory=torch.cuda.is_available(),
@@ -241,9 +276,12 @@ def rebuild_loader(loader: torch.utils.data.DataLoader, batch_size: int) -> torc
     """
     from torch.utils.data import RandomSampler
 
+    # An endless sampler is kept as it is; any other is a DataLoader's own.
+    endless = getattr(loader.sampler, "endless", False)
     kwargs = dict(
         batch_size=batch_size,
-        shuffle=isinstance(loader.sampler, RandomSampler),
+        shuffle=not endless and isinstance(loader.sampler, RandomSampler),
+        sampler=loader.sampler if endless else None,
         num_workers=loader.num_workers,
         collate_fn=loader.collate_fn,
         pin_memory=loader.pin_memory,

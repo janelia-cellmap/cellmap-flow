@@ -212,6 +212,8 @@ class Finetuner:
         self.training_stats = []
         self._target_checked = False
         self._last_epoch_timing = (0.0, 0.0)
+        # (loader, its iterator), for a loader with no end (see batches()).
+        self._batch_stream = None
 
         self.tb = TensorBoard(self.output_dir / "tensorboard", options.tensorboard, tb_start_step, tb_start_epoch)
 
@@ -466,7 +468,7 @@ class Finetuner:
                 f"Loss: {epoch_loss:.6f} - "
                 f"Supervised: {selection_loss:.6f} - "
                 f"Best supervised: {self.best_loss:.6f}"
-                f"{bce_extra}{others_extra}"
+                f"{bce_extra}{others_extra}{self._timing_text()}"
                 + ("" if supervised else " (nothing supervised: not ranked)")
             )
 
@@ -528,6 +530,15 @@ class Finetuner:
             'training_time': total_time,
         }
 
+    def _timing_text(self) -> str:
+        """How the epoch's time split between training and waiting for patches.
+
+        Said in the epoch's line because a run whose loader cannot keep up
+        looks, from the batch lines alone, like slow training.
+        """
+        data_wait, compute = self._last_epoch_timing
+        return f" - Time: {compute:.1f} s training, {data_wait:.1f} s waiting for patches"
+
     def _abort_epoch(self, why) -> float:
         """Drop the epoch before a non-finite value reaches the weights; its loss is NaN.
 
@@ -554,6 +565,22 @@ class Finetuner:
         self.global_step += 1
         return lr
 
+    def batches(self):
+        """The iterator this epoch's batches are taken from.
+
+        A loader with no end (data.loader.EndlessPatches) has one, kept from
+        epoch to epoch, so its workers read ahead across the epoch boundary
+        instead of starting again at each. It is made again when the loader
+        is replaced (the smaller batches after an OOM). Any other loader is
+        iterated afresh, an epoch being one pass over it.
+        """
+        loader = self.dataloader
+        if not getattr(getattr(loader, "sampler", None), "endless", False):
+            return iter(loader)
+        if self._batch_stream is None or self._batch_stream[0] is not loader:
+            self._batch_stream = (loader, iter(loader))
+        return self._batch_stream[1]
+
     def _train_epoch(self) -> float:
         """Train for one epoch and return average loss."""
         epoch_loss = 0.0
@@ -576,7 +603,7 @@ class Finetuner:
         # when the loss_history.csv instrumentation fell out of the tree.
         epoch_data_wait = 0.0
         epoch_compute = 0.0
-        batch_iter = iter(self.dataloader)
+        batch_iter = self.batches()
         for batch_idx in range(num_batches):
             t_fetch = time.time()
             batch = next(batch_iter)

@@ -27,6 +27,8 @@ function formStorage() {
 // - "blank": also when it is "", which is a choice of its own (keep the
 //   manifest's value), not a missing one;
 // - "checkbox": whenever it was saved.
+// The Adapter size is saved only once it was picked, as pickedRank:
+// untouched, it follows the model (models.js applyFinetuneModes).
 // The model picker's choice is saved with them, as selectedModelName, the
 // Channel picked for each model, as channelByModel (see setChannelChoice),
 // and the GPU queues ticked, as gpuQueues (none before a choice is made:
@@ -34,7 +36,6 @@ function formStorage() {
 const SAVED_FIELDS = [
   ["outputPath", "outputPath", "value"],
   ["checkpointPath", "checkpointPath", "value"],
-  ["loraRank", "loraRank", "value"],
   ["numEpochs", "numEpochs", "value"],
   ["batchSize", "batchSize", "value"],
   ["patchesPerEpoch", "patchesPerEpoch", "blank"],
@@ -87,6 +88,7 @@ function saveFinetuneState() {
   const channel = document.getElementById("trainChannel");
   state.channelByModel = keptChannels(channel.dataset.model, channel.value);
   state.gpuQueues = queuePicker.value();
+  state.pickedRank = document.getElementById("loraRank").dataset.picked;
   // The Training choice only once it was made: untouched, it follows the model (setBrowserTraining).
   if (isBrowserMode()) state.pickedMode = document.getElementById("finetuneMode").dataset.picked;
   writeJSON(FINETUNE_STATE_KEY, state, formStorage());
@@ -94,6 +96,14 @@ function saveFinetuneState() {
 
 function restoreFinetuneState() {
   return readJSON(FINETUNE_STATE_KEY, null, formStorage());
+}
+
+// The Adapter size as the user's choice, which the form keeps from model to
+// model while each offers it.
+function pickRank(value) {
+  const rank = document.getElementById("loraRank");
+  rank.dataset.picked = value;
+  rank.value = value;
 }
 
 function applySavedState(saved) {
@@ -107,6 +117,7 @@ function applySavedState(saved) {
     }
   }
   queuePicker.setValue(saved.gpuQueues);
+  if (saved.pickedRank) pickRank(saved.pickedRank);
   if (isBrowserMode() && saved.pickedMode) pickMode(saved.pickedMode);
 }
 
@@ -652,8 +663,11 @@ export function initTrainingForm() {
     if (channel.dataset.model && channel.value !== "") showChannel(channel.dataset.model, Number(channel.value));
   });
 
+  const rank = document.getElementById("loraRank");
+  rank.addEventListener("change", () => pickRank(rank.value));
+
   // Save the state on every change, and on every keystroke in text fields.
-  for (const id of [...savedFields().map(([, fieldId]) => fieldId), "modelSelect", "trainChannel"]) {
+  for (const id of [...savedFields().map(([, fieldId]) => fieldId), "loraRank", "modelSelect", "trainChannel"]) {
     const el = document.getElementById(id);
     el.addEventListener("change", saveFinetuneState);
     if (el.type === "text" || el.type === "number") {
