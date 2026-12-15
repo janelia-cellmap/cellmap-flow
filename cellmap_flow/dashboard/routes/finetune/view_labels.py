@@ -413,8 +413,10 @@ def seed_sources():
     running server, oldest first), ``default``, the one a seed reads when
     none is chosen (None when that is a choice for the user), and
     ``methods``, {model: the seed methods that fit its output, best first};
-    and ``box_voxels``, the volume's output patch (z, y, x), the box a label
-    action covers when it gives no other."""
+    ``box_voxels``, the volume's output patch (z, y, x), the box a label
+    action covers when it gives no other; and ``paint_first``, whether the
+    volume was made with no model, so that box is a chunk of the volume and
+    no model's patch."""
     volume_id, volume = session_store().session_volume()
     base_model = (volume or {}).get("model_name")
     sources = _prediction_sources()
@@ -425,6 +427,7 @@ def seed_sources():
     return jsonify({
         "success": True, "models": [name for name, _ in sources], "default": default,
         "methods": methods, "can_undo": can_undo, "box_voxels": (volume or {}).get("output_size"),
+        "paint_first": volume is not None and not base_model,
     })
 
 

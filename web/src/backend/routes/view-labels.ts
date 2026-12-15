@@ -179,9 +179,10 @@ export function viewLabelsRoutes(router: Router): ViewLabelsState {
   // `models` (every served model, oldest first), `default`, the one a seed
   // reads when none is chosen (null when that is a choice for the user),
   // `methods`, {model: the seed methods that fit its output, best first};
-  // `can_undo`, since the page polls this; and `box_voxels`, the volume's
+  // `can_undo`, since the page polls this; `box_voxels`, the volume's
   // output patch (its chunk, z, y, x), the box a label action covers when
-  // it gives no other.
+  // it gives no other; and `paint_first`, whether the volume was made with
+  // no model.
   router.get(`${BASE}/sources`, async (_req, _params, ctx) => {
     const volumeId = ctx.session.state.paintVolume;
     const volume = await sessionVolume(ctx);
@@ -195,6 +196,8 @@ export function viewLabelsRoutes(router: Router): ViewLabelsState {
       methods,
       can_undo: Boolean(volumeId && state.undo.get(volumeId)?.length),
       box_voxels: volume?.chunk_size ?? null,
+      // Made with no model: that box is a chunk of the volume, no model's patch.
+      paint_first: Boolean(volume && !volume.model_name),
     });
   });
 

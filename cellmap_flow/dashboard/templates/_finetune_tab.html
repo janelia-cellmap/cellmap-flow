@@ -166,6 +166,8 @@
           Undo
         </button>
       </div>
+      {# What the last of these buttons did (label-it.js); it is in the log too. #}
+      <small class="text-muted d-block mt-1" id="viewLabelsResult" hidden></small>
       <details class="patch-tools-settings" id="seedSettings">
         <summary>Seed, split and box settings</summary>
         <div class="d-flex align-items-center gap-2 mt-2">
@@ -289,11 +291,11 @@
                      title="A Gemini API key (aistudio.google.com/apikey). Used as soon as it is pasted, sent to Google with each plane, kept in this page only: paste it again after a reload.">
               <label for="aiAnnotateProject" data-credential="project">Project</label>
               <input type="text" class="form-control form-control-sm" id="aiAnnotateProject" autocomplete="off" spellcheck="false" data-credential="project"
-                     placeholder="my-gcp-project"
+                     placeholder="Your Google Cloud project ID"
                      title="The Google Cloud project that is billed; the Vertex AI API must be enabled in it.">
               <label for="aiAnnotateAccessToken" data-credential="access_token">Access token</label>
               <input type="text" class="form-control form-control-sm credential-secret" id="aiAnnotateAccessToken" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore data-credential="access_token"
-                     placeholder="gcloud auth print-access-token"
+                     placeholder="Paste the token here"
                      title="The output of gcloud auth print-access-token, run where you are signed in to Google Cloud. It lasts about an hour; paste a new one when a call fails asking you to sign in.">
             </div>
             <div class="d-flex align-items-baseline gap-2 mt-1">
@@ -996,6 +998,8 @@
       <p class="mb-1"><strong>Training with:</strong> <span id="jobTraining">-</span></p>
       <p class="mb-1"><strong>Status:</strong> <span id="jobStatus" class="badge bg-secondary">-</span></p>
       <p class="mb-1"><strong>Progress:</strong> <span id="jobProgress">-</span></p>
+      {# How long an epoch and the run take, once the trainer has timed a step (job-card.js). #}
+      <p class="mb-1 text-muted small" id="jobPace" hidden></p>
       {# Why a job failed: the line of its log that says so (job-card.js). #}
       <p class="mb-1 text-danger" id="jobFailure" hidden></p>
     </div>

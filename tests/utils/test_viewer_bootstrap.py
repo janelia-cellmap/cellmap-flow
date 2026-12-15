@@ -61,3 +61,36 @@ def test_a_browser_is_given_the_viewer_by_this_machines_address(monkeypatch, giv
 
     monkeypatch.setattr(bootstrap, "this_machine_ip", lambda: "192.168.1.170")
     assert bootstrap.viewer_url(Viewer()) == expected
+
+
+def test_a_refused_page_update_keeps_where_the_page_was_looking():
+    """The page sent a pan with the generation from before this process drew
+    a layer: neuroglancer refuses it, and the page then takes this process's
+    state. That state must have the page's position and this process's layer."""
+    import neuroglancer
+    import pytest
+    from neuroglancer.trackable_state import ConcurrentModificationError
+
+    from cellmap_flow.viewer.bootstrap import keep_navigation
+
+    viewer = keep_navigation(neuroglancer.Viewer())
+    with viewer.txn() as s:
+        s.position = [1, 1, 1]
+    seen = viewer.shared_state.state_generation
+    page = dict(viewer.shared_state.raw_state)
+    assert viewer.set_state({**page, "crossSectionScale": 3}, "page/1", existing_generation=seen) == "page/1"
+
+    def page_pans_late(to):
+        with pytest.raises(ConcurrentModificationError):
+            viewer.set_state({**page, "position": to}, "page/2", existing_generation="page/1")
+
+    with viewer.txn() as s:
+        s.layers["drawn"] = neuroglancer.ImageLayer()
+    page_pans_late([7, 8, 9])
+    assert list(viewer.state.position) == [7, 8, 9] and "drawn" in viewer.state.layers
+
+    # A move this process made itself stands (the review tool's next).
+    with viewer.txn() as s:
+        s.position = [50, 50, 50]
+    page_pans_late([2, 2, 2])
+    assert list(viewer.state.position) == [50, 50, 50]

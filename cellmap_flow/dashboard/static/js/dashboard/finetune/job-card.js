@@ -41,6 +41,8 @@ export function createJobCard(lossPlot, picked) {
   const serverStatus = $("inferenceServerStatus");
   const restartBtn = $("restartJobBtn");
   const stopEarlyBtn = $("stopEarlyBtn");
+  const cancelBtn = $("cancelJobBtn");
+  const pace = $("jobPace");
 
   // The epoch comes both from the log and from the status, which can
   // disagree for a moment. The bar keeps the latest epoch of the run it
@@ -136,7 +138,32 @@ export function createJobCard(lossPlot, picked) {
     trainLabel();
   }
 
+  // How long the run takes, under the bar: an epoch of a whole network can
+  // take minutes, and until its first one ends the bar and the plot say
+  // nothing, which reads as a stall. The browser's trainer times its second
+  // step ("A step takes 8200 ms on this GPU: about 1.6 min an epoch of 12
+  // steps", full/run-full.ts), and the server's logs the same line when an
+  // epoch will take 20 s or more (trainer/loop.py); it is in the Training
+  // log too.
+  const STEP_TIME = /A step takes (\d+) ms\b.*\ban epoch of (\d+) steps?/;
+  function duration(s) {
+    if (s < 90) return `${Math.round(s)} s`;
+    return s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
+  }
+  function showPace(text) {
+    pace.textContent = text;
+    pace.hidden = !text;
+  }
+  function showStepTime(stepMs, steps) {
+    const epoch = (stepMs * steps) / 1000;
+    const epochs = liveEpochState ? liveEpochState.total : 0;
+    const run = epochs ? `, about ${duration(epoch * epochs)} for all ${epochs}` : "";
+    showPace(`${steps} step${steps === 1 ? "" : "s"} an epoch at ${(stepMs / 1000).toFixed(1)} s each: ` +
+             `about ${duration(epoch)} an epoch${run}. The bar moves when an epoch ends.`);
+  }
+
   function resetProgressBarToWaiting() {
+    showPace("");
     progressBar.style.width = "0%";
     progressBar.className = "progress-bar progress-bar-striped progress-bar-animated";
     progressBar.textContent = "0%";
@@ -196,6 +223,11 @@ export function createJobCard(lossPlot, picked) {
     const badge = $("jobStatus");
     badge.textContent = status;
     badge.className = "badge bg-" + (STATUS_COLORS[status] || "secondary");
+    // A job that is over has nothing left to cancel: the button stayed
+    // clickable, and a second click was answered "already finished".
+    const over = TERMINAL.includes(status);
+    cancelBtn.disabled = over;
+    if (over) showPace("");
     showFailure();
   }
 
@@ -355,6 +387,12 @@ export function createJobCard(lossPlot, picked) {
       const restartStatusMatch = line.match(/RESTART_STATUS:\s*(.+)/);
       if (restartStatusMatch) {
         progressText.textContent = restartStatusMatch[1].trim();
+        return;
+      }
+
+      const stepTime = line.match(STEP_TIME);
+      if (stepTime) {
+        showStepTime(parseInt(stepTime[1], 10), parseInt(stepTime[2], 10));
         return;
       }
 

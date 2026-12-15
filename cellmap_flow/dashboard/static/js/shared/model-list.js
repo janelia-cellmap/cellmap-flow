@@ -243,8 +243,8 @@ export function runVoxelSizes(boxes) {
 // 3D; for a list of Hugging Face models, Runs in the browser (`browser`, a
 // server's: in the browser every model does), unticked to start, as a
 // server runs them all, and the
-// order of its rows (`sort`: by name, by size, smallest first, or newest
-// first, by when each last changed on the Hub); and with
+// order of its rows (`sort`: by name, by size or by when each last changed
+// on the Hub, either way round); and with
 // any of those the count of the rows shown (count). `id` prefixes their ids
 // (<id>SearchBar, <id>RefreshBtn, <id>EmOnly, <id>2d, <id>3d, <id>Browser,
 // <id>Sort, <id>Count). onChange runs on every change to them, onRefresh on
@@ -276,23 +276,36 @@ export function listControls({ id, placeholder, title, refreshTitle, onRefresh, 
     : [];
   const order = sort && h("select", {
     class: "form-select form-select-sm w-auto", id: `${id}Sort`, onChange,
-    title: "The order of the models: by name, by size (the largest weights file), smallest first, or newest first (when each last changed on Hugging Face)",
-  }, h("option", { value: "name" }, "Sort by name"), h("option", { value: "size" }, "Sort by size"), h("option", { value: "newest" }, "Sort by newest"));
+    title: "The order of the models: by name, by size (the largest weights file) or by date (when each last changed on Hugging Face), either way round",
+  }, ...[
+    ["name", "Name, A to Z"], ["nameDown", "Name, Z to A"],
+    ["size", "Smallest first"], ["sizeDown", "Largest first"],
+    ["newest", "Newest first"], ["oldest", "Oldest first"],
+  ].map(([value, label]) => h("option", { value }, label)));
   const shown = h("span", { class: "zoo-count ms-auto", id: `${id}Count`, title: "Shown / listed. Ticked models are always shown." });
   const element = h("div", {},
     h("div", { class: "d-flex gap-2 mb-2" }, search, refresh),
     (zoo || browser || sort) && h("div", { class: "d-flex align-items-center gap-3 mb-2 flex-wrap" }, emBox, box2d, box3d, browserBox, order, shown));
   const noCopy = (data) => Boolean(browserOnly && browserOnly.checked && data.browser === "no");
   const byName = (a, b) => (a.dataset.name || "").localeCompare(b.dataset.name || "");
-  const size = (row) => (row.dataset.size ? Number(row.dataset.size) : Infinity);
-  // Milliseconds since the epoch, newest the largest; none (or unreadable): -Infinity, last.
+  // A row's size in bytes, and when it last changed in milliseconds since
+  // the epoch; null when it has none (or an unreadable one).
+  const size = (row) => (row.dataset.size ? Number(row.dataset.size) : null);
   const modified = (row) => {
     const time = row.dataset.modified ? Date.parse(row.dataset.modified) : NaN;
-    return Number.isNaN(time) ? -Infinity : time;
+    return Number.isNaN(time) ? null : time;
+  };
+  // By a value, up (1) or down (-1); a row with none last either way, and
+  // equal ones by name.
+  const by = (value, direction) => (a, b) => {
+    const [x, y] = [value(a), value(b)];
+    if (x === null || y === null) return (x === null) - (y === null) || byName(a, b);
+    return direction * (x - y) || byName(a, b);
   };
   const orders = {
-    size: (a, b) => size(a) - size(b) || byName(a, b),
-    newest: (a, b) => (modified(b) - modified(a)) || byName(a, b),
+    nameDown: (a, b) => byName(b, a),
+    size: by(size, 1), sizeDown: by(size, -1),
+    newest: by(modified, -1), oldest: by(modified, 1),
   };
   return {
     element,

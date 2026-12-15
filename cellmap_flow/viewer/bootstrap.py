@@ -61,6 +61,76 @@ def raw_dimensions(dataset_path):
         return None
 
 
+# What a viewer state says of where the view is: the keys a pan, a zoom or
+# a rotation changes.
+NAVIGATION_KEYS = (
+    "position",
+    "crossSectionOrientation", "crossSectionScale", "crossSectionDepth",
+    "projectionOrientation", "projectionScale", "projectionDepth",
+)
+
+
+def keep_navigation(viewer):
+    """Make ``viewer`` keep where its page is looking when this process and
+    the page change its state at once.
+
+    Neuroglancer's page sends its state with the generation it last
+    received; if this process has set a newer one since (a layer drawn, a
+    merging postprocessor's equivalences), the page's update is refused
+    (HTTP 412) and the page drops it, then takes this process's state whole,
+    position included. That state's position is the one from before the
+    page's last moves, so the view jumped back: by a moment's panning on a
+    fast connection, by everything since the stream last delivered on a
+    stalled one, and again and again under a postprocessor that posts as it
+    merges.
+
+    A refused update's navigation (NAVIGATION_KEYS) is now put on this
+    process's state before the refusal, so the state the page then takes
+    has the view where the page left it and the layers as this process set
+    them. Not when this process itself moved the view since the page last
+    caught up (the review tool's next, a bounding box's centre): that move
+    stands.
+    """
+    shared = viewer.shared_state
+    set_state = shared.set_state
+    # Whether this process moved the view in a state the page has not answered yet.
+    moved = False
+
+    def navigation(state):
+        return {key: state[key] for key in NAVIGATION_KEYS if key in state}
+
+    def keeping(new_state, generation=None, existing_generation=None):
+        nonlocal moved
+        with shared._lock:
+            if generation is None:
+                # This process's own change (a txn): it names no generation.
+                before = navigation(shared.raw_state)
+                result = set_state(new_state, generation, existing_generation)
+                moved = moved or navigation(shared.raw_state) != before
+                return result
+            try:
+                result = set_state(new_state, generation, existing_generation)
+            except neuroglancer.trackable_state.ConcurrentModificationError:
+                current = shared.raw_state
+                page = new_state if isinstance(new_state, dict) else {}
+                kept = (page.get("dimensions") == current.get("dimensions") and not moved
+                        and navigation(page) != navigation(current))
+                logger.debug(
+                    "The page's viewer update %s was refused (it was on %s, the state is at %s); its position %s, "
+                    "the state's %s; its navigation %s", generation, existing_generation, shared.state_generation,
+                    page.get("position"), current.get("position"), "kept" if kept else "not kept")
+                if kept:
+                    merged = {key: value for key, value in current.items() if key not in NAVIGATION_KEYS}
+                    merged.update(navigation(page))
+                    set_state(merged)
+                raise
+            moved = False
+            return result
+
+    shared.set_state = keeping
+    return viewer
+
+
 def new_viewer(dataset_path, *, scales=None, raw=None, raw_name=None, layers=None):
     """A viewer showing the raw data at ``dataset_path``, then ``layers``.
 
@@ -81,7 +151,7 @@ def new_viewer(dataset_path, *, scales=None, raw=None, raw_name=None, layers=Non
     neuroglancer.set_server_bind_address("0.0.0.0")
     # Before the first viewer: its page carries the dashboard's bridge script.
     install_viewer_bridge()
-    viewer = neuroglancer.Viewer()
+    viewer = keep_navigation(neuroglancer.Viewer())
     with viewer.txn() as s:
         s.gpu_memory_limit = GPU_MEMORY_LIMIT
         if dimensions is not None:

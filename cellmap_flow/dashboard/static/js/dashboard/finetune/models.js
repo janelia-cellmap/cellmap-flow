@@ -99,10 +99,15 @@ function applyFinetuneModes(modes, refusal) {
   Array.from(rank.options).forEach((option) => {
     option.disabled = option.value === "0" ? !full : !lora;
   });
-  if (rank.selectedOptions[0] && rank.selectedOptions[0].disabled) {
-    const first = Array.from(rank.options).find((option) => !option.disabled);
-    if (first) rank.value = first.value;
-  }
+  // The user's choice while the model offers it; else the recommended rank,
+  // else the first it can take. A rank the form had to fall back to (0, for
+  // a compiled network) is not a choice: it stayed for the next model, and
+  // was saved with the form, so every later run trained the whole network.
+  const offered = Array.from(rank.options).filter((option) => !option.disabled).map((option) => option.value);
+  const picked = rank.dataset.picked;
+  // The recommended rank is the template's selected option.
+  const preset = Array.from(rank.options).find((option) => option.defaultSelected)?.value;
+  if (offered.length) rank.value = offered.includes(picked) ? picked : offered.includes(preset) ? preset : offered[0];
   rank.disabled = !lora && !full;
   if (!lora && !full) {
     setHint(note, "This model cannot be finetuned.", refusal || "Its weights are in a format that cannot be trained.");

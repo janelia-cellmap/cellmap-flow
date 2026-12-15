@@ -44,6 +44,10 @@ from cellmap_flow.utils.device import best_device
 
 logger = logging.getLogger(__name__)
 
+# An epoch expected to take at least this long has its step time logged in
+# the run's first epoch, which the finetune tab shows under its progress bar.
+SLOW_EPOCH_SECONDS = 20
+
 
 def learning_rate_factor(step: int, steps: int, schedule: str) -> float:
     """The share of the run's learning rate that optimizer step ``step``
@@ -212,6 +216,8 @@ class Finetuner:
         self.training_stats = []
         self._target_checked = False
         self._last_epoch_timing = (0.0, 0.0)
+        # (loader, its iterator), for a loader with no end (see batches()).
+        self._batch_stream = None
 
         self.tb = TensorBoard(self.output_dir / "tensorboard", options.tensorboard, tb_start_step, tb_start_epoch)
 
@@ -461,12 +467,17 @@ class Finetuner:
             # the hold's mean over the epoch, a mean squared distance.
             others_moved = self.last_others_loss
             others_extra = f" - Other channels moved: {others_moved:.6f}" if math.isfinite(others_moved) else ""
+            # How the epoch's time split between training and waiting for
+            # patches, said in its line: a run whose loader cannot keep up
+            # looks, from the batch lines alone, like slow training.
+            data_wait, compute = self._last_epoch_timing
             log(
                 f"Epoch {epoch+1}/{self.num_epochs} - "
                 f"Loss: {epoch_loss:.6f} - "
                 f"Supervised: {selection_loss:.6f} - "
                 f"Best supervised: {self.best_loss:.6f}"
                 f"{bce_extra}{others_extra}"
+                f" - Time: {compute:.1f} s training, {data_wait:.1f} s waiting for patches"
                 + ("" if supervised else " (nothing supervised: not ranked)")
             )
 
@@ -488,7 +499,6 @@ class Finetuner:
             })
 
             if self.tb.on:
-                data_wait, compute = self._last_epoch_timing
                 self.tb.log_epoch(
                     loss=epoch_loss, supervised=selection_loss if supervised else None,
                     best_supervised=self.best_loss, bce_metrics=bce_metrics,
@@ -554,6 +564,22 @@ class Finetuner:
         self.global_step += 1
         return lr
 
+    def batches(self):
+        """The iterator this epoch's batches are taken from.
+
+        A loader with no end (data.loader.EndlessPatches) has one, kept from
+        epoch to epoch, so its workers read ahead across the epoch boundary
+        instead of starting again at each. It is made again when the loader
+        is replaced (the smaller batches after an OOM). Any other loader is
+        iterated afresh, an epoch being one pass over it.
+        """
+        loader = self.dataloader
+        if not getattr(getattr(loader, "sampler", None), "endless", False):
+            return iter(loader)
+        if self._batch_stream is None or self._batch_stream[0] is not loader:
+            self._batch_stream = (loader, iter(loader))
+        return self._batch_stream[1]
+
     def _train_epoch(self) -> float:
         """Train for one epoch and return average loss."""
         epoch_loss = 0.0
@@ -576,7 +602,7 @@ class Finetuner:
         # when the loss_history.csv instrumentation fell out of the tree.
         epoch_data_wait = 0.0
         epoch_compute = 0.0
-        batch_iter = iter(self.dataloader)
+        batch_iter = self.batches()
         for batch_idx in range(num_batches):
             t_fetch = time.time()
             batch = next(batch_iter)
@@ -687,6 +713,19 @@ class Finetuner:
             # .item() above synchronised the device, so this is real compute time.
             epoch_compute += time.time() - t_after_fetch
             self._last_epoch_timing = (epoch_data_wait, epoch_compute)
+            # A run's first epoch says how long its steps take when an epoch
+            # is slow enough to look like a stall: the finetune tab's bar
+            # moves only when an epoch ends. Timed on the second step (the
+            # first warms the GPU and the patch readers up), with its wait
+            # for patches. The wording is the browser trainer's, which the
+            # job card reads for its pace line (job-card.js STEP_TIME).
+            if self.current_epoch == self._start_epoch and batch_idx == min(1, num_batches - 1):
+                step_s = time.time() - t_fetch
+                if step_s * num_batches >= SLOW_EPOCH_SECONDS:
+                    logger.info(
+                        f"A step takes {step_s * 1000:.0f} ms on {self.device}: about "
+                        f"{step_s * num_batches:.0f} s an epoch of {num_batches} step{'' if num_batches == 1 else 's'}"
+                    )
             if not math.isfinite(batch_loss):
                 return self._abort_epoch(f"NaN/Inf loss at epoch {self.current_epoch+1}, batch {batch_idx+1}")
             epoch_loss += batch_loss
