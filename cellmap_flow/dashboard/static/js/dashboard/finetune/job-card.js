@@ -142,7 +142,9 @@ export function createJobCard(lossPlot, picked) {
   // take minutes, and until its first one ends the bar and the plot say
   // nothing, which reads as a stall. The browser's trainer times its second
   // step ("A step takes 8200 ms on this GPU: about 1.6 min an epoch of 12
-  // steps", full/run-full.ts); the line is in the Training log too.
+  // steps", full/run-full.ts), and the server's logs the same line when an
+  // epoch will take 20 s or more (trainer/loop.py); it is in the Training
+  // log too.
   const STEP_TIME = /A step takes (\d+) ms\b.*\ban epoch of (\d+) steps?/;
   function duration(s) {
     if (s < 90) return `${Math.round(s)} s`;
