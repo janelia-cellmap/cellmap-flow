@@ -321,36 +321,44 @@ def _set_chain_and_redraw(spec, dashboard_url, *, built=None, builder=None) -> l
     # the viewer is looking, as neuroglancer's 1-99% button would be.
     view = view_of(session.viewer.state) if redraw_raw and session.shaders.get(raw_name) is None else None
 
-    drawn = []
+    # Built before the transaction: the viewer's state is locked for the
+    # length of one, each model's server is asked about itself (seconds, when
+    # one is slow to answer) and the raw's contrast is sampled, and a pan or
+    # zoom made meanwhile was refused and then undone (bootstrap.keep_navigation).
+    if redraw_raw:
+        # The user's raw-layer contrast/shader, instead of the fresh
+        # default get_raw_layer() always builds, which otherwise resets
+        # it every time the pipeline is (re)submitted.
+        session.raw = raw_layer(session.dataset_path, shader=session.shaders.get(raw_name),
+                                shader_controls=session.shader_controls.get(raw_name), view=view)
+    layers = {}
+    for index, job in enumerate(session.jobs):
+        model = job.model_name
+        host = job.host
+        if not host:
+            # Submitted without waiting for a host (wait_for_host=False)
+            # and not up yet: there is no URL to point a layer at.
+            logger.info(f"Skipping layer for {model}: its job has no host yet")
+            continue
+        if not session.on_current_dataset(job):
+            logger.info(f"Skipping layer for {model}: its server serves {job.dataset_path}, not this dataset")
+            continue
+        # Without a shader of the user's, one over the chain's range in
+        # the colour the layer had, if its shader was dropped above.
+        layers[model] = prediction_layer(
+            model, host, st_data, dataset_path=session.dataset_path, postprocess=session.postprocess,
+            shader=session.shaders.get(model), shader_controls=session.shader_controls.get(model),
+            previous_shader=dropped_shaders.get(model), color=PREDICTION_COLORS[index % len(PREDICTION_COLORS)],
+            info=fetch_model_info(host), channel=session.shown_channel(model),
+        )
+
     with session.viewer.txn() as s:
         if redraw_raw:
-            # The user's raw-layer contrast/shader, instead of the fresh
-            # default get_raw_layer() always builds, which otherwise resets
-            # it every time the pipeline is (re)submitted.
-            session.raw = raw_layer(session.dataset_path, shader=session.shaders.get(raw_name),
-                                    shader_controls=session.shader_controls.get(raw_name), view=view)
             replace_layer(s.layers, raw_name, session.raw)
-        for index, job in enumerate(session.jobs):
-            model = job.model_name
-            host = job.host
-            if not host:
-                # Submitted without waiting for a host (wait_for_host=False)
-                # and not up yet: there is no URL to point a layer at.
-                logger.info(f"Skipping layer for {model}: its job has no host yet")
-                continue
-            if not session.on_current_dataset(job):
-                logger.info(f"Skipping layer for {model}: its server serves {job.dataset_path}, not this dataset")
-                continue
-            # Without a shader of the user's, one over the chain's range in
-            # the colour the layer had, if its shader was dropped above.
-            replace_layer(s.layers, model, prediction_layer(
-                model, host, st_data, dataset_path=session.dataset_path, postprocess=session.postprocess,
-                shader=session.shaders.get(model), shader_controls=session.shader_controls.get(model),
-                previous_shader=dropped_shaders.get(model), color=PREDICTION_COLORS[index % len(PREDICTION_COLORS)],
-                info=fetch_model_info(host), channel=session.shown_channel(model),
-            ))
-            drawn.append(model)
+        for model, layer in layers.items():
+            replace_layer(s.layers, model, layer)
         limit_downloads(s)
+    drawn = list(layers)
 
     logger.debug(f"Input normalizers: {session.input_norms}")
     return drawn
