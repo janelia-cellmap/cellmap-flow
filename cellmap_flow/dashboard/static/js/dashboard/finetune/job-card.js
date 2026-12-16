@@ -2,7 +2,9 @@
 // model's inference server; and the state of its Restart and Stop Early
 // buttons. What the card shows comes from three places: a job just
 // submitted, the job's status (polled, or its entry in the job list after a
-// reload), and the lines of its log.
+// reload), and the lines of its log; and, once its model is served, the
+// before and after of the model on the paint (paint-score.js), which
+// job-monitor.js asks for.
 import { ENDED_WHILE_SERVING, failureCause } from "./failure-causes.js";
 import { EPOCH_LOSS } from "./loss-plot.js";
 
@@ -232,6 +234,25 @@ export function createJobCard(lossPlot, picked) {
     failure.title = known ? line : "";
   }
 
+  // After training, how much of the paint the model found before and how
+  // much it finds now (paint-score.js's answer): { pending } while it is
+  // scored, { text, worse } the line, in the warning colour when a share
+  // went down, with the note under it of what the line does not say; or
+  // { reason }, why there is none. null for no line: a new run, which has
+  // no model yet, and a job that failed or was cancelled, which shows none
+  // even if a score arrives after.
+  const paintScore = $("jobPaintScore");
+  const paintScoreNote = $("jobPaintScoreNote");
+  const NO_LINE = ["FAILED", "CANCELLED"];
+  function showPaintScore(result) {
+    const shown = NO_LINE.includes(shownStatus) ? null : result;
+    const line = shown && shown.text;
+    paintScore.hidden = !shown;
+    paintScore.textContent = !shown ? "" : shown.pending ? "Scoring it on your paint, before and after training..." : line || shown.reason;
+    paintScore.className = `mb-1 ${line ? (shown.worse ? "text-warning" : "") : "text-muted small"}`;
+    paintScoreNote.hidden = !line;
+  }
+
   function showStatus(status) {
     shownStatus = status;
     const badge = $("jobStatus");
@@ -242,6 +263,7 @@ export function createJobCard(lossPlot, picked) {
     const over = TERMINAL.includes(status);
     cancelBtn.disabled = over;
     if (over) showPace("");
+    if (NO_LINE.includes(status)) showPaintScore(null);
     showFailure();
   }
 
@@ -282,6 +304,7 @@ export function createJobCard(lossPlot, picked) {
     isServingReady = false;
     liveEpochState = null;
     problem = "";
+    showPaintScore(null);
     serverStatus.style.display = "none";
     progressText.textContent = "Restarting training...";
     resetProgressBarToWaiting();
@@ -299,6 +322,7 @@ export function createJobCard(lossPlot, picked) {
     modelName: () => $("jobModelName").textContent,
     ownModel,
     trainLabel,
+    showPaintScore,
     // The dashboard does not know the job any more (it was restarted since
     // the page loaded), so there is nothing to restart: Train starts a job.
     forgotten: hideRestart,
@@ -311,6 +335,7 @@ export function createJobCard(lossPlot, picked) {
       problem = "";
       served = "";
       showStatus("SUBMITTED");
+      showPaintScore(null);
       liveEpochState = null;
       restartEpochResetPending = false;
       isServingReady = false;

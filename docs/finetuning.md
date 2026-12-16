@@ -160,7 +160,7 @@ The **AI annotate** panel sends one 2D plane around the point under the mouse (*
 
 ## 4. Train
 
-Open the **Train** step and click **Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button with the loss plot and the live log below it; if a job fails, the card says why.
+Open the **Train** step and click **Train**. It saves the paint, submits the training job to the GPU cluster, and shows the finetuned model as a new layer when it is done. The **Training Status** card appears under the button with the loss plot and the live log below it; if a job fails, the card says why. Once the finetuned model is served, the card also says how much of your paint the model found before training and how much it finds now (the same score **Rank** gives a model). That is the paint the model just learned from, so it tells you whether training took hold, not whether the model is right elsewhere: look at its layer away from your paint for that.
 
 The defaults are a good start, and the line under the button says what they are ("20 epochs · rate 0.0001 · LoRA 64 · margin loss"). The first **Train** of a model opens the **Train settings** dialog to show them, with its own **Train** to go ahead; after that, Train, Train again and Shift+R start at once. **Settings**, beside the line, opens the dialog at any time, and *Don't show this before training* stops it opening by itself. The dialog shows the settings changed most; its **Advanced** switch shows the rest. They are described below.
 

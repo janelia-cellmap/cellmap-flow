@@ -46,6 +46,13 @@ tab's ranking (static/js/dashboard/finetune/rank.js) works the same in both.
   ``postprocess`` (portable/rank.py needed_postprocess: the sigmoid added
   or taken away, and the threshold fitted to the paint, an affinity
   model's too), or null when the session's shows it right.
+  With ``as_served`` (and ``select_channel?``) the model is scored as it is
+  served and nothing else: through the session's input normalization
+  alone, on that channel when one is given (else its best), and only if it
+  is running. The answer is the score itself (portable/rank.py rank_score),
+  and nothing is started, stretched or remembered. The Training Status card
+  asks it of the model a finetune started from and of the one it made, for
+  its before and after (static/js/dashboard/finetune/paint-score.js).
 - POST /api/finetune/rank/use {name, entry?, input_norm?, postprocess?,
   select_channel?, queue?}: the one picked made the model to finetune.
   ``input_norm`` and ``postprocess`` (the row's) are made the dashboard's
@@ -327,6 +334,10 @@ def rank_score():
     name = str(data.get("name") or "").strip()
     if not name:
         return _refused("name is required")
+    as_served, channel = bool(data.get("as_served")), data.get("select_channel")
+    refused = channel_refusal(channel)
+    if refused:
+        return refused
     session = get_session()
     if not session.dataset_path:
         return _refused("No dataset is open: open one first; the volume is painted on it.")
@@ -337,6 +348,9 @@ def rank_score():
     chunks = _painted_chunks(volume)
     if not chunks:
         return _refused(f"Nothing is painted in {volume_id} yet: paint background (1) and objects (2 and up) first.")
+    # As served: a model not running is not started for it.
+    if as_served and not running_job_host(name):
+        return _refused(f"{name} is not running")
     started = time.time()
     try:
         config = _model_config(name, data.get("entry"))
@@ -348,6 +362,19 @@ def rank_score():
         output_type, offsets = autodetect_output_type(config, None, None)
         offsets = None if output_type != "affinities" else _offsets(offsets)
         boxes = [box for box in map(lambda index: _painted_box(volume, index), rank.spread(chunks, rank.RANK_BLOCKS)) if box]
+        nothing = (f"The paint gives {name} nothing to score: "
+                   + ("an affinity is between two painted neighbours, so paint strokes, not single voxels." if offsets
+                      else "only the edges between object and background strokes are painted, and those are not counted."))
+        if as_served:
+            # The model as its layer shows it, through the session's input
+            # normalization, on the channel asked for: the score alone.
+            score, _ = _score(host, name, volume, boxes, info, offsets, only=channel)
+            if not score:
+                return _refused(nothing)
+            logger.info(f"Scored {name} as served on {score['scored_voxels']} painted voxels of {volume_id}: "
+                        f"objects found {_share(score['objects_found'])}, background left alone "
+                        f"{_share(score['background_right'])}, at cut-off {score['cutoff']}")
+            return jsonify({"success": True, "name": name, **score, "seconds": time.time() - started})
         # Through the model's own input normalization and the session's, the
         # better kept (portable/rank.py norm_tries, best_try).
         tries = _norm_tries(config, session)
@@ -365,9 +392,7 @@ def rank_score():
         alt = _score(host, name, volume, boxes, info, offsets, stretched)[0] if base and stretched else None
         score = rank.score_row(base, alt, norm, raw, norm_from, others)
         if not score:
-            return _refused(f"The paint gives {name} nothing to score: "
-                            + ("an affinity is between two painted neighbours, so paint strokes, not single voxels." if offsets
-                               else "only the edges between object and background strokes are painted, and those are not counted."))
+            return _refused(nothing)
         notes = [
             *([f"scored under {rank.RANK_BLOCKS} of the {len(chunks)} painted chunks, spread over them"] if len(chunks) > rank.RANK_BLOCKS else []),
             *([f"{outside} of the painted chunks scored lie past its output, and were not scored"] if outside else []),
@@ -694,10 +719,16 @@ def _painted_box(volume, index):
     return np.array([l + a for l, a in zip(lo, box_lo)]), np.array([l + b for l, b in zip(lo, box_hi)]), labels
 
 
-def _score(host, name, volume, boxes, info, offsets, input_norm=None):
+def _share(value):
+    """A share of the paint as the log says it: "91%", or "–" for a class not painted."""
+    return "–" if value is None else f"{value:.0%}"
+
+
+def _score(host, name, volume, boxes, info, offsets, input_norm=None, only=None):
     """``(score, outside)``: the model's score on ``boxes`` (portable/rank.py
-    rank_score), read through ``input_norm`` (the dashboard's when None),
-    and how many boxes lie past what its server covers."""
+    rank_score; on its channel ``only`` when one is given, else its best),
+    read through ``input_norm`` (the dashboard's when None), and how many
+    boxes lie past what its server covers."""
     import torch
 
     from cellmap_flow.dashboard.routes.finetune.view_labels import _Refused, probability, read_prediction
@@ -719,7 +750,7 @@ def _score(host, name, volume, boxes, info, offsets, input_norm=None):
         target, mask = (np.broadcast_to(t[0].numpy(), logits.shape) for t in transform(annotation))
         tallies = tallies or rank.empty_tallies(n)
         rank.tally(tallies, target, mask, logits, None if offsets else rank.paint_edges(labels))
-    return (rank.rank_score(tallies, channels, bool(offsets)) if tallies else None), outside
+    return (rank.rank_score(tallies, channels, bool(offsets), only) if tallies else None), outside
 
 
 def _raw_window(volume, boxes):

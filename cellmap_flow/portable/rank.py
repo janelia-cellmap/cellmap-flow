@@ -27,6 +27,11 @@ portable/calls.py; numpy and the standard library only. In short:
   model makes the training form's Channel (select_channel) for a model of
   several, and Fit to Paint when none is picked. An affinity model is
   scored on its channels together, and answers neither.
+- After a finetune the same score is read twice more, of the model it
+  started from and of the one it made, each as it is served (through the
+  session's input normalization alone, nothing stretched) and on the
+  channel trained (``rank_score``'s ``only``): the Training Status card's
+  before and after, on the paint as it is then.
 - A model is read through its own input normalization (what its start
   sets: its declaration, or its kind's convention) and through the
   session's when that is another (``norm_tries``), and the better score is
@@ -130,7 +135,8 @@ def tally(tallies: List[dict], target: np.ndarray, mask: np.ndarray, logits: np.
         t["background_loss"] += float((softplus - low * z)[~is_object].sum())
 
 
-def rank_score(tallies: List[dict], channels: Sequence[str], affinity: bool) -> Optional[dict]:
+def rank_score(tallies: List[dict], channels: Sequence[str], affinity: bool,
+               only: Optional[int] = None) -> Optional[dict]:
     """The score of ``tallies``: an affinity model's over its channels
     together (``channel`` and ``channel_index`` None), a binary model's best
     channel's (by the score, then the lower loss), ``channel`` its name in
@@ -138,12 +144,20 @@ def rank_score(tallies: List[dict], channels: Sequence[str], affinity: bool) -> 
     as select_channel takes it; with ``channel_matches``, every channel's
     ``{channel, channel_index, matches}``, the best first, which says why
     that one (organelle close behind mito, say). None when nothing was
-    counted."""
+    counted.
+
+    ``only`` is the index of the one channel of a binary model to score, in
+    place of its best: the channel a finetune trained, so the model it
+    started from and the one it made are scored on the same channel (the
+    Training Status card's before and after). None when the model has no
+    such channel."""
     if affinity:
         all_ = {k: sum(t[k] for t in tallies) for k in tallies[0]}
         return _score_of(all_, None, None)
     best, each = None, []
     for c, t in enumerate(tallies):
+        if only is not None and c != only:
+            continue
         s = _score_of(t, channels[c] if c < len(channels) else f"channel {c}", c)
         if s is None:
             continue
