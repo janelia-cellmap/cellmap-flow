@@ -46,13 +46,15 @@ def test_each_config_file_mistake_stops_the_run_with_its_own_last_lines(tmp_path
     traceback: a Fileglancer job's output is all its person sees."""
     root, image = _image(tmp_path)
     entry = "{type: script, script_path: %s}"
+    # Under tmp_path so it is an absolute path on Windows too, where "/no/such" is not.
+    missing = (tmp_path / "no_such_model.py").as_posix()
     cases = {
         "not YAML": "data_path: [unclosed\nmodels: {}\n",
         "no data_path": "charge_group: grp\n",
         "no such dataset": f"data_path: {tmp_path}/missing.zarr\ncharge_group: grp\n",
         "a folder above the image": f"data_path: {root}\ncharge_group: grp\n",
         "unknown model type": f"data_path: {image}\ncharge_group: grp\nmodels: {{m: {{type: nope}}}}\n",
-        "missing model file": f"data_path: {image}\ncharge_group: grp\nmodels: {{m: {entry % '/no/such/model.py'}}}\n",
+        "missing model file": f"data_path: {image}\ncharge_group: grp\nmodels: {{m: {entry % missing}}}\n",
     }
     outputs = {}
     for case, text in cases.items():
@@ -64,7 +66,7 @@ def test_each_config_file_mistake_stops_the_run_with_its_own_last_lines(tmp_path
     assert len(set(outputs.values())) == len(cases), "each mistake is said in its own words"
     # What to give instead: the image found inside the folder, and the file that is missing.
     assert image in outputs["a folder above the image"]
-    assert "/no/such/model.py" in outputs["missing model file"]
+    assert "no_such_model.py" in outputs["missing model file"]
 
 
 def test_a_config_file_that_passes_the_checks_runs(tmp_path):
