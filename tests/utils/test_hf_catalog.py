@@ -234,3 +234,18 @@ def test_a_cache_file_that_is_not_an_object_is_listed_anew_and_a_made_export_say
     (export / "metadata.json").write_text(json.dumps(AFFINITY_DECLARED))
     (export / "model.ts").write_bytes(b"")
     assert dashboard.post("/api/huggingface-models/refresh").get_json()[repo]["finetune_modes"] == ["full"]
+
+
+def test_a_model_is_said_to_lead_to_separate_objects_only_when_its_metadata_says_affinities():
+    """What a row says a model is comes from its metadata alone: affinities
+    by a declared offset or a channel named *_aff*, as training tells them;
+    nothing for what the metadata does not say."""
+    from cellmap_flow.models.hf_catalog import what_it_is
+
+    student = what_it_is({"channels_names": ["mito_aff_z", "mito_aff_y", "mito_aff_x"], "input_shape": [1, 556, 556],
+                          "input_voxel_size": [16, 16, 16], "output_voxel_size": [8, 8, 8]})
+    assert student == {"channels": ["mito_aff_z", "mito_aff_y", "mito_aff_x"], "output_type": "affinities", "dims": 2,
+                       "voxel_size_nm": [8, 8, 8], "input_voxel_size_nm": [16, 16, 16]}
+    assert what_it_is({"channels_names": ["a", "b"], "affinity_offsets": [[1, 0, 0], [0, 1, 0]]})["output_type"] == "affinities"
+    assert what_it_is({"channels_names": ["nuc"]}) == {"channels": ["nuc"], "output_type": "binary"}
+    assert what_it_is({"description": "a mia-train model"}) == what_it_is(None) == {}

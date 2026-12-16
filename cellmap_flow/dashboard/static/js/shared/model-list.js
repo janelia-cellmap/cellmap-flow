@@ -5,8 +5,9 @@
 // start from (dashboard/finetune/rank.js), which lists the same models to
 // score rather than to run. So the two look alike and find a model alike: a
 // collapsible section per source (modelSection), a row per model (modelRow,
-// and zooRow for a zoo model's) with the tags of what the model is
-// (factTags), the Hugging Face and zoo sections' search bar, Refresh,
+// and zooRow for a zoo model's) under the one name a model is shown by
+// (displayName), with what it finds beside it (whatItFinds) and the tags of
+// what the model is (factTags), the Hugging Face and zoo sections' search bar, Refresh,
 // filters and order (listControls), and the Add a model field
 // (addModelField). Under a ticked row of the Models tab, and not of the
 // ranking's, which scores each model as it is, the voxel size to run it at
@@ -28,6 +29,73 @@ export function tag(text, title) {
   return h("span", { class: "zoo-tag", title: title || null }, text);
 }
 
+// The name a model is shown under, in every list of both modes: the Models
+// tab's lists and its Loaded models, and the ranking's list and its table.
+// It is the name the model runs as (`name`), which is its layer's in the
+// viewer and what the Finetune tab calls it, so one model reads the same
+// wherever it is listed. A model with a title of its own (`title`: a zoo
+// model's, "Neurons in EM") is its title, with that name after it in
+// brackets; either alone when the other is not known.
+export function displayName({ name, title }) {
+  if (!title || title === name) return name || "";
+  return name ? `${title} (${name})` : title;
+}
+
+// A voxel size in nm as a row says it: "16 nm", or "40×4×4 nm" (z×y×x) for
+// one not the same along every axis.
+function nmText(size) {
+  return `${size.every((s) => s === size[0]) ? size[0] : size.join("×")} nm`;
+}
+
+// The most channels a row names; a model of more says how many more.
+const CHANNELS_NAMED = 4;
+
+// What a model finds, in the few words beside its name: "finds mito · 16 nm
+// · 3D". From what its listing says of it and nothing else (a server's
+// models/hf_catalog.py what_it_is, the browser's web/src/models/metadata.ts
+// listFacts, and the ranking's candidates, under the same names): its
+// channels' names (`channels`; an affinity model's are named for the
+// directions they compare, mito_aff_z, mito_aff_y and mito_aff_x, so what
+// it finds is the part before), the voxel size it reads the data at
+// (`input_voxel_size_nm`, else its output's, `voxel_size_nm`, which is said
+// too when it is another), 2D or 3D (`dims`) and whether it is a finetune
+// (`finetuned`). Nothing for what the listing does not say; "" when it says
+// none of them.
+export function whatItFinds(facts) {
+  const found = [...new Set((facts.channels || []).map((channel) => (facts.output_type === "affinities" ? channel.replace(/_aff.*$/, "") : channel)))]
+    .filter(Boolean);
+  const more = found.length - CHANNELS_NAMED;
+  const output = (facts.voxel_size_nm || []).length ? nmText(facts.voxel_size_nm) : null;
+  const reads = (facts.input_voxel_size_nm || []).length ? nmText(facts.input_voxel_size_nm) : output;
+  return [
+    found.length && `finds ${more > 0 ? `${found.slice(0, CHANNELS_NAMED).join(", ")} and ${more} more` : found.join(", ")}`,
+    reads && (output && output !== reads ? `${reads}, output ${output}` : reads),
+    facts.dims && `${facts.dims}D`,
+    facts.finetuned && "finetuned",
+  ].filter(Boolean).join(" · ");
+}
+
+// What a model's output is, as its row's first tag says it and its search
+// finds it, by the model's `output_type` (finetune.options' words, as the
+// listing gives it): one that leads to separate objects (affinities, or
+// Cellpose's flows), or a score for each voxel ("binary"). The annotator's
+// first question of a model is whether it tells one object from the next.
+const OUTPUT_KINDS = {
+  affinities: ["separate objects",
+    "Its output says which neighbouring voxels belong to the same object (affinities), so objects that touch can be told apart: "
+    + "the Processing tab's steps turn it into separately numbered objects."],
+  flows: ["separate objects", "It gives each object a number of its own, so objects that touch are told apart."],
+  binary: ["scores each voxel",
+    "Its output is a score for each voxel, one for each thing it finds: how strongly the voxel looks like part of one. "
+    + "Objects that touch come out joined: by itself it does not tell one from the next."],
+};
+
+// The words of a model's output kind ("separate objects"), for a row's
+// search text; undefined when its listing does not say.
+export function outputKindWords(facts) {
+  return (OUTPUT_KINDS[facts.output_type] || [])[0];
+}
+
 // What the training form calls each way to finetune (finetune_modes).
 const MODE_WORDS = { lora: "LoRA", full: "full", head: "head" };
 
@@ -38,9 +106,10 @@ function mbText(mb) {
 }
 
 // What a model is, as its row's tags, from the fields every listing gives a
-// model (a server's models/hf_catalog.py FACTS, the browser's
+// model (a server's models/hf_catalog.py FACTS and what_it_is, the browser's
 // web/src/models/metadata.ts, under the same names), so it is known without
-// downloading it: its weight formats ("TorchScript", "torch.export",
+// downloading it: what its output is, separate objects or a score for each
+// voxel (OUTPUT_KINDS), its weight formats ("TorchScript", "torch.export",
 // "ONNX"), the ways it can be finetuned ("LoRA + full", "head + full"), its
 // size (its largest weights file, or its parameters when that is not known)
 // and its copy that runs in the browser, by the precisions that copy comes in
@@ -52,7 +121,9 @@ export function factTags(facts) {
   const size = Number.isFinite(facts.size_mb)
     ? tag(mbText(facts.size_mb), `Its largest weights file${params ? `; ${params}` : ""}`)
     : params && tag(params, "Its parameters");
+  const kind = OUTPUT_KINDS[facts.output_type];
   return [
+    kind ? tag(...kind) : null,
     (facts.formats || []).map((format) => tag(format, "Weight format")),
     modes.length ? tag(modes.map((mode) => MODE_WORDS[mode] || mode).join(" + "), "How it can be finetuned (the training form's Finetune mode)") : null,
     size,
@@ -108,9 +179,10 @@ export function modelSection({ id, title, bodyId, open = false, onOpen }) {
   };
 }
 
-// One model's row, as the Models tab's are: its box, its name, a quiet note
-// beside the name of what the model is (a Hugging Face model's description,
-// the ranking's task and voxel size), its tags after (tag), a link, a
+// One model's row, as the Models tab's are: its box, its name (the place
+// gives displayName's), a quiet note beside the name of what the model
+// finds (whatItFinds of its `facts`, with every channel's name as its
+// tooltip, unless the place gives a `note` of its own), its tags after (tag), a link, a
 // one-line description under them (the zoo's, a Hugging Face model's), which a
 // click shows whole and a second one line again, and whatever the place adds
 // under that (`below`: a zoo row's voxel size, say). `value` is the box's
@@ -132,13 +204,15 @@ export function modelRow({
   const modified = facts && typeof facts.last_modified === "string" ? facts.last_modified : undefined;
   const data = Object.fromEntries(Object.entries({ search, em, dims, browser, size, modified, name: typeof name === "string" ? name : undefined })
     .filter(([, v]) => v !== undefined));
+  const said = note ?? (facts ? whatItFinds(facts) : "");
+  const channels = !note && facts && (facts.channels || []).length ? `Its output channels: ${facts.channels.join(", ")}` : null;
   return h("div", { class: rowClass, dataset: data },
     h("input", {
       class: boxClass ? `form-check-input ${boxClass}` : "form-check-input", type: "checkbox", name: boxName, id, value,
       checked, disabled, onChange: onTick && ((e) => onTick(e.target.checked)),
     }),
     h("label", { class: "form-check-label", for: id, title },
-      name, note ? [" ", h("small", { style: { color: "#aaa" } }, "- " + note)] : null),
+      name, said ? [" ", h("small", { style: { color: "#aaa" }, title: channels }, "- " + said)] : null),
     tags, facts && factTags(facts), link,
     description ? descriptionLine(description) : null,
     below);
@@ -162,7 +236,8 @@ export function trainedNm(model) {
 
 // A BioImage Model Zoo model's row (`model` as the zoo's index lists it,
 // models/bioimage_catalog.py normalise, with what it was trained at): its
-// name, its dims, the voxel size it was trained at and its weight formats
+// title, with the name it runs as when the listing gives it (`run_name`,
+// displayName), its dims, the voxel size it was trained at and its weight formats
 // as tags, its page on bioimage.io, and its description under them; matched
 // by its name, key, id, description, tags and dims, and by its EM tag.
 // `options` are modelRow's, for what is the place's: id, checked, onTick,
@@ -170,7 +245,7 @@ export function trainedNm(model) {
 export function zooRow(model, options) {
   const trained = trainedNm(model);
   return modelRow({
-    value: model.key, name: model.name, rowClass: "form-check zoo-model-item",
+    value: model.key, name: displayName({ title: model.name, name: model.run_name }), rowClass: "form-check zoo-model-item",
     title: [model.description, model.key, model.license].filter(Boolean).join("\n"),
     tags: [
       model.dims ? tag(model.dims.toUpperCase()) : null,

@@ -70,12 +70,12 @@ import { inputBox } from "../../../chunkmirage/web/engine/src/stages";
 import { percentile } from "../../ai-annotate/mask";
 import type { AppContext, Chain, DatasetInfo, ModelEntry, PaintVolume, ServedModel, Step } from "../../contracts";
 import { FINETUNED_REPO } from "../../contracts";
-import { readsOneSlice } from "../../finetune/modes";
+import { hasAffinityChannels } from "../../finetune/modes";
 import type { PaintedChunk } from "../../finetune/types";
 import { targetTransformFor } from "../../finetune/target-call";
-import { hasAffinityChannels, paintedChunkIndices, plannedFor, planVolume, readPaintedChunk, readVolume } from "../../finetune/volume";
+import { paintedChunkIndices, plannedFor, planVolume, readPaintedChunk, readVolume } from "../../finetune/volume";
 import { RANK_BLOCKS } from "../../generated/cellmap-flow";
-import { chooseRawLevel, geometryOf, modelVoxelSizes, outputShape, ratio } from "../../infer/geometry";
+import { chooseRawLevel, geometryOf, outputShape, ratio } from "../../infer/geometry";
 import { selectedChannel } from "../../infer/norms";
 import { listedInTab } from "../../kept";
 import { place, type Placement, servedLevel } from "../../label-it/prediction";
@@ -598,23 +598,19 @@ function paintedBox(chunk: PaintedChunk): { lo: number[]; hi: number[] } | null 
 const GROUPS = ["Running", "cellmap", "Added", "Finetuned"] as const;
 type Group = (typeof GROUPS)[number];
 
-/** A model of the ranking's list, as rank.js shows and filters it: what it
- * predicts, at what voxel size, in 2D or 3D (dims, by the slices it reads),
- * the group it is listed under, whether it is served and whether the
- * session's volume is painted for it, and what the Models tab's listing
- * tags and sorts it by (ListFacts). It starts ticked, as the server's
+/** A model of the ranking's list, as rank.js shows and filters it: what the
+ * Models tab's listing names, describes, tags and sorts it by (ListFacts:
+ * its name, what it finds, at what voxel size, in 2D or 3D), the group it
+ * is listed under, whether it is served and whether the session's volume
+ * is painted for it. It starts ticked, as the server's
  * ranking ticks its own, only when it is served or was added by hand: those
  * are the models someone chose to look at. Ticking all the others would
  * have Rank download and score every model the catalog has, the cellmap
  * ones and those finetuned here, for one paint. */
 interface Candidate extends ListFacts {
-  name: string;
   repo: string;
   folder: string;
   task: string;
-  channels: string[];
-  voxel_size_nm: number[];
-  dims: 2 | 3;
   group: Group;
   finetuned: boolean;
   served: boolean;
@@ -635,8 +631,7 @@ function listingOf(ctx: AppContext, volume: PaintVolume | null): (entry: ModelEn
     return catalogGroup(e);
   };
   return (e) => ({
-    name: e.name, repo: e.repo, folder: e.folder, task: e.manifest.task, channels: e.manifest.channels,
-    voxel_size_nm: modelVoxelSizes(e).output, dims: readsOneSlice(e) ? 2 : 3, group: group(e),
+    repo: e.repo, folder: e.folder, task: e.manifest.task, group: group(e),
     finetuned: e.repo === FINETUNED_REPO, served: served.has(e.id), ticked: served.has(e.id) || added.has(e.id),
     volume_model: volume ? plannedFor(volume, e) : false, ...listFacts(e),
   });

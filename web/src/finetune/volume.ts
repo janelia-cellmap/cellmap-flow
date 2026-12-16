@@ -18,6 +18,7 @@ import { stamp } from "../shared/format";
 import type { RegionBox } from "../viewer/layers";
 import { decodeState } from "../viewer/share";
 import { pointerNm } from "../viewer/state";
+import { outputTypeOf } from "./modes";
 import type { PaintedChunk } from "./types";
 
 /** The directory of the labels' chunks within a volume: zarr v2, one level. */
@@ -79,7 +80,7 @@ export async function planVolume(infer: Pick<Inference, "python">, dataset: Data
   const plan = await infer.python<Plan | { error: string }>(`${VOLUME_CALLS}:plan_volume`, {
     level: levelOf(raw),
     model,
-    output_type: hasAffinityChannels(entry) ? "affinities" : "binary",
+    output_type: outputTypeOf(entry),
   });
   if ("error" in plan) throw new Error(plan.error);
   return volumeOf(plan, dataset, entry, chain, options);
@@ -166,13 +167,6 @@ function volumeOf(plan: Plan, dataset: DatasetInfo, entry: ModelEntry | null, ch
 export function plannedFor(volume: PaintVolume, entry: ModelEntry): boolean {
   if (volume.model_id !== entry.id) return false;
   return !volume.claimed_input_voxel_size || sameVoxelSize(volume.claimed_input_voxel_size, geometryOf(entry).input_voxel_size);
-}
-
-/** Whether a model's channels are affinities (`mito_aff_z`, `mito_aff_y`,
- * `mito_aff_x`), by the server's test: a channel name containing "_aff"
- * (common.py's autodetect_output_type). */
-export function hasAffinityChannels(entry: ModelEntry): boolean {
-  return entry.manifest.channels.some((channel) => channel.includes("_aff"));
 }
 
 // ---------------------------------------------------------------------------

@@ -149,6 +149,10 @@ def browser_context(app_entry=APP_ENTRY, static_prefix=STATIC_PREFIX, chain=DEFA
         # LSF settings mean nothing in a browser.
         ask_server_config=False,
         on_cluster=False,
+        # No model is loaded when the page is built: it opens on Models.
+        open_on_models=True,
+        # The Time Limit field's hint; the field is server-only, hidden here.
+        default_time_limit="",
     )
 
 

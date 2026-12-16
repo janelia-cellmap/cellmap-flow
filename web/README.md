@@ -83,7 +83,7 @@ huggingface.co URL (`/<owner>/<repo>/tree/main/<folder>`) if you like; the
 server's *Add a model* takes `<owner>/<repo>/<folder>` and the URLs too
 (`cellmap_flow/models/resolve.py`).
 The catalog (`src/models/index.ts` `resolve`) reads the repo's file list and
-manifests from the Hub, lists its models under Hugging Face after
+manifests from the Hub, lists its models under Models to choose from (in an Added section) after
 cellmap's, and remembers the repo (localStorage, each repo's listing cached
 for a day like cellmap's), so the next visit lists it too; a repo the Hub
 later answers 401 or 404 for (deleted, or made private) is forgotten. A repo

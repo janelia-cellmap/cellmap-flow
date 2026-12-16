@@ -129,19 +129,86 @@ def folder_facts(folder: str) -> Dict[str, Any]:
     """``FACTS`` of a cellmap_models export's folder (the Local Catalog's
     models, models.yaml), from its files' names and sizes as a repo's are
     read, loading nothing; a browser cannot read a folder of the cluster's,
-    so none has a browser copy. Empty when the folder cannot be listed."""
+    so none has a browser copy. With them, what its metadata.json says the
+    model is (``what_it_is``). Empty when the folder cannot be listed."""
     try:
         with os.scandir(folder) as entries:
             sizes = {entry.name: entry.stat().st_size for entry in entries if entry.is_file()}
     except OSError:
         return {}
-    return {**weight_facts(sizes), "browser_copy": None}
+    return {**weight_facts(sizes), "browser_copy": None, **what_it_is(folder_metadata(folder))}
 
 
 def facts_of(metadata: Dict[str, Any]) -> Dict[str, Any]:
     """The ``FACTS`` a listed model's entry has (a cache written before they
-    were listed has none)."""
-    return {key: metadata[key] for key in FACTS if key in metadata}
+    were listed has none), and what its metadata says it is
+    (``what_it_is``)."""
+    return {**{key: metadata[key] for key in FACTS if key in metadata}, **what_it_is(metadata)}
+
+
+def model_dims(input_shape) -> Optional[int]:
+    """2 for a model that reads one slice (its input shape's z, the first of
+    its last three entries, is 1), 3 for one that reads more, None when the
+    shape is not known: a listed model's ``dims``, which its row says and
+    the lists' search takes ("2d"), as the browser's
+    (web/src/finetune/modes.ts readsOneSlice). The cellmap exports' metadata
+    says ``spatial_dims`` 3 for their 2D models too (setup-53-2d's input is
+    1 x 556 x 556), so the shape is what tells; some put batch and channel
+    first (fly_organelles' copies under /nrs/cellmap/models/saalfeldlab:
+    1 x 1 x 178 x 178 x 178)."""
+    try:
+        return 2 if int(input_shape[-3]) == 1 else 3
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def what_it_is(metadata: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """What a model's metadata (a cellmap-models export's metadata.json, or
+    a listing's entry) says the model is, for its row in every model list
+    (static/js/shared/model-list.js whatItFinds and factTags), under the
+    names the ranking's candidates and the browser's listing
+    (web/src/models/metadata.ts listFacts) give them:
+
+    - ``channels``: the names of its output channels, which say what it
+      finds (``channels_names``);
+    - ``voxel_size_nm``: the voxel size of its output, and
+      ``input_voxel_size_nm``, the one it reads the data at;
+    - ``dims``: 2 or 3 (``model_dims`` of its ``input_shape``);
+    - ``output_type``: "affinities" for a model whose output leads to
+      separate objects, one that declares ``affinity_offsets`` or has a
+      channel named ``*_aff*`` (portable/label_it.affinity_offsets, the rule
+      training and seeding tell an affinity model by), else "binary", a
+      score for each voxel, in finetune.options' words.
+
+    Only what the metadata says: a key it does not give is left out, and a
+    row shows nothing for it."""
+    from cellmap_flow.portable.label_it import affinity_offsets
+
+    metadata = metadata or {}
+    said: Dict[str, Any] = {}
+    channels = [str(channel) for channel in metadata.get("channels_names") or []]
+    if channels:
+        said["channels"] = channels
+        said["output_type"] = "affinities" if metadata.get("affinity_offsets") or affinity_offsets(channels) else "binary"
+    for key, field in (("voxel_size_nm", "output_voxel_size"), ("input_voxel_size_nm", "input_voxel_size")):
+        if metadata.get(field):
+            said[key] = list(metadata[field])
+    dims = model_dims(metadata.get("input_shape"))
+    if dims:
+        said["dims"] = dims
+    return said
+
+
+def folder_metadata(folder: str) -> Dict[str, Any]:
+    """A cellmap_models export folder's metadata.json (the Local Catalog's
+    models), for ``what_it_is``; empty when it has none that can be read."""
+    try:
+        with open(os.path.join(folder, EXPORT_METADATA)) as f:
+            metadata = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return metadata if isinstance(metadata, dict) else {}
+
 
 
 def _variants(manifest: Dict[str, Any]) -> List[Dict[str, Any]]:
