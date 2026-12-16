@@ -11,7 +11,7 @@ volume's ``annotation/s0`` for it, for the sampler and for the ranking.
 import json
 import logging
 import os
-from typing import Optional
+from typing import Optional, Tuple
 
 import numpy as np
 import worldarray as wa
@@ -157,26 +157,40 @@ def read_chunk(array: wa.WorldArray, index) -> np.ndarray:
     return array.read_index(lo, hi)
 
 
-def has_painted_annotations(volume_zarr_path: str) -> bool:
-    """Whether the volume holds annotations outside its imported crops.
+def dense_crop_boxes(root_attrs: dict) -> Tuple[np.ndarray, np.ndarray]:
+    """The boxes of a volume's densely labelled imported crops, in annotation
+    voxels: ``(offsets, ends)``, each (M, 3) int64, from its root attrs.
 
-    Those are painted: scribbles, sparse by construction, with unannotated
-    voxels all around them. Chunks entirely inside a crop are not read.
+    A crop imported as ``dense`` is labelled through and through, and its box
+    is where the trainer's dense pool lies. One imported as ``sparse`` is
+    labelled here and there with unannotated voxels between, which is what
+    paint is: it has no box here, and its voxels count as painted, for the
+    sampler and for :func:`has_painted_annotations` alike. A crop recorded
+    before the import kept its ``mode`` counts as dense, as all did then.
+    """
+    dense = [c for c in root_attrs.get("imported_crops") or [] if c.get("mode") != "sparse"]
+    if not dense:
+        return np.zeros((0, 3), dtype=np.int64), np.zeros((0, 3), dtype=np.int64)
+    offsets = np.array([c["annotation_offset_voxels"] for c in dense], dtype=np.int64)
+    return offsets, offsets + np.array([c["annotation_shape_voxels"] for c in dense], dtype=np.int64)
+
+
+def has_painted_annotations(volume_zarr_path: str) -> bool:
+    """Whether the volume holds annotations outside its densely labelled
+    imported crops (:func:`dense_crop_boxes`).
+
+    Those are painted, or imported as sparse: scribbles, with unannotated
+    voxels all around them. Chunks entirely inside a dense crop are not read.
     """
     s0_path = os.path.join(volume_zarr_path, "annotation", "s0")
     try:
         with open(os.path.join(volume_zarr_path, ".zattrs")) as f:
-            imported = json.load(f).get("imported_crops", []) or []
+            bbox_offsets, bbox_ends = dense_crop_boxes(json.load(f))
         arr = wa.open(s0_path, units=None)
         chunks = wa.list_chunk_keys(s0_path, separator=".", ndim=3)  # the z.y.x chunk files
     except (OSError, ValueError, KeyError) as e:
         logger.debug(f"Could not look for painted annotations in {volume_zarr_path}: {e}")
         return False
-    if imported:
-        bbox_offsets = np.array([c["annotation_offset_voxels"] for c in imported], dtype=np.int64)
-        bbox_ends = bbox_offsets + np.array([c["annotation_shape_voxels"] for c in imported], dtype=np.int64)
-    else:
-        bbox_offsets = bbox_ends = np.zeros((0, 3), dtype=np.int64)
     chunk_shape = np.array(arr.meta.chunk_shape, dtype=np.int64)
     for index in chunks:
         origin = np.array(index, dtype=np.int64) * chunk_shape

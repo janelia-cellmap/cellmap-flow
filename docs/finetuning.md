@@ -79,6 +79,34 @@ If you already have a prior annotation session:
 
 This copies the chosen session's volume, the one it trains on, and its good regions into a new session directory, rather than editing the original in place; the session's other volumes stay behind. Each session is listed with that volume's painted chunks and the model it is for. The copied session records its source in `loaded_from.json`.
 
+### Use existing annotations
+
+If you already have labels for parts of the dataset, such as annotators' crops, you can train on them instead of, or together with, paint. This is in the dashboard only: the browser app keeps its paint in the browser and cannot read label volumes from the cluster's disks.
+
+1. Click **Use existing annotations instead**, under **Start painting** (once there is paint: **Manage paint**, then **Use existing annotations**).
+2. For each crop, fill in:
+   - **Label volume**: the full path of the folder that holds the labels, a zarr or N5 volume of whole numbers. It has to lie over the dataset that is open; where it lies and its voxel size are read from its own metadata. Labels kept as Amira or TIFF files have to be saved as zarr first.
+   - **Object labels**: the numbers that mark the structure you want the model to find, such as `3` or `3, 4`. Blank means every number except 0.
+   - **Background labels** (optional): the numbers that mark what is not the structure, such as other organelles.
+   - **Everything else in the crop is**: *background*, when the whole crop was labelled, or *not annotated*, when only parts of it were (those voxels are then left out of training).
+   - **Give each separate object its own id**: tick it for a model that tells objects apart (affinities, Cellpose) when the crop marks all objects with one number.
+3. **+ Add another crop** adds a crop; **Import** copies them into the paint.
+
+The dialog then says how many voxels of object and of background were imported, and for a crop that could not be imported, what is wrong with it and what to do. Nothing is made or changed when a path is wrong. The labels are now in the paint layer, shown with a box around each crop: fix them with the brush, paint more, and **Train** as usual. The crops themselves are not changed.
+
+For many crops, the same list can be kept in a YAML file and imported under **Import from a YAML file instead**:
+
+```yaml
+crops:
+  - path: /path/to/crop_1.zarr/labels
+    fg_ids: [3]        # object labels
+    bg_ids: [1, 2]     # background labels
+    mode: sparse       # everything else: sparse = not annotated, dense = background (the default)
+  - path: /path/to/crop_2.zarr/labels
+    fg_ids: [3]
+    connected_components: true   # each separate object its own id
+```
+
 ### Save annotations to disk
 
 While you are painting in Neuroglancer, edits are served through MinIO. They are copied to the folder by themselves, every 30 seconds and when you click **Train**. **Save paint now**, under *Manage paint*, copies them at once, say before you close the dashboard.
