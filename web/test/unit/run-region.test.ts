@@ -17,7 +17,7 @@ import { InferenceEngine, type ModelRunner } from "../../src/infer/engine";
 import type { Level } from "../../src/infer/geometry";
 import { type OutputFolder, overwriteQuestion, prepareFolder, savedLayer, savedLayerName, zarrName, zipRun } from "../../src/run-region/output";
 import { isPlan, latestBox, planModel, runRegionLayer, sameRegion, type ModelPlan, withBox } from "../../src/run-region/region";
-import { type RunProgress, runRegion, type RunTarget } from "../../src/run-region/run";
+import { type RunProgress, runRegion, type RunTarget, savedSummary } from "../../src/run-region/run";
 import { memorySession } from "../../src/state";
 import { DATASET, entry, type FakeContext, fakeContext, NAME_54, NAME_56 } from "./backend-fakes";
 
@@ -219,6 +219,21 @@ describe("a run", () => {
     expect(outcome.error).toBe(`${NAME_54}: chunk 0/0/1/0 of ${NAME_54}: out of GPU memory`);
     expect(ctx.infer.materialized).toHaveLength(1);
     expect(outcome.results[0].written.written).toBe(2);
+  });
+
+  it("sums up what each model saved: where, the array in voxels and nm, what it holds and whether it was finished", async () => {
+    const { ctx, models } = await served();
+    const outcome = await runRegion({ infer: ctx.infer, plans: plansFor(models, REGION), target: memoryTarget(), signal: new AbortController().signal, attributes: () => ({}), log: () => {} });
+    const [first, second] = savedSummary(outcome);
+    expect(first).toMatchObject({
+      name: NAME_54, where: `out/${NAME_54}.zarr`, voxels: [61, 61, 61], voxelNm: [16, 16, 16], sizeNm: [976, 976, 976],
+      dtype: "float32", labels: false, chunks: 8, stored: 8, empty: 0, complete: true,
+    });
+    expect(first.bytes).toBe(outcome.results[0].written.bytes);
+    expect(second).toMatchObject({ name: NAME_56, voxels: [8, 8, 8], voxelNm: [128, 128, 128], complete: true });
+    // A model the run stopped in is not complete.
+    const stopped = savedSummary({ ...outcome, results: [{ ...outcome.results[0], written: { chunks: 8, written: 2, skipped: 1, bytes: 20, aborted: true } }] });
+    expect(stopped[0]).toMatchObject({ stored: 2, empty: 1, complete: false });
   });
 });
 
