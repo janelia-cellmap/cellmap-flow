@@ -2,13 +2,17 @@
 // finetune/job-card.js), which both modes run: whether the Train button
 // restarts the job that waits. It does for the job's own model, and for the
 // model the job made; with another model picked it must not, or Train would
-// train a model the settings do not show.
+// train a model the settings do not show. And its before and after on the
+// paint (paint-score.js): which answers make a line, when it says a share
+// went down, and that a failed or restarted job shows none.
 import { afterEach, expect, it, vi } from "vitest";
 
 // @ts-expect-error: the dashboard's scripts are plain JavaScript
 import { createJobCard } from "../../../cellmap_flow/dashboard/static/js/dashboard/finetune/job-card.js";
 // @ts-expect-error: the dashboard's scripts are plain JavaScript
 import { FAILURE_CAUSES } from "../../../cellmap_flow/dashboard/static/js/dashboard/finetune/failure-causes.js";
+// @ts-expect-error: the dashboard's scripts are plain JavaScript
+import { paintScoreLine, scoreOnPaint } from "../../../cellmap_flow/dashboard/static/js/dashboard/finetune/paint-score.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -71,4 +75,65 @@ it("says a failure whose cause it knows in that cause's sentence, and shows any 
     expect(elements.jobFailure.title).toBe("");
   }
   expect(failedAfter("Epoch 1/10 - Loss: 0.5")).toEqual([true, ""]);
+});
+
+/** A score answer as POST /api/finetune/rank/score gives it, of 64 object and 64 background voxels unless `more` says otherwise. */
+const scoreAnswer = (found: number | null, alone: number | null, more = {}) =>
+  ({ success: true, objects_found: found, background_right: alone, object_voxels: 64, background_voxels: 64, channel_index: 1, ...more });
+
+it("makes a before and after line only of two scores of the same paint, and says when a share went down", () => {
+  expect(paintScoreLine(scoreAnswer(0.62, 0.97), scoreAnswer(0.91, 0.98))).toMatchObject({ worse: false });
+  expect(paintScoreLine(scoreAnswer(0.62, 0.97), scoreAnswer(0.91, 0.95))).toMatchObject({ worse: true });
+  // Only objects painted: a line of that class alone.
+  expect(paintScoreLine(scoreAnswer(0.5, null), scoreAnswer(0.4, null))).toMatchObject({ worse: true });
+  // No score of one of them, or a stroke made between the two: no line, and why.
+  for (const [before, after] of [
+    [scoreAnswer(0.62, 0.97), { success: false, error: "mito_finetuned_1 is not running" }],
+    [{ success: false, error: "mito is not running" }, null],
+    [scoreAnswer(0.62, 0.97), scoreAnswer(0.91, 0.95, { object_voxels: 80 })],
+  ]) {
+    const none = paintScoreLine(before, after);
+    expect(none.text).toBeUndefined();
+    expect(none.reason).toBeTruthy();
+  }
+});
+
+it("scores the model a job started from and the one it made as served, on the channel it trained or the first one's best", async () => {
+  const asked: any[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
+    asked.push([url, JSON.parse(init.body)]);
+    return { json: async () => scoreAnswer(0.5, 0.9) };
+  });
+  await scoreOnPaint({ base: "mito", finetuned: "mito_finetuned_1", channel: 3 });
+  await scoreOnPaint({ base: "mito", finetuned: "mito_finetuned_1", channel: undefined });
+  expect(asked.every(([url]) => url === "/api/finetune/rank/score")).toBe(true);
+  expect(asked.map(([, body]) => body)).toEqual([
+    { name: "mito", as_served: true, select_channel: 3 },
+    { name: "mito_finetuned_1", as_served: true, select_channel: 3 },
+    { name: "mito", as_served: true },
+    { name: "mito_finetuned_1", as_served: true, select_channel: 1 },
+  ]);
+});
+
+it("shows no before and after for a job that failed or was cancelled, nor for a run that has just begun again", () => {
+  const elements: Record<string, { textContent: string; hidden?: boolean; className?: string; style: Record<string, string> }> = {};
+  vi.stubGlobal("document", { getElementById: (id: string) => (elements[id] ??= { textContent: "", style: {} }) });
+  const card = createJobCard({ reset() {}, add() {} }, () => "mito");
+  const line = { text: "the line", worse: false };
+  const shown = () => [elements.jobPaintScore.hidden, elements.jobPaintScoreNote.hidden];
+
+  card.submitted("j1", "mito", "binary");
+  card.polled({ status: "WAITING_FOR_RESTART", inference_server_ready: true, finetuned_model_name: "mito_finetuned_1" });
+  card.showPaintScore(line);
+  expect(shown()).toEqual([false, false]);
+  // A reason in the line's place has no note under it.
+  card.showPaintScore({ reason: "why not" });
+  expect(shown()).toEqual([false, true]);
+  card.showPaintScore(line);
+  card.restarted();
+  expect(shown()).toEqual([true, true]);
+  // A score that arrives after the job was cancelled is not shown.
+  card.polled({ status: "CANCELLED" });
+  card.showPaintScore(line);
+  expect(shown()).toEqual([true, true]);
 });
