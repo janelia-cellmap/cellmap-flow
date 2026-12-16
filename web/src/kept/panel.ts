@@ -117,7 +117,7 @@ export function installKeptUi(ctx: AppContext): void {
       use: () => act(async () => {
         await keepInTab(ctx.session, { finetuned: [record.id] });
         document.dispatchEvent(new CustomEvent(MODEL_LIST_CHANGED_EVENT));
-      }, `${record.name} is listed in this tab now, under Hugging Face`, `${record.name} could not be brought in`),
+      }, `${record.name} is listed in this tab now, under Finetuned here`, `${record.name} could not be brought in`),
       remove: () => act(() => deleteKept(ctx, { finetuned: [record.id] }), `${record.name} deleted from this browser`, `${record.name} could not be deleted`),
     };
   }

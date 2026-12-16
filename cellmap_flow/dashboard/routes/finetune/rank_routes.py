@@ -83,7 +83,7 @@ from cellmap_flow.dashboard.finetune_utils import sync_annotation_volume_from_mi
 from cellmap_flow.dashboard.routes.finetune.blueprint import finetune_bp
 from cellmap_flow.dashboard.routes.finetune.channel import channel_refusal
 from cellmap_flow.dashboard.routes.finetune.common import (
-    autodetect_output_type, declared_output_type, find_model_config, session_store,
+    autodetect_output_type, declared_output_type, find_model_config, model_target, session_store,
 )
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.portable import rank
@@ -122,37 +122,10 @@ FLOWS = "flows"
 VOXEL_NEEDS = {"voxel_size", "input_voxel_size"}
 
 
-def _dims(input_shape):
-    """2 for a model that reads one slice (its input shape's z, the first of
-    its last three entries, is 1), 3 for one that reads more, None when the
-    shape is not known: a candidate's ``dims``, which the ranking's filter
-    takes ("2d"), as the browser's (web/src/finetune/modes.ts readsOneSlice).
-    The cellmap exports' metadata says ``spatial_dims`` 3 for their 2D models
-    too (setup-53-2d's input is 1 x 556 x 556), so the shape is what tells;
-    some put batch and channel first (fly_organelles' copies under
-    /nrs/cellmap/models/saalfeldlab: 1 x 1 x 178 x 178 x 178)."""
-    try:
-        return 2 if int(input_shape[-3]) == 1 else 3
-    except (TypeError, ValueError, IndexError):
-        return None
-
-
 def _finetunes_in_more_ways(copy, kept):
     """Whether ``copy`` (a candidate's fields) can be finetuned in every way
     ``kept`` can and in more (its ``finetune_modes``)."""
     return set(copy.get("finetune_modes") or ()) > set(kept.get("finetune_modes") or ())
-
-
-def _folder_input_shape(folder):
-    """A cellmap export folder's ``input_shape`` (metadata.json), or None."""
-    import json
-    import os
-
-    try:
-        with open(os.path.join(folder, "metadata.json")) as f:
-            return json.load(f).get("input_shape")
-    except (OSError, ValueError):
-        return None
 
 
 def _candidate(name, group, served, volume, **fields):
@@ -171,8 +144,9 @@ def _candidate(name, group, served, volume, **fields):
 
 def _running_facts(config, hf):
     """What the model lists show of a running model (models/hf_catalog.py
-    FACTS): its repo's, as the Hugging Face list cached them (``hf``), or its
-    export folder's; nothing for a model of any other kind."""
+    FACTS, and what its metadata says it is, what_it_is): its repo's, as
+    the Hugging Face list cached them (``hf``), or its export folder's;
+    nothing for a model of any other kind."""
     from cellmap_flow.models.hf_catalog import facts_of, folder_facts
 
     repo = getattr(config, "repo", None)
@@ -212,10 +186,10 @@ def _refused(message, status=400, **extra):
 
 @finetune_bp.route("/api/finetune/rank/candidates", methods=["GET"])
 def rank_candidates():
-    from cellmap_flow.dashboard.services.launch import bioimage_model_entry, huggingface_job_name
+    from cellmap_flow.dashboard.services.launch import bioimage_model_entry, huggingface_job_names
     from cellmap_flow.models.bioimage_catalog import cached_bioimage_models
     from cellmap_flow.models.configs.finetune import FinetuneModelConfig
-    from cellmap_flow.models.hf_catalog import cached_huggingface_models, facts_of, folder_facts, listed_entry
+    from cellmap_flow.models.hf_catalog import cached_huggingface_models, facts_of, folder_facts, listed_entry, what_it_is
 
     session = get_session()
     volume_id, volume = session_store().session_volume()
@@ -245,26 +219,35 @@ def rank_candidates():
         # The server's read shape (nm) over its input voxel size: its input in voxels.
         read, voxel = info.get("read_shape"), info.get("input_voxel_size")
         shape = [r / v for r, v in zip(read, voxel)] if read and voxel else None
+        # What its server says it is, as it runs (its channels, and the
+        # voxel sizes it runs at), over what its listing said of it.
+        served = what_it_is({"channels_names": info.get("channels"), "input_shape": shape,
+                             "output_voxel_size": info.get("output_voxel_size"), "input_voxel_size": voxel})
+        # What its output is, by the rule training tells it by (a target or
+        # offsets it declares, before its channels' names); a model that
+        # cannot say is left as its channels' names read, as a new volume's
+        # labels are (common.annotation_dtype_for): the list is still shown.
+        try:
+            target, _ = model_target(config, lambda: served.get("channels"))
+        except Exception as e:
+            logger.info(f"Could not tell what {name} trains on ({e}): listed by its channels' names")
+            target = None
+        if target:
+            served["output_type"] = target
         add(name, RUNNING, task=getattr(type(config), "cli_name", None),
-            finetuned=isinstance(config, FinetuneModelConfig), channels=list(info.get("channels") or []),
-            voxel_size_nm=list(info.get("output_voxel_size") or []), dims=_dims(shape), **_running_facts(config, hf))
+            finetuned=isinstance(config, FinetuneModelConfig), **{**_running_facts(config, hf), **served})
     # Before the lists, so one added by hand keeps its group and its tick
     # when a list has it too.
     for name, fields in session.rank_added.items():
         add(name, ADDED, ticked=True, **fields)
     for group, models in (session.model_catalog or {}).items():
         for name, folder in models.items():
-            add(name, group, task=group, source=folder, dims=_dims(_folder_input_shape(folder)),
+            add(name, group, task=group, source=folder,
                 entry={"type": "cellmap", "folder_path": folder, "name": name}, **folder_facts(folder))
-    hf_names = set()
-    for repo, meta in (hf or {}).items():
-        # Named as the Models tab's Submit names it, a second organization's
-        # repo of the same name with its organization (huggingface_job_name).
-        name = huggingface_job_name(repo, hf_names)
-        hf_names.add(name)
-        add(name, HUGGING_FACE, task="huggingface", source=repo, channels=list(meta.get("channels_names") or []),
-            voxel_size_nm=list(meta.get("output_voxel_size") or []), dims=_dims(meta.get("input_shape")),
-            entry=listed_entry(repo, meta, name), **facts_of(meta))
+    # Named as the Models tab's list names them and its Submit runs them, a
+    # second organization's repo of the same name with its organization.
+    for repo, name in huggingface_job_names(hf or {}).items():
+        add(name, HUGGING_FACE, task="huggingface", source=repo, entry=listed_entry(repo, hf[repo], name), **facts_of(hf[repo]))
     zoo = cached_bioimage_models()
     for model in (zoo or {}).get("models", []):
         # Built as the Models tab's Submit builds it with its voxel size

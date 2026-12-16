@@ -88,8 +88,12 @@
     <script type="application/json" id="model-catalog-data">{{ {"groups": catalog_groups, "ticked": default_models, "run_voxel_sizes": run_voxel_sizes} | tojson }}</script>
     <div class="accordion server-only" id="modelAccordion"></div>
 
-    <!-- Hugging Face Section: loaded when it opens. -->
-    <h5>Hugging Face</h5>
+    <!-- Hugging Face Section: loaded when it opens; where the page has no
+         Local Catalog, with the page, its first section open
+         (js/dashboard/models/huggingface.js listedAtStart). In the browser
+         mode it is the only list, so its heading says what it is for rather
+         than where the models are kept. -->
+    <h5>{% if mode == "browser" %}Models to choose from{% else %}Hugging Face{% endif %}</h5>
     <div class="accordion" id="hfModelAccordion"></div>
 
     {# Browser mode only: the finetuned models and paint volumes this browser

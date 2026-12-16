@@ -12,7 +12,7 @@
 // exports: their lists are empty and their selections ignored (the template
 // hides their panels in browser mode).
 import type { ApiRequest, ApiResponse, AppContext, Chain, FinetunedRecord, ModelEntry, RankFit, ServedModel, SessionState, Step } from "../../contracts";
-import { hasAffinityChannels } from "../../finetune/volume";
+import { hasAffinityChannels } from "../../finetune/modes";
 import { PYTHON } from "../../generated/python-data";
 import { compileExpression } from "../../infer/expression";
 import { modelVoxelSizes, parseVoxelSize, withRunVoxelSize } from "../../infer/geometry";
@@ -165,7 +165,7 @@ export async function loadedModels(ctx: AppContext): Promise<LoadedModel[]> {
     const said = served.some((s) => s.entry.id === m.id)
       ? servedStatus(ctx.infer.modelRun(m.id), page)
       : ctx.session.state.datasetUrl ? { status: "starting" as const, note: STARTING_NOTE } : { status: "waiting" as const, note: null };
-    const kept = finetuned ? "Kept in this browser: ✕ stops serving it; tick it under Hugging Face and Submit to serve it again." : null;
+    const kept = finetuned ? "Kept in this browser: ✕ stops serving it; tick it under Finetuned here and Submit to serve it again." : null;
     return {
       name: m.name,
       source: finetuned ? "finetuned" : "huggingface",
@@ -338,7 +338,7 @@ export function modelRoutes(router: Router): void {
       notes: [
         `${entry.manifest.task}: ${entry.manifest.channels.join(", ")} at ${modelVoxelSizes(entry).output.join("x")} nm.`,
         `Variants ${entry.manifest.variants.map((x) => x.variant).filter((x, i, a) => a.indexOf(x) === i).join(", ")}; ${v.variant} at ${sizeText(v.input_size)} voxels is ${v.file_mb} MB. The one run is chosen for this GPU.`,
-        ...(entry.repo !== HF_REPO && !isFinetuned(entry) ? [`${entry.repo}'s models are listed under Hugging Face from now on.`] : []),
+        ...(entry.repo !== HF_REPO && !isFinetuned(entry) ? [`${entry.repo}'s models are listed under Added from now on.`] : []),
       ],
     });
   });

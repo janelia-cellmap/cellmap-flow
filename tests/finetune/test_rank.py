@@ -507,6 +507,14 @@ def test_the_candidates_are_the_models_tabs_in_its_groups_from_the_lists_it_cach
     assert rows["nuc_model"]["entry"] == {"type": "huggingface", "repo": "org/nuc-model", "name": "nuc_model"}
     # What its row shows of it, as the Models tab's list cached it.
     assert {key: rows["nuc_model"][key] for key in copy} == copy
+    # The Models tab's list names it as it is ranked and run, and says the
+    # same of what it finds: one model reads the same on both tabs.
+    from cellmap_flow.dashboard.routes.models import _listed
+    from cellmap_flow.models.hf_catalog import cached_huggingface_models
+
+    said = {"name": "nuc_model", "channels": ["nuc"], "output_type": "binary", "voxel_size_nm": [8, 8, 8]}
+    listed = _listed(cached_huggingface_models())["org/nuc-model"]
+    assert {key: listed[key] for key in said} == {key: rows["nuc_model"][key] for key in said} == said
     # Each zoo model with the entry the Models tab's Submit starts it from,
     # its voxel size blank: the one it was trained at, or its description's
     # left to its server; with neither, none, and why.
