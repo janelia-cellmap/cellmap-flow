@@ -158,6 +158,7 @@
     </div>
 
     <!-- Server Config Section. server-only: LSF settings. -->
+    {% import "_server_config_help.html" as config_help %}
     <h5 class="server-only">Server Config</h5>
     <div class="accordion server-only" id="serverConfigAccordion">
       <div class="accordion-item">
@@ -190,6 +191,7 @@
             <div class="mb-2">
               <label class="form-label" for="cfg_charge_group">Charge Group</label>
               <input type="text" class="form-control form-control-sm" id="cfg_charge_group" />
+              <div class="form-text">{{ config_help.charge_group() }}</div>
             </div>
             <div class="mb-2">
               <label class="form-label" for="cfg_walltime">Time Limit</label>
@@ -224,10 +226,12 @@
             <div class="mb-2">
               <label class="form-label" for="cfg_nb_cores_worker">Cores per Worker</label>
               <input type="number" class="form-control form-control-sm" id="cfg_nb_cores_worker" />
+              <div class="form-text">{{ config_help.cores_per_worker() }}</div>
             </div>
             <div class="mb-2">
               <label class="form-label" for="cfg_nb_workers">Number of Workers</label>
               <input type="number" class="form-control form-control-sm" id="cfg_nb_workers" />
+              <div class="form-text">{{ config_help.workers() }}</div>
             </div>
             <button type="button" class="btn btn-sm btn-primary" id="updateServerConfigBtn">Update</button>
             <span id="serverConfigStatus" class="ms-2" style="font-size: 0.85rem;"></span>

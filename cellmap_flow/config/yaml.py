@@ -117,20 +117,40 @@ def load_config(path: str) -> Dict[str, Any]:
     """
     if not isinstance(path, (str, bytes, os.PathLike)):
         raise ConfigError(f"A YAML file is named by its path, not by {path!r}")
-    with open(path, "r") as f:
-        config = yaml.safe_load(f)
+    try:
+        with open(path, "r") as f:
+            config = yaml.safe_load(f)
+    except OSError as e:
+        raise ConfigError(f"The config file {path} could not be read: {e.strerror or e}")
+    except yaml.YAMLError as e:
+        # PyYAML says where and what ("line 3, column 1 ... could not find
+        # expected ':'"): the line is what the person needs.
+        raise ConfigError(
+            f"The config file {path} is not written as YAML, so it could not be read:\n{e}\n"
+            "Usual causes: a line indented differently from the ones around it, a tab instead of "
+            "spaces, or a missing colon or quote."
+        )
 
     if not isinstance(config, dict):
-        raise ConfigError(f"{path} does not contain a YAML mapping")
+        raise ConfigError(
+            f"The config file {path} has no settings in it: it should be lines such as "
+            "`data_path: /path/to/image` and `models:`."
+        )
 
     from cellmap_flow.jobs.settings import load_server_config_cache, SERVER_CONFIG_DEFAULTS
 
     # Required top-level fields
     if "data_path" not in config:
-        raise ConfigError("Missing required field in YAML: data_path")
+        raise ConfigError(
+            f"The config file {path} has no data_path line. Add one naming the image to open: "
+            "`data_path: /path/to/image`."
+        )
+    if not isinstance(config["data_path"], str) or not config["data_path"].strip():
+        raise ConfigError(
+            f"The config file's data_path must be the path or address of an image, not {config['data_path']!r}."
+        )
     # A path copied from Neuroglancer is read without the format it names.
-    if isinstance(config["data_path"], str):
-        config["data_path"] = pasted_path(config["data_path"])
+    config["data_path"] = pasted_path(config["data_path"])
 
     from cellmap_flow.jobs import lsf
 
@@ -143,13 +163,16 @@ def load_config(path: str) -> Dict[str, Any]:
         # YAML without them, as one exported on a Mac is, loads there.
         config["charge_group"] = config.get("charge_group") or SERVER_CONFIG_DEFAULTS["charge_group"]
     elif "charge_group" not in config or not config["charge_group"]:
-        fallback = cached.get("charge_group", SERVER_CONFIG_DEFAULTS.get("charge_group"))
+        # The one saved from an earlier run, else the one this process's
+        # own job is billed to (a Fileglancer app's).
+        fallback = cached.get("charge_group", SERVER_CONFIG_DEFAULTS.get("charge_group")) or lsf.own_charge_group()
         if fallback:
-            logger.warning(f"Missing 'charge_group' in YAML, using cached value: {fallback}")
+            logger.warning(f"Missing 'charge_group' in YAML, using: {fallback}")
             config["charge_group"] = fallback
         else:
             raise ConfigError(
-                "Missing required field in YAML: charge_group (no cache available)"
+                f"The config file {path} has no charge_group line, and none is saved from an earlier run. "
+                "Add one naming the group the GPU time is billed to: `charge_group: yourlab`."
             )
 
     # The GPU queues the models may run on, a list: a YAML names one queue or

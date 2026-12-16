@@ -194,8 +194,13 @@ def index():
         # The first-run dialog asks for LSF settings (queue, charge group,
         # workers), which nothing reads where there is no bsub: a laptop
         # runs every server on itself (jobs.launch). It cannot be closed
-        # without saving, so it is not shown there at all.
+        # without saving, so it is not shown there at all. Nor once the
+        # settings are saved: `cellmap_flow yaml` and `infer` save theirs,
+        # so it is `cellmap_flow view`'s first run that shows it (the
+        # Fileglancer app's Browse a Dataset).
         ask_server_config=not session.server_config_cached and on_cluster,
+        # What the dialog's fields start at: the settings as they stand.
+        server_config=session.server_config,
         on_cluster=on_cluster,
         # The tab the page opens on (_dashboard.html): Models while no model
         # is running or starting, since picking one is the first thing to do;
@@ -204,6 +209,7 @@ def index():
         # What a blank Time Limit means, said next to the field
         # (_models_tab.html): jobs.launch falls back to it.
         default_time_limit=current_site().default_walltime,
+        startup_notices=session.startup_notices,
     )
 
 
@@ -217,12 +223,22 @@ def set_data():
     layer appears on the new viewer as its own server has. The answer does
     not wait for them; one that cannot switch is listed on the Models tab
     as not on this volume, and Submit starts it again on it. A viewer that
-    cannot be made changes nothing.
+    cannot be made changes nothing; a path that is not an image is a 400
+    that says what to give instead (io.check.check_dataset).
     """
     body, error = parse(SetData, request.get_json(silent=True))
     if error:
         return error
     dataset_path = body.dataset_path
+    # Checked before anything changes: a path that cannot be shown (not
+    # there, a folder a level too high) answers what to give instead, which
+    # the connect panel shows under the field.
+    from cellmap_flow.io.check import DatasetProblem, check_dataset
+
+    try:
+        check_dataset(dataset_path)
+    except DatasetProblem as e:
+        return jsonify({"error": str(e)}), 400
     try:
         from cellmap_flow.dashboard.routes.pipeline import _save_shaders_from_viewer, forget_prediction_ranges
         from cellmap_flow.dashboard.services import datasets

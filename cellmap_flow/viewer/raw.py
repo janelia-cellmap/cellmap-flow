@@ -218,31 +218,47 @@ def _auto_contrast_range(paths, normalize, lo_pct=1.0, hi_pct=99.0):
     a narrow band, and with the padding left out (_without_padding), which
     otherwise pins the low end at 0 as if it were data.
 
+    A volume with no level that small (one array, or a pyramid of a few
+    large levels) is sampled from the middle of its coarsest level instead,
+    a block of at most MAX_VOXELS. It used to get no range from its data at
+    all, so the whole range of its dtype: 16-bit data that fills a fraction
+    of 0-65535, as most does, opened as a black image.
+
     ``paths`` is ordered fine -> coarse. Returns (lo, hi), or None to let the
     caller fall back.
     """
     MIN_VOXELS = 4096
     MAX_VOXELS = 8_000_000
+    # (path, array, index): the level, and the part of it to read.
     readable = []
+    coarsest = None
     for path in reversed(paths):
         try:
             array = open_raw(path)
         except Exception as e:
             logger.debug(f"Auto-contrast could not open {path}: {e}")
             continue
+        if coarsest is None:
+            coarsest = (path, array)
         n_voxels = int(np.prod(spatial_shape(array)))
         if n_voxels > MAX_VOXELS:
             break  # finer levels are only bigger -- stop rather than read them
         if n_voxels >= MIN_VOXELS:
-            readable.append((path, array))
-    for path, array in reversed(readable):
+            readable.append((path, array, ...))
+    if not readable and coarsest is not None:
+        path, array = coarsest
+        shape = spatial_shape(array)
+        side = int(round(MAX_VOXELS ** (1 / len(shape))))
+        middle = tuple(slice(max((n - side) // 2, 0), max((n - side) // 2, 0) + min(n, side)) for n in shape)
+        readable.append((path, array, (Ellipsis, *middle)))
+    for path, array, index in reversed(readable):
         try:
             # Read through LazyNormalization, as neuroglancer's LocalVolume
             # indexes the layer, so the sample is in the same space as what
             # gets displayed. Sampled unnormalized, the percentiles would land
             # in raw uint8 space while the layer shows [-1, 1] -- a 0-168
             # range over data that never exceeds 1, i.e. an all-black image.
-            arr = np.asarray(LazyNormalization(array, normalize)[...]).ravel()
+            arr = np.asarray(LazyNormalization(array, normalize)[index]).ravel()
             arr = _without_padding(arr[np.isfinite(arr)])
             if arr.size == 0:
                 continue

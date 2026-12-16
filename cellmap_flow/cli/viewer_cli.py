@@ -2,11 +2,9 @@
 Simple CLI for viewing datasets with CellMap Flow without requiring model configs.
 """
 
-import os
-
 import click
 import logging
-from cellmap_flow.cli.common import dataset_path, log_level_option, resample_option
+from cellmap_flow.cli.common import dataset_path, log_level_option, plain_failures, resample_option
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +25,7 @@ logger = logging.getLogger(__name__)
 )
 @resample_option()
 @log_level_option()
+@plain_failures
 def main(dataset, project, resample):
     """
     Start CellMap Flow viewer with a dataset.
@@ -50,11 +49,12 @@ def main(dataset, project, resample):
     from cellmap_flow.dashboard.services.launch import watch_layer_deletes
     from cellmap_flow.dashboard.state import get_session
     from cellmap_flow.jobs.launch import install_cleanup_handlers
+    from cellmap_flow.jobs.lsf import own_charge_group
     from cellmap_flow.jobs.settings import launcher_settings
     from cellmap_flow.viewer.bootstrap import new_viewer, viewer_url
 
     # A path copied from Neuroglancer is read without the format it names,
-    # and one that is not there stops here.
+    # and one that cannot be shown stops here, saying what to give instead.
     dataset = dataset_path(dataset)
 
     # Models picked in the dashboard are jobs too; kill them on the way out.
@@ -63,12 +63,12 @@ def main(dataset, project, resample):
     logger.info(f"Starting CellMap Flow viewer with dataset: {dataset}")
 
     # Fileglancer runs the viewer as an LSF job, and the models picked in the
-    # dashboard should be billed where that job is: LSB_PROJECT_NAME is the
-    # job's project. An explicit -P wins over it.
+    # dashboard should be billed where that job is (lsf.own_charge_group).
+    # An explicit -P wins over it.
     # For this process only, not saved: it is this job's billing, not a
-    # default for the next dashboard.
-    if os.environ.get("LSB_PROJECT_NAME"):
-        launcher_settings().charge_group = os.environ["LSB_PROJECT_NAME"]
+    # default for the next dashboard. The first-run dialog, which does save,
+    # starts with it filled in (routes/index_page.py).
+    project = project or own_charge_group()
     if project:
         launcher_settings().charge_group = project
 

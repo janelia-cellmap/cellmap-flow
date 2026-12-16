@@ -19,7 +19,7 @@ from cellmap_flow.serving.launch import launch
 from cellmap_flow.config.yaml import ConfigError, load_config
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.jobs.settings import launcher_settings
-from cellmap_flow.cli.common import agree_to_install, log_level_option
+from cellmap_flow.cli.common import StartupProblem, agree_to_install, log_level_option, plain_failures
 
 if TYPE_CHECKING:  # ModelConfig is only needed for the annotation below
     from cellmap_flow.models.models_config import ModelConfig
@@ -79,8 +79,10 @@ def build_extra_layers(entries) -> dict:
     Read as stored, without the input normalizers. An image entry's
     ``shader`` and ``blend`` are applied to its layer; a segmentation colours
     its ids itself, and has no blend. An entry whose volume cannot be opened
-    is logged and left out, rather than stopping the dashboard.
+    is left out, rather than stopping the dashboard, and the dashboard's
+    page says so (Session.notify), as the log does.
     """
+    from cellmap_flow.io.check import DatasetProblem, check_dataset
     from cellmap_flow.viewer.raw import get_raw_layer
 
     layers = {}
@@ -88,6 +90,7 @@ def build_extra_layers(entries) -> dict:
         name = entry["name"]
         segmentation = entry.get("layer_type", "image") == "segmentation"
         try:
+            check_dataset(entry["path"])
             layer = get_raw_layer(
                 entry["path"],
                 normalize=False,
@@ -96,6 +99,12 @@ def build_extra_layers(entries) -> dict:
             )
         except Exception as e:
             logger.error(f"Could not open extra layer {name!r} ({entry['path']}): {e}")
+            why = str(e) if isinstance(e, DatasetProblem) else f"{entry['path']} could not be opened: {e}"
+            get_session().notify(
+                f"The layer {name} is not shown.",
+                f"{why} Correct its path under extra_layers in the config file and start again; "
+                "everything else is running.",
+            )
             continue
         if segmentation:
             if entry.get("shader") or entry.get("blend"):
@@ -143,7 +152,8 @@ def run_multiple(
     # Asked here, before the launches' threads: a question from one of them
     # would interleave with the others' logging.
     agree_to_install(models)
-    failed = []
+    # {model name: why it did not start}
+    failed = {}
     if models:
         with ThreadPoolExecutor(max_workers=len(models)) as executor:
             futures = {executor.submit(_submit_model, model): model for model in models}
@@ -155,12 +165,27 @@ def run_multiple(
                     model = futures[future]
                     model_name = getattr(model, "name", None) or type(model).__name__
                     logger.error(f"Failed to start job for {model_name}: {e}")
-                    failed.append(model_name)
+                    failed[model_name] = str(e)
 
     # Some models starting is worth a dashboard; none of them is a failed
-    # run, not an empty viewer to leave running.
+    # run, not an empty viewer to leave running. Each one's reason is in
+    # the error, which ends the command's output: the log lines that gave
+    # it are far above by then.
     if models and len(failed) == len(models):
-        raise JobStartError(f"No model server started ({', '.join(failed)})")
+        raise JobStartError(
+            "None of the config file's models started, so there is nothing to show:\n"
+            + "\n".join(f"  - {name}: {why}" for name, why in failed.items())
+        )
+    # A model that did not start beside ones that did: the dashboard opens
+    # without its layer, and says so on its page, where the person is
+    # looking; its job's own output is under Show Job Logs (jobs.launch
+    # failed_starts).
+    for name, why in failed.items():
+        get_session().notify(
+            f"The model {name} did not start, so it has no layer.",
+            f"{why} What its job printed is on the Models tab, under Show Job Logs. "
+            "Correct the config file and start again; the other models are running.",
+        )
 
     # Imported here so --help and config errors do not pay for the viewer
     # stack (~16s before this).
@@ -180,6 +205,7 @@ def run_multiple(
     help="Validate YAML configuration without running jobs",
 )
 @click.pass_context
+@plain_failures
 def main(ctx, config_path: str, list_types: bool, validate_only: bool):
     """
     Run multiple model inference jobs from a YAML configuration file.
@@ -272,13 +298,22 @@ def main(ctx, config_path: str, list_types: bool, validate_only: bool):
         click.echo(f"Try '{ctx.command_path} --help' for help.")
         sys.exit(1)
 
-    # Load and validate configuration
+    # Everything that can be checked is, here and below, before any job is
+    # submitted or environment installed: the file, the dataset, each model's
+    # entry and the files it names. What fails says so as the command's last
+    # lines (StartupProblem): no page exists yet to say it on.
+    # Imported here so --help does not pay for the array readers.
+    from cellmap_flow.io.check import DatasetProblem, check_dataset
+
     logger.info(f"Loading configuration from: {config_path}")
     try:
         config = load_config(config_path)
         extra_layers = extra_layer_entries(config)
+        check_dataset(config["data_path"])
+    except DatasetProblem as e:
+        raise StartupProblem(f"The config file's data_path cannot be opened. {e}")
     except ConfigError as e:
-        raise click.ClickException(str(e))
+        raise StartupProblem(str(e))
 
     # Handle optional json_data for normalization/postprocessing
     if "json_data" in config:
@@ -332,7 +367,15 @@ def main(ctx, config_path: str, list_types: bool, validate_only: bool):
                 config["models"], base_dir=os.path.dirname(os.path.abspath(config_path))
             )
         except ConfigError as e:
-            raise click.ClickException(str(e))
+            raise StartupProblem(f"The config file's models cannot be used. {e}")
+        from cellmap_flow.models.registry import missing_files
+
+        for model in session.models_config:
+            for parameter, path in missing_files(model):
+                raise StartupProblem(
+                    f"The config file's model {model.name} names a file that is not there: "
+                    f"{parameter}: {path}\nCheck the path for a typo, and that this account may read it."
+                )
     else:
         session.models_config = []
         logger.info("No models configured — starting dashboard for interactive use")
@@ -366,7 +409,11 @@ def main(ctx, config_path: str, list_types: bool, validate_only: bool):
             resample=session.resample,
         )
     except JobStartError as e:
-        raise click.ClickException(str(e))
+        from cellmap_flow.jobs.launch import SERVER_LOG_DIR
+
+        raise StartupProblem(
+            f"{e}\nWhat each model's job printed is in a file named after the model, in {SERVER_LOG_DIR}."
+        )
 
 
 if __name__ == "__main__":
