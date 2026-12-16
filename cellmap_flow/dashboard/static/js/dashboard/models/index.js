@@ -13,7 +13,7 @@
 // merge of the payloads (submitBody), and a ✕ tells every list.
 import { ApiError, postJSON } from "../../lib/api.js";
 import { announce, MODELS_CHANGED_EVENT } from "../../lib/events.js";
-import { pageData } from "../../lib/page-data.js";
+import { isBrowserMode, pageData } from "../../lib/page-data.js";
 import { poll } from "../../lib/poll.js";
 import * as addModel from "./add-model.js";
 import * as catalog from "./catalog.js";
@@ -72,7 +72,10 @@ export function initModelsTab() {
         : installing.length
           ? `Submitted ${started.join(", ")}: installing the pixi environment ${installing.join(", ")} first ` +
             "(once; several minutes), then starting (see Job Logs)"
-          : `Submitted ${started.join(", ")}: starting (see Job Logs)`);
+          // The browser answers once the models are served, and has no Job Logs.
+          : isBrowserMode()
+            ? `Submitted ${started.join(", ")}: Loaded models, above, says how each is doing`
+            : `Submitted ${started.join(", ")}: starting (see Job Logs)`);
       if (started.length) logs.watchStartingJobs();
       announce(MODELS_CHANGED_EVENT);
     })

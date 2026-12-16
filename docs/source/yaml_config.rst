@@ -17,6 +17,17 @@ run with more logging:
     cellmap_flow yaml --list-types
     cellmap_flow yaml config.yaml --log-level DEBUG
 
+Every run checks what it can before it starts anything: that the file reads
+as YAML and has its fields, that ``data_path`` opens as an image (a folder
+that is not one, such as the ``.zarr`` above the image, is answered with the
+images found inside it), that each model's entry describes a model, and that
+the files a model names (``script_path``, ``checkpoint_path``, ...) are
+there. A run that fails a check ends with what is wrong and what to do as the
+last lines of its output, which is what a Fileglancer app's job shows.
+``--validate-only`` runs the same checks and stops. Once the dashboard is up,
+a model that did not start beside ones that did, or an extra layer that could
+not be opened, is said on the dashboard's page, above its tabs.
+
 YAML Structure
 --------------
 
@@ -984,7 +995,7 @@ Extra Layers
         layer_type: segmentation       # default: image
         disable_meshes: true           # optional; no meshes computed when a segment is picked
 
-A volume that cannot be opened is logged and left out. ``--validate-only`` checks that every entry has a unique ``name`` and a ``path``, and a known ``layer_type``.
+A volume that cannot be opened is left out, and the dashboard's page says so above its tabs. ``--validate-only`` checks that every entry has a unique ``name`` and a ``path``, and a known ``layer_type``.
 
 Behind a Reverse Proxy
 ----------------------

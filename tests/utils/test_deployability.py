@@ -151,6 +151,8 @@ def test_the_viewer_bills_models_to_the_launching_jobs_project(monkeypatch, tmp_
     raw_layers = []
     # The raw layer new_viewer adds (viewer.layers.raw_layer).
     monkeypatch.setattr(layers, "get_raw_layer", lambda path, **kwargs: raw_layers.append(path) or "raw")
+    # tmp_path stands in for a dataset: nothing here opens it.
+    monkeypatch.setattr("cellmap_flow.io.check.check_dataset", lambda path: None)
     monkeypatch.setattr(launch, "install_cleanup_handlers", lambda: True)
     started = []
     monkeypatch.setattr(dashboard, "create_and_run_app", lambda **k: started.append(k))

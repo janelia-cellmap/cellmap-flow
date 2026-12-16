@@ -1,5 +1,5 @@
 name: CellMap Flow
-description: Real-time neural network inference on EM microscopy data.
+description: Run segmentation models on an EM volume and see the result in the viewer as you move around.
 version: "0.3.0"
 
 requirements:
@@ -15,9 +15,9 @@ runnables:
     type: service
     name: Browse a Dataset
     description: >-
-      Open a dataset in Neuroglancer with the CellMap Flow dashboard, then
-      pick models and postprocessing interactively. Start here if you do not
-      already have a configuration file.
+      Open an image volume in the viewer, then pick the models to run on it
+      from the dashboard beside it. Start here unless you have a config file
+      saved from an earlier session.
     # conda_env: cellmap-flow
     command: pixi run cellmap_flow view
     parameters:
@@ -28,6 +28,9 @@ runnables:
         # starting https://, s3:// or gs:// (its apps/command.py
         # _URI_PREFIXES), so a format in front (zarr://, zarr2://) is refused
         # by the form; cellmap-flow finds the format without it.
+        # A folder that is not the image (the .zarr itself, say) stops the
+        # job at once, and its output ends with the images found inside it
+        # (cellmap_flow/io/check.py).
         description: >-
           The image folder inside the dataset: the one that holds s0, s1, ...
           (e.g. /nrs/.../jrc_x.zarr/recon-1/em/fibsem-uint8). Or its address,
@@ -43,11 +46,14 @@ runnables:
   - id: yaml
     type: service
     name: Run From a Config File
+    # The file is always checked before anything starts (the file itself,
+    # the image it names, each model and the files it names), so the form
+    # has no "check only" box: a file with a mistake stops the job at once.
     description: >-
-      Run inference from a YAML configuration that already names the dataset,
-      the models, and any normalization and postprocessing. Use this to
-      reproduce a previous session -- the dashboard's "Export Config" button
-      writes a file in exactly this format.
+      Open a volume with the models and settings listed in a config file.
+      Use it to pick up an earlier session: the dashboard's Export Config
+      button saves such a file. The file is checked first; if something in
+      it is wrong, the job stops and the end of its output says what to fix.
     command: pixi run cellmap_flow yaml
     parameters:
       # CONFIG_PATH is positional, so no flag. Fileglancer emits flagged
@@ -57,8 +63,9 @@ runnables:
         type: file
         exists: true
         description: >-
-          YAML file describing the run: data_path, models, and optionally
-          queue, charge_group, wrap_raw and json_data.
+          The .yaml file saved by the dashboard's Export Config button, or
+          one written by hand: it names the image (data_path) and lists the
+          models to run on it.
         required: true
 
     resources:

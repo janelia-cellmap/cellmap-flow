@@ -26,6 +26,11 @@ __all__ = [
     "WAITING_FOR_RESTART",
     "RESTART_STATUS",
     "NETWORK_PARAMETERS",
+    "FAILURE_CAUSE",
+    "NOTHING_PAINTED",
+    "OUT_OF_GPU_MEMORY",
+    "LOSS_NOT_FINITE",
+    "FAILURE_CAUSES",
     "EPOCH_START_RE",
     "EPOCH_SUMMARY_RE",
     "ITERATION_COMPLETE_RE",
@@ -49,6 +54,21 @@ RESTART_STATUS = "RESTART_STATUS:"
 # model's weights are once its finetune is folded in, so what a published
 # copy of them costs (the Publish panel says it; 4 bytes each in float32).
 NETWORK_PARAMETERS = "NETWORK_PARAMETERS:"
+# Why the job is about to end as failed, when the trainer knows: one of the
+# FAILURE_CAUSES below, printed as the job's last word (session_loop). Only
+# the finetune tab reads it: its Training Status card shows that cause's
+# sentence -- what happened and what to do -- in place of the Python line
+# above it (static/js/dashboard/finetune/failure-causes.js, which has an
+# entry for each cause here). A failure with no cause here prints none, and
+# the card shows its log line as it always has.
+FAILURE_CAUSE = "FAILURE_CAUSE:"
+NOTHING_PAINTED = "nothing_painted"  # the volume has no annotated voxel to train on
+# The GPU's memory ran out and nothing was left to try (recovery.survive_oom
+# had halved the batch to 1 and dropped the teacher), or it ran out before
+# the first epoch.
+OUT_OF_GPU_MEMORY = "out_of_gpu_memory"
+LOSS_NOT_FINITE = "loss_not_finite"  # an epoch's loss was NaN or infinite, in FP32
+FAILURE_CAUSES = (NOTHING_PAINTED, OUT_OF_GPU_MEMORY, LOSS_NOT_FINITE)
 # FINETUNED_MODEL_YAML, the iteration's serving YAML, is defined with the
 # templates that write it and printed just before TRAINING_ITERATION_COMPLETE.
 

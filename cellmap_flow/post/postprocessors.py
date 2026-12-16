@@ -56,6 +56,11 @@ class SigmoidPostprocessor(PostProcessor):
 
     browser = True
 
+    display_name = "Scores to 0–1"
+    description = (
+        "Squeezes the model's raw scores into the range 0 to 1 (a sigmoid)."
+    )
+
     def _process(self, data):
         return 1.0 / (1.0 + np.exp(-data.astype(np.float32)))
 
@@ -66,6 +71,16 @@ class SigmoidPostprocessor(PostProcessor):
 
 class DefaultPostprocessor(PostProcessor):
     browser = True
+    display_name = "Scale to 0–255"
+    description = (
+        "Clips to a range, then adds and multiplies to give whole numbers from 0 to 255: as it is set, −1 to 1 becomes 0 to 255."
+    )
+    param_labels = {
+        "clip_min": "Lowest value kept",
+        "clip_max": "Highest value kept",
+        "bias": "Then add",
+        "multiplier": "Then multiply by",
+    }
 
     def __init__(
         self,
@@ -95,6 +110,13 @@ class DefaultPostprocessor(PostProcessor):
 
 class ThresholdPostprocessor(PostProcessor):
     browser = True
+    display_name = "Threshold"
+    description = (
+        "Makes a mask: 1 where the value is above the cut-off, 0 everywhere else."
+    )
+    param_labels = {
+        "threshold": "Cut-off",
+    }
 
     def __init__(self, threshold: float = 0.5):
         self.threshold = float(threshold)
@@ -185,6 +207,14 @@ class ArgmaxPostprocessor(PostProcessor):
     """
 
     browser = True
+    display_name = "Pick the strongest channel"
+    description = (
+        "For a model with one channel per class: gives each voxel the number of its highest-scoring channel."
+    )
+    param_labels = {
+        "threshold": "Cut-off: a voxel whose best score is below it is background (None for no cut-off)",
+        "ids": "Number for each channel, in order, e.g. 50,51,37 (None for 1, 2, 3, …)",
+    }
 
     def __init__(self, threshold: float | None = None, ids: str | list[int] | None = None):
         # The dashboard's form shows no threshold as "None", and an emptied
@@ -274,6 +304,14 @@ class FillHolesPostprocessor(PostProcessor):
     within the chunk and stays unfilled.
     """
 
+    display_name = "Threshold and fill holes"
+    description = (
+        "Makes a mask of everything above the cut-off, then fills the holes that an object fully encloses."
+    )
+    param_labels = {
+        "threshold": "Cut-off",
+    }
+
     def __init__(self, threshold: float = 0.0):
         self.threshold = float(threshold)
 
@@ -314,6 +352,16 @@ class LabelPostprocessor(PostProcessor):
     """
 
     browser = True
+    display_name = "Separate objects"
+    description = (
+        "Gives each connected blob of a mask its own number, so each shows in its own colour."
+    )
+    param_labels = {
+        "channel": "Channel (0 is the first)",
+        "connectivity": "Voxels are connected by: 1 faces, 2 faces and edges, 3 corners too",
+        "min_size": "Smallest object kept, in voxels",
+        "per_slice": "Each z slice on its own, in 2D (True or False)",
+    }
 
     def __init__(self, channel: int = 0, connectivity: int = 1, min_size: int = 0, per_slice: bool = False):
         self.channel = int(channel)
@@ -343,6 +391,13 @@ class LabelPostprocessor(PostProcessor):
 
 class MortonSegmentationRelabeling(PostProcessor):
     browser = True
+    display_name = "Unique numbers across blocks"
+    description = (
+        "Shifts the object numbers of each block the image is computed in, so objects in different blocks never share a number."
+    )
+    param_labels = {
+        "channel": "Channel (0 is the first)",
+    }
 
     def __init__(self, channel: int = 0):
         use_exact = "True"
@@ -388,6 +443,14 @@ class AffinityPostprocessor(PostProcessor):
     """
 
     browser = True
+    display_name = "Objects from affinities"
+    description = (
+        "For a model that predicts whether neighbouring voxels belong together (affinities): groups the voxels into separate objects."
+    )
+    param_labels = {
+        "bias": "Affinity above which neighbours join",
+        "neighborhood": "Offset each channel compares, as the model was trained",
+    }
     # mwatershed keeps Python's lock: four 128-voxel chunks took 17 s on four
     # threads, 4.3 s each as one alone does.
     separate_process = True
@@ -458,6 +521,14 @@ class AffinityPostprocessor(PostProcessor):
 
 class SimpleBlockwiseMerger(PostProcessor):
     browser = True
+    display_name = "Join objects across blocks"
+    description = (
+        "Joins objects that touch across the borders of the blocks the image is computed in, so an object keeps one colour."
+    )
+    param_labels = {
+        "channel": "Channel (0 is the first)",
+        "face_erosion_iterations": "Shrink objects at a block's border by this many voxels before matching",
+    }
 
     # NOTE: Need to be careful since this can be called in parallel and some things may change size during loops etc.
     def __init__(
@@ -620,6 +691,18 @@ class CellposeMasksPostprocessor(PostProcessor):
     # no sooner than the rest.
     uses_device = True
 
+    display_name = "Cellpose objects"
+    description = (
+        "Turns a Cellpose model's flows into separate objects; the model must run with Output: Flows + probability."
+    )
+    param_labels = {
+        "flow_threshold": "Flow error above which an object is dropped (0 keeps all)",
+        "cellprob_threshold": "Cell probability cut-off, as Cellpose counts it (0 is 50%)",
+        "min_size": "Smallest object kept, in voxels",
+        "stitch_threshold": "Overlap that joins objects in neighbouring slices (0 is off)",
+        "niter": "Flow-following steps",
+    }
+
     def __init__(self, flow_threshold: float = 0.4, cellprob_threshold: float = 0.0, min_size: int = 15,
                  stitch_threshold: float = 0.0, niter: int = 200):
         self.flow_threshold = float(flow_threshold)
@@ -699,6 +782,13 @@ class CellposeMasksPostprocessor(PostProcessor):
 
 class ChannelSelection(PostProcessor):
     browser = True
+    display_name = "Keep channels"
+    description = (
+        "Keeps only the channels you list of the model's output, in that order."
+    )
+    param_labels = {
+        "channels": "Channels to keep, e.g. 0,2 (0 is the first)",
+    }
 
     def __init__(self, channels: str = "0"):
         # "0,2" from the dashboard form; YAML may also give 2 or [0, 2].
@@ -719,6 +809,13 @@ class ChannelSelection(PostProcessor):
 
 class LambdaPostprocessor(PostProcessor):
     browser = True
+    display_name = "Formula"
+    description = (
+        "Applies a formula you type to every voxel of the model's output, with x for the output: x*255 turns 0–1 into 0–255."
+    )
+    param_labels = {
+        "expression": "Formula (x is the model's output)",
+    }
 
     def __init__(self, expression: str):
         self.expression = expression

@@ -106,6 +106,8 @@ def test_infer_takes_env(manifest, monkeypatch, tmp_path):
     monkeypatch.setattr(jobs_launch, "start_hosts", lambda command, *a, **k: commands.append(command))
     monkeypatch.setattr(startup, "generate_neuroglancer_url", lambda path, wrap_raw=True: None)
     monkeypatch.setattr(LauncherSettings, "save", lambda self: None)
+    # tmp_path stands in for a dataset: nothing here opens it.
+    monkeypatch.setattr("cellmap_flow.io.check.check_dataset", lambda path: None)
     result = CliRunner().invoke(cli, ["infer", "script", "-s", "/s.py", "-d", str(tmp_path), "--env", "cellpose4"])
     assert result.exit_code == 0, result.output
     (argv,) = [shlex.split(c) for c in commands]
