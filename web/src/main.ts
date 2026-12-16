@@ -35,7 +35,7 @@ import { createInference } from "./infer";
 import { askToKeepStorage } from "./kept";
 import { installKeptUi } from "./kept/panel";
 import { chainFromHash, linkedHash, type LinkedModels, linkNotes, paintVolumesIn, parseLink, resolveLinkedModels, withoutLink } from "./link";
-import { installLocalFolderUi, restoreLocalFolder } from "./local-folder";
+import { folderNameOf, installLocalFolderUi, localKeyOf, restoreLocalFolder } from "./local-folder";
 import { installOpenFileUi } from "./model-file";
 import { createCatalog } from "./models";
 import { installApiDownloads, installApiRebase } from "./rebase";
@@ -88,9 +88,13 @@ async function boot() {
   const linked = link.datasetUrl ?? datasetUrlFromPage();
   if (linked && linked !== session.state.datasetUrl) await session.update({ datasetUrl: linked });
   // The connect panel says which volume it is opening (index.html's
-  // #viewerOpening, shown while the viewer is pending).
+  // #viewerOpening, shown while the viewer is pending): its address, or for
+  // a folder on this computer its name, not the page's own URL for it.
   const opening = document.getElementById("viewerOpening");
-  if (opening && session.state.datasetUrl) opening.textContent = `Opening ${session.state.datasetUrl}…`;
+  if (opening && session.state.datasetUrl) {
+    const localKey = localKeyOf(session.state.datasetUrl);
+    opening.textContent = localKey ? `Opening ${folderNameOf(localKey)} from this computer…` : `Opening ${session.state.datasetUrl}…`;
+  }
   const events = new EventTarget();
   const viewer = createViewer({ session, log });
   const infer = await createInference({ session, log });
