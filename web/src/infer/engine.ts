@@ -40,7 +40,7 @@ import { Engine } from "../../chunkmirage/web/engine/src/engine";
 import { Onnx, type OnnxModel } from "../../chunkmirage/web/engine/src/onnx";
 import type { Stage } from "../../chunkmirage/web/engine/src/stages";
 import type { ViewInfo } from "../../chunkmirage/web/engine/src/types";
-import type { Chain, DatasetInfo, GpuLimits, Inference, InferenceStats, ModelEntry, OutputActivation, RegionPlan, RegionStore, RegionWrite, RegionWritten, ServedModel, SessionStore } from "../contracts";
+import type { Chain, DatasetInfo, GpuLimits, Inference, InferenceStats, ModelEntry, ModelRun, OutputActivation, RegionPlan, RegionStore, RegionWrite, RegionWritten, ServedModel, SessionStore } from "../contracts";
 import { servingName, viewModelName, viewName } from "../shared/args";
 import { modelInfo, networkActivation } from "../shared/model-info";
 import { type RawChannels, rawChannels } from "./channels";
@@ -107,6 +107,12 @@ export class InferenceEngine implements Inference {
   private announcedFirst = false;
   private totalMs = 0;
   private lastFailure: string | null = null;
+  /** The engine's failure last looked at (engineChanged): it makes a new
+   * object for each chunk that fails. */
+  private seenFailure: { view: string; message: string } | null = null;
+  /** How each served model's passes are going, by ModelEntry.id (modelRun):
+   * kept from its first pass until none of its views is shown. */
+  private runs = new Map<string, Omit<ModelRun, "provider">>();
 
   /** `session` is the dashboard's session store: the engine keeps nothing in
    * it (what is served is re-served by the backend after a reload, through
@@ -272,7 +278,7 @@ export class InferenceEngine implements Inference {
       modelStage({
         key: modelKey, geometry, rawShape: [...sourceRaw.shape], inputVoxelSize: [...sourceRaw.voxel], normalizers: chain.input_norm,
         channels: info.output_channels, hasChannel: info.has_channel,
-        run: (data, dims) => this.run(model, data, dims),
+        run: (data, dims) => this.run(entry.id, model, data, dims),
       }),
       postprocessStage({
         key: postprocessStageKey(modelKey, chain), geometry, steps: chain.postprocess, postprocessors,
@@ -320,6 +326,7 @@ export class InferenceEngine implements Inference {
         unserve();
         if (!wasParked) await this.runner.release(model.key);
         this.dropParked(model.key);
+        if (!this.servedList.some((s) => s.entry.id === entry.id)) this.runs.delete(entry.id);
       },
     };
     this.servedList.push(served);
@@ -490,16 +497,23 @@ export class InferenceEngine implements Inference {
   }
 
   /** The forward pass for the model stage: the runner's, with the stats
-   * kept here (blocks, the pass's time, the provider). */
-  private async run(model: OnnxModel, data: Float32Array, dims: number[]): Promise<ModelOutput> {
+   * kept here (blocks, the pass's time, the provider) and how the passes of
+   * the model `id` are going (modelRun). The first pass of a model includes
+   * its bytes read and its session built; one that fails there, or in the
+   * pass, is that model's error until a pass of it succeeds. */
+  private async run(id: string, model: OnnxModel, data: Float32Array, dims: number[]): Promise<ModelOutput> {
     if (!this.announcedFirst) {
       this.announcedFirst = true;
       this.opts.log("first inference: compiling GPU kernels, the first block takes a few seconds");
     }
+    const mine = this.runOf(id);
+    mine.inflight++;
     this.stats.inflight++;
     this.notify();
     try {
       const out = await this.runner.run(model, data, dims);
+      mine.blocks++;
+      mine.error = null;
       this.stats.blocks++;
       this.stats.lastMs = out.ms;
       this.totalMs += out.ms;
@@ -509,10 +523,32 @@ export class InferenceEngine implements Inference {
         this.setStatus(`running · ${this.stats.blocks} block(s) done · last ${Math.round(out.ms)} ms`);
       }
       return out;
+    } catch (e) {
+      mine.error = e instanceof Error ? e.message : String(e);
+      throw e;
     } finally {
+      mine.inflight--;
       this.stats.inflight--;
       this.notify();
     }
+  }
+
+  /** The record of model `id`'s passes, started when first asked for. */
+  private runOf(id: string): Omit<ModelRun, "provider"> {
+    let run = this.runs.get(id);
+    if (!run) this.runs.set(id, run = { inflight: 0, blocks: 0, error: null });
+    return run;
+  }
+
+  /** How the passes of model `id` are going (contracts.ts ModelRun). Where
+   * they run is the runner's word once it has built a session; before that,
+   * a page the browser offers no WebGPU (navigator.gpu: not there on a page
+   * that is neither at localhost nor on https, nor in a browser without
+   * WebGPU) can only get the CPU, which is said at once rather than after
+   * the first, slow, block. */
+  modelRun(id: string): ModelRun {
+    const noWebGpu = typeof navigator === "undefined" || !navigator.gpu;
+    return { ...(this.runs.get(id) ?? { inflight: 0, blocks: 0, error: null }), provider: this.runner.provider ?? (noWebGpu ? "wasm" : null) };
   }
 
   // ------------------------------------------------------------- the device
@@ -549,9 +585,18 @@ export class InferenceEngine implements Inference {
     for (const listener of this.listeners) listener(this.stats);
   }
 
-  /** The Engine's onChange: its counts moved, and maybe a chunk failed. */
+  /** The Engine's onChange: its counts moved, and maybe a chunk failed. A
+   * chunk that failed is its model's error (modelRun) whatever stage it
+   * failed in (the raw volume's read, a postprocessing step), not only the
+   * forward pass. */
   private engineChanged() {
     const failure = this.engine?.failure;
+    if (failure && failure !== this.seenFailure) {
+      this.seenFailure = failure;
+      const view = failure.view.endsWith(OUTPUT_SUFFIX) ? failure.view.slice(0, -OUTPUT_SUFFIX.length) : failure.view;
+      const served = this.servedList.find((s) => s.view === view) ?? [...this.parked.values()].find((p) => p.served.view === view)?.served;
+      if (served) this.runOf(served.entry.id).error = failure.message;
+    }
     if (failure && failure.message !== this.lastFailure) {
       this.lastFailure = failure.message;
       this.opts.log(`a chunk of ${viewModelName(failure.view)} failed: ${failure.message}`);
