@@ -19,6 +19,7 @@ import { modelVoxelSizes, parseVoxelSize, withRunVoxelSize } from "../../infer/g
 import { withoutChannelPick } from "../../infer/norms";
 import { listedInTab } from "../../kept";
 import { catalogGroup, HF_REPO, isFinetuned, listFacts } from "../../models";
+import { pageGpu, type ServedStatus, servedStatus, STARTING_NOTE } from "../model-status";
 import type { Router } from "../router";
 import { badRequest, json, message, objectBody, unavailable } from "../router";
 import { declaredInputNorm, serveModels, setDeclaredInputNorm, setStartPostprocess, stepNames, unserveModel } from "../serving";
@@ -126,7 +127,9 @@ function runVoxelSizes(value: unknown, refs: readonly string[]): { sizes: Record
  * what it is (the Hugging Face list's folder, or the base it was finetuned
  * from), whether it is served yet ("starting" while the session's restore
  * serves it after a reload, "waiting" while no dataset is open to serve it
- * on, as after a link with no dataset), and the Hugging Face row that ticks it (the
+ * on, as after a link with no dataset; once served, how its passes are
+ * going, which the server's list leaves to Job Logs: model-status.ts), a
+ * line saying the same in full, and the Hugging Face row that ticks it (the
  * list's value, the entry's id), which the tab unticks on a remove. Every
  * model can be removed: nothing runs outside the page, and a finetuned one
  * stays kept. */
@@ -134,7 +137,7 @@ export interface LoadedModel {
   name: string;
   source: "huggingface" | "finetuned";
   detail: string | null;
-  status: "running" | "starting" | "waiting";
+  status: ServedStatus | "starting" | "waiting";
   removable: true;
   note: string | null;
   hf_id: string;
@@ -153,16 +156,23 @@ export async function loadedModels(ctx: AppContext): Promise<LoadedModel[]> {
       // Without its record a finetuned model is listed without its base.
     }
   }
+  const page = pageGpu();
   return ctx.session.state.models.map((m) => {
     const finetuned = isFinetuned(m);
     const base = finetuned ? records.find((r) => r.id === m.id)?.base.name : undefined;
+    // How it is doing, in the tag and the line under its name; "waiting"
+    // has its own words in the list (needs a volume).
+    const said = served.some((s) => s.entry.id === m.id)
+      ? servedStatus(ctx.infer.modelRun(m.id), page)
+      : ctx.session.state.datasetUrl ? { status: "starting" as const, note: STARTING_NOTE } : { status: "waiting" as const, note: null };
+    const kept = finetuned ? "Kept in this browser: ✕ stops serving it; tick it under Hugging Face and Submit to serve it again." : null;
     return {
       name: m.name,
       source: finetuned ? "finetuned" : "huggingface",
       detail: finetuned ? (base ? `from ${base}` : null) : m.folder,
-      status: served.some((s) => s.entry.id === m.id) ? "running" : ctx.session.state.datasetUrl ? "starting" : "waiting",
+      status: said.status,
       removable: true,
-      note: finetuned ? "Kept in this browser: ✕ stops serving it; tick it under Hugging Face and Submit to serve it again." : null,
+      note: [said.note, kept].filter(Boolean).join(" ") || null,
       hf_id: m.id,
       zoo_id: null,
       cellpose: null,
