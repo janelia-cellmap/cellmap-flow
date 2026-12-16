@@ -21,7 +21,8 @@ from cellmap_flow.jobs import lsf, settings
 @pytest.mark.parametrize("yaml_text, message", [
     pytest.param("charge_group: g\nmodels: {}\n", "data_path", id="no-data-path"),
     pytest.param("data_path: /d.zarr\ncharge_group: g\nmodels: 3\n", "dict or list", id="models-neither-dict-nor-list"),
-    pytest.param("- just\n- a list\n", "mapping", id="not-a-mapping"),
+    pytest.param("- just\n- a list\n", "c.yaml", id="not-a-mapping"),
+    pytest.param("data_path: [unclosed\n", "c.yaml", id="not-yaml"),
     pytest.param("data_path: /d.zarr\n", "charge_group", id="no-charge-group-and-none-saved"),
     # "false" is a string, and would turn it on.
     pytest.param('data_path: /d.zarr\ncharge_group: g\nresample: "false"\n', "true or false", id="resample-not-a-bool"),

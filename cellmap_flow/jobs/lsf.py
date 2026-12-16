@@ -362,6 +362,18 @@ def available() -> bool:
         return False
 
 
+def own_charge_group() -> Optional[str]:
+    """The charge group this process's own job is billed to, when it runs in
+    an LSF job that names one (LSF's ``LSB_PROJECT_NAME``), else None.
+
+    Fileglancer runs the dashboard as a job, and what the dashboard then
+    starts should be billed where that job is. LSF calls a job submitted
+    with no project "default", which names nobody: None then too.
+    """
+    project = (os.environ.get("LSB_PROJECT_NAME") or "").strip()
+    return project if project and project != "default" else None
+
+
 def walltime_arg(walltime) -> List[str]:
     """``["-W", value]`` for bsub, or ``[]`` when there is nothing to set.
 
