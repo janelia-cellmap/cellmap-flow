@@ -579,13 +579,28 @@ def _dimensions(array):
     )
 
 
+def _is_slice_chunked(array):
+    """True when ``array`` is a multi-slice 3D volume stored one z-slice per
+    chunk (e.g. chunks=[1, Y, X]). Serving such a volume with LocalVolume's
+    default 3D isotropic chunks reads 64+ z-slice files per tile and averages
+    across z when zooming out."""
+    spatial = array.spatial
+    if len(spatial) != 3:
+        return False
+    chunks = array.meta.chunk_shape
+    z, y, x = spatial
+    return array.shape[z] > 1 and chunks[z] == 1 and chunks[y] > 1 and chunks[x] > 1
+
+
 def _local_volume(array, normalize):
     """``array`` as a LocalVolume indexed from 0, through the input chain
     unless ``normalize`` is off (LazyNormalization); _corner_transform places it."""
+    kwargs = {"downsampling": "2d"} if _is_slice_chunked(array) else {}
     return neuroglancer.LocalVolume(
         data=LazyNormalization(array, normalize),
         dimensions=_dimensions(array),
         voxel_offset=[0] * len(array.spatial),
+        **kwargs,
     )
 
 
@@ -637,11 +652,12 @@ class ScalePyramid(neuroglancer.LocalVolume):
     downsamplings of the volume it sees (a ``scale_key`` such as "2,2,2").
     Each level is kept under its downsampling factor, its voxel size over the
     finest's per axis ((1, 1, 1) for the finest). A request is served by the
-    level at or below it on every axis that leaves the smallest factor on
-    any one axis (in a pyramid whose levels are each coarser than the last on
-    every axis, the coarsest such level), and that level's LocalVolume
-    downsamples the rest of the way, up to its own limit; neuroglancer is
-    told to ask no further (``_max_downsampling``).
+    level at or below it on every axis that leaves the smallest remaining
+    downsampling volume (breaking ties by the smallest factor on any one
+    axis; in a pyramid whose levels are each coarser than the last on every
+    axis, the coarsest such level), and that level's LocalVolume downsamples
+    the rest of the way, up to its own limit; neuroglancer is told to ask no
+    further (``_max_downsampling``).
 
     A level that is not a power-of-two multiple of the finest on every axis
     (1.5×, 3×) could never answer a request exactly, so it is left out, as is
@@ -719,7 +735,23 @@ class ScalePyramid(neuroglancer.LocalVolume):
         LocalVolume downsamples (64 by default, 4x4x4), so that zooming out
         past the coarsest level works as it does for one array; a one-level
         pyramid gets exactly that 64. None, no limit, when the LocalVolume
-        has none."""
+        has none.
+
+        When ``downsamplingLayout`` is ``"2d"``, neuroglancer applies the
+        same limit to all three orthogonal slice planes (XY, XZ, YZ), each
+        of which keeps one axis at factor 1; cap to the worst-case plane so
+        planes without coarse levels cannot ask for a factor exceeding their
+        serving level's own limit."""
+        reference = self.volume_layers[(1,) * self.dims]
+        if reference.downsampling_layout == "2d" and self.dims == 3:
+            plane_limits = []
+            for fixed_axis in range(self.dims):
+                usable = [f for f in self.volume_layers if f[fixed_axis] == 1]
+                coarsest = max(usable, key=np.prod)
+                own = self.volume_layers[coarsest].max_downsampling
+                plane_limits.append(None if math.isinf(own) else int(np.prod(coarsest)) * int(own))
+            finite = [lim for lim in plane_limits if lim is not None]
+            return min(finite) if finite else None
         coarsest = max(self.volume_layers, key=np.prod)
         own = self.volume_layers[coarsest].max_downsampling
         return None if math.isinf(own) else int(np.prod(coarsest)) * int(own)
@@ -730,14 +762,17 @@ class ScalePyramid(neuroglancer.LocalVolume):
 
         scale = tuple(int(s) for s in scale_key.split(","))
         closest_scale = None
-        min_diff = np.inf
+        min_diff = None
         for volume_scales in self.volume_layers.keys():
             scale_diff = np.array(scale) // np.array(volume_scales)
             if any(scale_diff < 1):
                 continue
-            scale_diff = scale_diff.max()
-            if scale_diff < min_diff:
-                min_diff = scale_diff
+            # Pick the level leaving the smallest downsampling volume (what
+            # LocalVolume checks against max_downsampling), breaking ties by
+            # the smallest factor on any single axis.
+            score = (int(np.prod(scale_diff)), int(scale_diff.max()))
+            if min_diff is None or score < min_diff:
+                min_diff = score
                 closest_scale = volume_scales
 
         assert closest_scale is not None

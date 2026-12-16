@@ -153,3 +153,52 @@ def test_a_pyramid_at_a_url_is_shown_as_it_is_from_disk(ome_pyramid, at_url, sch
 
     assert shown(at_url(scheme, path)) == shown(path)
 
+
+def _xy_pyramid(downsampling="3d"):
+    import neuroglancer
+
+    def make(shape, scales):
+        dims = neuroglancer.CoordinateSpace(names=["z", "y", "x"], units="nm", scales=list(scales))
+        return neuroglancer.LocalVolume(
+            data=np.zeros(shape, np.uint8), dimensions=dims, downsampling=downsampling
+        )
+
+    return ScalePyramid([
+        make((32, 64, 64), (1, 1, 1)),
+        make((32, 16, 16), (1, 4, 4)),
+        make((32, 4, 4), (1, 16, 16)),
+    ])
+
+
+def test_xy_only_pyramid_serves_coarsest_level_within_limit():
+    start, end = np.array([0, 0, 0]), np.array([1, 1, 1])
+    pyramid = _xy_pyramid("3d")
+    assert pyramid.info()["maxDownsampling"] == 16 * 16 * 64
+    for scale_key in ("8,8,8", "16,16,16", "32,32,16"):
+        data, _ = pyramid.get_encoded_subvolume("raw", start, end, scale_key=scale_key)
+        assert len(data) == 1
+
+    pyramid_2d = _xy_pyramid("2d")
+    # XZ and YZ planes have no levels coarser than s0, so the shared 2D cap is s0's own 64.
+    assert pyramid_2d.info()["maxDownsampling"] == 64
+    for scale_key in ("1,8,8", "8,1,8", "8,8,1"):
+        data, _ = pyramid_2d.get_encoded_subvolume("raw", start, end, scale_key=scale_key)
+        assert len(data) == 1
+
+
+def test_slice_chunked_volume_uses_2d_flat_layout(tmp_path):
+    import zarr
+
+    z2d = tmp_path / "slices.zarr"
+    zarr.open(z2d, mode="w", shape=(8, 16, 16), chunks=(1, 16, 16), dtype=np.uint8)
+    info_2d = get_raw_layer(str(z2d), normalize=False).source[0].url.info()
+    assert info_2d["downsamplingLayout"] == "2d"
+    assert info_2d["chunkLayout"] == "flat"
+
+    z3d = tmp_path / "cubes.zarr"
+    zarr.open(z3d, mode="w", shape=(8, 16, 16), chunks=(4, 16, 16), dtype=np.uint8)
+    info_3d = get_raw_layer(str(z3d), normalize=False).source[0].url.info()
+    assert info_3d["downsamplingLayout"] == "3d"
+    assert info_3d["chunkLayout"] == "isotropic"
+
+
