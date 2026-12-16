@@ -321,15 +321,17 @@ class Finetuner:
         """
         self.strategy.train_mode(self.model)
 
-    def _diverged(self, final_loss, epochs, start_time) -> Dict[str, Any]:
+    def _diverged(self, final_loss, epochs, start_time, cause) -> Dict[str, Any]:
         """The stats of a run that cannot go on, announced to the job manager.
 
         Every diverged return says so: the job manager watches for this
         marker, and without it this path looked like training that simply
-        went quiet.
+        went quiet. ``cause`` is why, one of markers.FAILURE_CAUSES, for the
+        job to print if it ends on this (session_loop).
         """
         markers.emit(markers.TRAINING_DIVERGED)
         return {
+            'cause': cause,
             'final_loss': final_loss,
             'best_loss': self.best_loss,
             'total_epochs': epochs,
@@ -414,7 +416,7 @@ class Finetuner:
                     break
                 except torch.cuda.OutOfMemoryError:
                     if not survive_oom(self, epoch):
-                        return self._diverged(float('nan'), epoch, start_time)
+                        return self._diverged(float('nan'), epoch, start_time, markers.OUT_OF_GPU_MEMORY)
 
             # Handle NaN/Inf loss
             if not math.isfinite(epoch_loss):
@@ -430,7 +432,7 @@ class Finetuner:
                     return self.train()
 
                 log(f"ERROR: Loss is {epoch_loss} at epoch {epoch+1}. Stopping training.")
-                return self._diverged(epoch_loss, epoch + 1, start_time)
+                return self._diverged(epoch_loss, epoch + 1, start_time, markers.LOSS_NOT_FINITE)
 
             # Rank epochs by the supervised term, not the combined loss.
             #

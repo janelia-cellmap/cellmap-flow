@@ -8,6 +8,7 @@ from cellmap_flow.post.postprocessors import get_postprocessors_list
 from cellmap_flow.dashboard.requests import SetData, parse
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.jobs.lsf import available as bsub_available
+from cellmap_flow.jobs.site import current_site
 from cellmap_flow.viewer.bootstrap import new_viewer, viewer_url
 
 logger = logging.getLogger(__name__)
@@ -58,10 +59,25 @@ def chain_items(available, configured):
     ticked rows in display order, so rendering the configured chain in
     registry order instead would reorder it on the next submit.
 
+    Each row also carries what the tab shows for its step, from the registry
+    entry (input_normalize.op_listing): ``display_name``, ``description`` and
+    ``param_labels``. ``name`` stays the class name, the value the row's
+    checkbox holds and Apply sends. A configured step the registry does not
+    list is shown by that name, with no description.
+
     ``available`` is get_input_normalizers() / get_postprocessors_list();
     ``configured`` is the live chain (the session's input_norms / postprocess).
     """
     defaults = {op["name"]: op.get("params", {}) for op in available}
+    shown = {
+        op["name"]: {key: op[key] for key in ("display_name", "description", "param_labels") if key in op}
+        for op in available
+    }
+
+    def row(name, checked, params):
+        return {"display_name": name, "description": "", "param_labels": {}, **shown.get(name, {}),
+                "name": name, "checked": checked, "params": params}
+
     items = []
     configured_names = set()
     for step in configured or []:
@@ -79,11 +95,11 @@ def chain_items(available, configured):
         else:
             params = {k: v for k, v in step_dict.items() if k != "name"}
         params = {k: _form_value(v) for k, v in params.items()}
-        items.append({"name": name, "checked": True, "params": params})
+        items.append(row(name, True, params))
     for op in available:
         if op["name"] not in configured_names:
             params = {k: _form_value(v) for k, v in op.get("params", {}).items()}
-            items.append({"name": op["name"], "checked": False, "params": params})
+            items.append(row(op["name"], False, params))
     return items
 
 
@@ -181,6 +197,13 @@ def index():
         # without saving, so it is not shown there at all.
         ask_server_config=not session.server_config_cached and on_cluster,
         on_cluster=on_cluster,
+        # The tab the page opens on (_dashboard.html): Models while no model
+        # is running or starting, since picking one is the first thing to do;
+        # Processing once there is one, as from `cellmap_flow yaml`.
+        open_on_models=not loaded,
+        # What a blank Time Limit means, said next to the field
+        # (_models_tab.html): jobs.launch falls back to it.
+        default_time_limit=current_site().default_walltime,
     )
 
 

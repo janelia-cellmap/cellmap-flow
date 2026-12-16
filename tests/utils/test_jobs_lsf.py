@@ -59,7 +59,7 @@ def test_a_submissions_job_id(fake_lsf, tmp_path, bsub, bjobs, expected):
     [
         # The timeout is wall clock, bjobs calls of 10 s included (it counted
         # half-second sleeps: twenty minutes for a "60 s" wait).
-        ("PEND", [NOT_STARTED], 60, dict(host=None, bjobs_seconds=10, within=80, warnings=2)),
+        ("PEND", [NOT_STARTED], 60, dict(host=None, bjobs_seconds=10, within=80, waiting_lines=1)),
         # An error line in the output is said, and only that line.
         ("RUN", [(0, "loading\nRuntimeError: CUDA error: out of memory\n", "")], 30, dict(host=None, errors=1)),
         # A transient bpeek failure is not the job ending.
@@ -78,15 +78,15 @@ def test_waiting_for_a_servers_address(fake_lsf, tmp_path, caplog, stat, bpeek, 
     log = tmp_path / "m_1.log"
     log.write_text("Traceback (most recent call last):\nValueError: bad checkpoint\n")
 
-    with caplog.at_level(logging.WARNING, logger=jobs_lsf.logger.name):
+    with caplog.at_level(logging.INFO, logger=jobs_lsf.logger.name):
         job = LSFJob("1", log_file=log if stat == "EXIT" else None)
         assert job.wait_for_host(timeout=timeout) == expected["host"]
 
     records = [r for r in caplog.records if r.name == jobs_lsf.logger.name]
     if "within" in expected:
         assert fake_lsf.now - fake_lsf.start < expected["within"]
-    if "warnings" in expected:
-        assert len([r for r in records if r.levelno == logging.WARNING]) == expected["warnings"]
+    if "waiting_lines" in expected:
+        assert len([r for r in records if r.levelno == logging.INFO]) == expected["waiting_lines"]
     errors = [r.getMessage() for r in records if r.levelno == logging.ERROR]
     if "errors" in expected:
         assert len(errors) == expected["errors"] and not any("loading" in e for e in errors), "that line only"

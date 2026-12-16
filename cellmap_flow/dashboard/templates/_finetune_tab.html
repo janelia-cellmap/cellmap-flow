@@ -1002,6 +1002,15 @@
       <p class="mb-1 text-muted small" id="jobPace" hidden></p>
       {# Why a job failed: the line of its log that says so (job-card.js). #}
       <p class="mb-1 text-danger" id="jobFailure" hidden></p>
+      {# After training: how much of the paint the model got right before
+         and how much it does now, by the score the ranking gives a model
+         (paint-score.js), and what that does not say. #}
+      <p class="mb-1" id="jobPaintScore" hidden></p>
+      <p class="mb-1 text-muted small" id="jobPaintScoreNote" hidden>
+        This is the same paint the model just learned from, so it tells you whether training
+        took hold, not whether the model is right elsewhere. Look at its layer away from your
+        paint to judge that.
+      </p>
     </div>
 
     <!-- Progress bar -->

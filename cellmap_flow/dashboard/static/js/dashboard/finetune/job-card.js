@@ -2,7 +2,10 @@
 // model's inference server; and the state of its Restart and Stop Early
 // buttons. What the card shows comes from three places: a job just
 // submitted, the job's status (polled, or its entry in the job list after a
-// reload), and the lines of its log.
+// reload), and the lines of its log; and, once its model is served, the
+// before and after of the model on the paint (paint-score.js), which
+// job-monitor.js asks for.
+import { ENDED_WHILE_SERVING, failureCause } from "./failure-causes.js";
 import { EPOCH_LOSS } from "./loss-plot.js";
 
 // The status badge's color, by the job manager's JobStatus. SUBMITTED is the
@@ -211,11 +214,43 @@ export function createJobCard(lossPlot, picked) {
   // says so, shown while the status is FAILED. The log is under the card,
   // but a failure should not need looking for. Kept until a new run begins:
   // the line arrives while the job is still RUNNING, polls before FAILED.
+  //
+  // A line whose cause is known (failure-causes.js) is shown as that
+  // cause's sentence -- what happened and what to do -- with the line itself
+  // as the tooltip; any other line is shown as it is.
+  //
+  // `served` is the line in which the job's server gave its address. With
+  // no problem since, that is why the job ended: while serving (most often
+  // at its time limit). It outlives a restart, as the server does, where
+  // `problem` is the run's own.
   const failure = $("jobFailure");
   let problem = "";
+  let served = "";
   function showFailure() {
-    failure.hidden = shownStatus !== "FAILED" || !problem;
-    failure.textContent = problem;
+    const line = problem || served;
+    const known = failureCause(line);
+    failure.hidden = shownStatus !== "FAILED" || !line;
+    failure.textContent = known ? known.sentence : line;
+    failure.title = known ? line : "";
+  }
+
+  // After training, how much of the paint the model found before and how
+  // much it finds now (paint-score.js's answer): { pending } while it is
+  // scored, { text, worse } the line, in the warning colour when a share
+  // went down, with the note under it of what the line does not say; or
+  // { reason }, why there is none. null for no line: a new run, which has
+  // no model yet, and a job that failed or was cancelled, which shows none
+  // even if a score arrives after.
+  const paintScore = $("jobPaintScore");
+  const paintScoreNote = $("jobPaintScoreNote");
+  const NO_LINE = ["FAILED", "CANCELLED"];
+  function showPaintScore(result) {
+    const shown = NO_LINE.includes(shownStatus) ? null : result;
+    const line = shown && shown.text;
+    paintScore.hidden = !shown;
+    paintScore.textContent = !shown ? "" : shown.pending ? "Scoring it on your paint, before and after training..." : line || shown.reason;
+    paintScore.className = `mb-1 ${line ? (shown.worse ? "text-warning" : "") : "text-muted small"}`;
+    paintScoreNote.hidden = !line;
   }
 
   function showStatus(status) {
@@ -228,6 +263,7 @@ export function createJobCard(lossPlot, picked) {
     const over = TERMINAL.includes(status);
     cancelBtn.disabled = over;
     if (over) showPace("");
+    if (NO_LINE.includes(status)) showPaintScore(null);
     showFailure();
   }
 
@@ -268,6 +304,7 @@ export function createJobCard(lossPlot, picked) {
     isServingReady = false;
     liveEpochState = null;
     problem = "";
+    showPaintScore(null);
     serverStatus.style.display = "none";
     progressText.textContent = "Restarting training...";
     resetProgressBarToWaiting();
@@ -285,6 +322,7 @@ export function createJobCard(lossPlot, picked) {
     modelName: () => $("jobModelName").textContent,
     ownModel,
     trainLabel,
+    showPaintScore,
     // The dashboard does not know the job any more (it was restarted since
     // the page loaded), so there is nothing to restart: Train starts a job.
     forgotten: hideRestart,
@@ -295,7 +333,9 @@ export function createJobCard(lossPlot, picked) {
       showOutputType(outputType);
       $("jobTraining").textContent = "-";
       problem = "";
+      served = "";
       showStatus("SUBMITTED");
+      showPaintScore(null);
       liveEpochState = null;
       restartEpochResetPending = false;
       isServingReady = false;
@@ -373,7 +413,14 @@ export function createJobCard(lossPlot, picked) {
       // A word's end alone: Python's own line is "RuntimeError: ...", and
       // the trainer's markers are RESTART_FAILED: and the like. Not the
       // "Traceback (most recent call last):" above it, which says nothing.
-      if (/(failed|error|exception)\b/i.test(line)) {
+      // Nor only such lines: the trainer's FAILURE_CAUSE: says neither word.
+      const known = failureCause(line);
+      if (known && known.cause === ENDED_WHILE_SERVING) {
+        // The server is up, so whatever went wrong before is over.
+        served = line.trim().slice(0, 400);
+        problem = "";
+        showFailure();
+      } else if (known || /(failed|error|exception)\b/i.test(line)) {
         problem = line.trim().slice(0, 400);
         showFailure();
       }
