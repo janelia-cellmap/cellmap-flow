@@ -1,8 +1,9 @@
-"""Endpoint for bulk-loading externally annotated crops via a YAML manifest.
+"""Endpoint for importing externally annotated crops: existing label volumes
+listed in the dashboard's form (Use existing annotations) or in a YAML manifest.
 
 Design
 ------
-A YAML manifest is conceptually a different way to **seed an annotation
+An import is conceptually a different way to **seed an annotation
 volume**, alongside "Start painting" (empty) and "Resume Existing Volume"
 (copy a prior session). Importing crops writes them straight into the
 session's ``annotation_volume.zarr`` at their correct physical offsets, so
@@ -15,6 +16,17 @@ Painted scribbles + imported GT crops therefore share one source of truth
 add corrections in regions the GT doesn't cover. The trainer sees the
 union by construction.
 
+The form's rows and a YAML's entries are the same thing
+(``crop_loader.CropEntry``) and are read by the same function
+(``crop_loader.parse_crops``). What a person can get wrong comes back as
+``{"success": False, "key", "error"}``: ``error`` a sentence saying what is
+wrong and what to do, ``key`` which mistake it is
+(``crop_loader.CropImportError``). Every crop is looked at before anything
+is made or written, so a mistyped path imports nothing rather than some of
+the crops; a failure that only shows once a crop's voxels are read (no
+voxel with the labels asked for, a crop outside the dataset) is listed per
+crop in ``errors``, beside what the others brought.
+
 Routes: POST ``/api/finetune/load-crops`` (the import), GET
 ``/api/finetune/load-crops-progress`` (how far an import has got) and GET
 ``/api/finetune/read-yaml`` (a YAML file's text, for the editor).
@@ -24,7 +36,6 @@ import logging
 import time
 
 from flask import jsonify, request
-from pydantic import ValidationError
 
 from cellmap_flow.dashboard.finetune_utils import (
     ensure_minio_serving,
@@ -49,7 +60,10 @@ from cellmap_flow.dashboard.routes.finetune.overlay import (
 )
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.finetune.crop_loader import (
+    CropImportError,
     YamlFileRefused,
+    locate_crop,
+    parse_crops,
     parse_crops_yaml,
     read_yaml_file,
 )
@@ -101,20 +115,35 @@ def _create_session_annotation_volume(
     return volume_id, record
 
 
+def _refusal(error: CropImportError, **more):
+    """The 400 for an import that did nothing: the sentence and its key."""
+    return jsonify({"success": False, "key": error.key, "error": str(error), **more}), 400
+
+
+def _crop_error(index: int, entry, error: Exception) -> dict:
+    """One crop's failure, for the answer's ``errors``: which crop (its place
+    in the list, from 0), why, and the key of the mistake."""
+    if isinstance(error, CropImportError):
+        return {"index": index, "path": entry.path, "key": error.key, "error": str(error)}
+    # Not one of the mistakes the import knows: said as it came, and logged.
+    return {"index": index, "path": entry.path, "key": "failed",
+            "error": f"{entry.path} could not be imported: {error}"}
+
+
 # ---------------------------------------------------------------------------
 # Endpoint
 # ---------------------------------------------------------------------------
 
 @finetune_bp.route("/api/finetune/load-crops", methods=["POST"])
-def load_crops_from_yaml():
-    """Import crops from a YAML manifest into the session's annotation_volume.
+def load_crops():
+    """Import crops, from the form or a YAML manifest, into the session's annotation_volume.
 
     Request JSON: see requests.LoadCrops.
     """
     body, refused = parse(LoadCrops, request.get_json() or {})
     if refused:
         return refused
-    model_name, output_path, yaml_input, load_id = body.model_name, body.output_path, body.yaml, body.load_id
+    model_name, output_path, load_id = body.model_name, body.output_path, body.load_id
     try:
         _PROGRESS.update(
             load_id,
@@ -146,31 +175,44 @@ def load_crops_from_yaml():
             logger.info(stamped)
             _PROGRESS.update(load_id, phase=phase, message=stamped, **extra)
 
-        step("setup", "Reading the crop manifest...")
+        step("setup", "Reading the list of crops...")
         try:
-            crops_config = parse_crops_yaml(yaml_input)
-        except YamlFileRefused as e:
-            return jsonify({"success": False, "error": str(e)}), 400
-        except ValidationError as e:
-            # Only where and what: each error's "input" is the offending
-            # value, which for a top-level error is the whole document.
-            details = [{"loc": list(err["loc"]), "msg": err["msg"]} for err in e.errors()]
-            return (
-                jsonify({"success": False, "error": "YAML validation failed", "details": details}),
-                400,
+            # The form's rows or a YAML's entries: one schema, one reader.
+            crops_config = (
+                parse_crops({"crops": body.crops}) if body.crops is not None else parse_crops_yaml(body.yaml)
             )
-        except Exception as e:
-            return jsonify({"success": False, "error": f"YAML parse error: {e}"}), 400
-
-        if not crops_config.crops:
-            return jsonify({"success": False, "error": "No crops listed in YAML"}), 400
+        except CropImportError as e:
+            return _refusal(e)
 
         n_crops = len(crops_config.crops)
-        step("setup", f"Found {n_crops} crop{'' if n_crops == 1 else 's'}...", n_crops=n_crops)
+        step("setup", f"Found {n_crops} crop{'' if n_crops == 1 else 's'}; checking each...", n_crops=n_crops)
 
         raw_dataset_path = get_session().dataset_path
         if not raw_dataset_path:
-            return jsonify({"success": False, "error": "No raw dataset path configured"}), 400
+            return _refusal(CropImportError(
+                "No dataset is open, so there is nothing to lay the crops over. Open a dataset first.",
+                "no_dataset",
+            ))
+
+        # Every crop's documents before anything is made or written: a
+        # mistyped path used to leave a new, empty volume behind, which then
+        # failed in training.
+        errors = []
+        for crop_index, entry in enumerate(crops_config.crops):
+            try:
+                locate_crop(entry.path)
+            except CropImportError as e:
+                errors.append(_crop_error(crop_index, entry, e))
+        if errors:
+            return _refusal(
+                CropImportError(
+                    "Nothing was imported: "
+                    + ("the crop" if n_crops == 1 else f"{len(errors)} of the {n_crops} crops")
+                    + " cannot be read.",
+                    "nothing_imported",
+                ),
+                errors=errors,
+            )
 
         step("setup", "Preparing the corrections directory...", n_crops=n_crops)
         _, corrections_dir = ensure_corrections_storage(output_path)
@@ -232,8 +274,7 @@ def load_crops_from_yaml():
             except Exception as e:
                 logger.warning(f"Could not pull painted chunks of {volume_id} before the import: {e}")
 
-        errors = []
-        total_fg_written = 0
+        imported = []  # what each crop brought, in the order imported
         for crop_index, entry in enumerate(crops_config.crops):
             _PROGRESS.update(
                 load_id,
@@ -258,14 +299,19 @@ def load_crops_from_yaml():
                         done=False,
                     )
 
-                n_fg = write_crop_into_volume(
-                    volume_meta, entry, progress_callback=_cb
-                )["n_fg_voxels"]
-                total_fg_written += n_fg
-                logger.info(f"Imported crop {entry.path}: {n_fg} FG voxels")
+                record = write_crop_into_volume(volume_meta, entry, progress_callback=_cb)
+                imported.append({"index": crop_index, "path": entry.path,
+                                 **{key: record[key] for key in ("n_fg_voxels", "n_bg_voxels")}})
+                logger.info(f"Imported crop {entry.path}: {record['n_fg_voxels']} object voxels, "
+                            f"{record['n_bg_voxels']} background")
+            except CropImportError as e:
+                logger.warning(f"Crop {entry.path} was not imported: {e}")
+                errors.append(_crop_error(crop_index, entry, e))
             except Exception as e:
                 logger.exception(f"Failed to import crop {entry.path}")
-                errors.append({"path": entry.path, "error": str(e)})
+                errors.append(_crop_error(crop_index, entry, e))
+        total_fg_written = sum(crop["n_fg_voxels"] for crop in imported)
+        total_bg_written = sum(crop["n_bg_voxels"] for crop in imported)
 
         # The MinIO bucket was mirrored once at volume-create time, when the
         # zarr held only metadata. Re-mirror now that chunk data is written
@@ -318,27 +364,39 @@ def load_crops_from_yaml():
             load_id,
             phase="done",
             done=True,
-            n_crops_imported=n_crops - len(errors),
+            n_crops_imported=len(imported),
             n_errors=len(errors),
             volume_id=volume_id,
             fg_voxels_written=total_fg_written,
         )
 
-        return jsonify(
-            {
-                "success": True,
-                "n_crops_requested": n_crops,
-                "n_crops_imported": n_crops - len(errors),
-                "n_errors": len(errors),
-                "fg_voxels_written": total_fg_written,
-                "volume_id": volume_id,
-                "created_new_volume": created_volume,
-                "errors": errors,
-            }
-        )
+        # What the import came to, said whether or not anything came of it:
+        # the crops and the voxels of object and of background each brought,
+        # and why each of the others brought none.
+        answer = {
+            "success": bool(imported),
+            "n_crops_requested": n_crops,
+            "n_crops_imported": len(imported),
+            "n_errors": len(errors),
+            "fg_voxels_written": total_fg_written,
+            "bg_voxels_written": total_bg_written,
+            "crops": imported,
+            "volume_id": volume_id,
+            # The layer the crops are in, for the page's brush.
+            "layer_name": f"annotation_{volume_id}",
+            "created_new_volume": created_volume,
+            "errors": errors,
+        }
+        if not imported:
+            answer.update(
+                key="nothing_imported",
+                error="Nothing was imported: "
+                + ("the crop could not be used." if n_crops == 1 else f"none of the {n_crops} crops could be used."),
+            )
+        return jsonify(answer), (200 if imported else 400)
     except Exception as e:
-        logger.exception("Loading crops from a YAML failed")
-        return jsonify({"success": False, "error": str(e)}), 500
+        logger.exception("Importing crops failed")
+        return jsonify({"success": False, "key": "failed", "error": f"The import failed: {e}"}), 500
 
 
 # ---------------------------------------------------------------------------

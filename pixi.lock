@@ -13579,7 +13579,7 @@ packages:
   - numcodecs==0.15.0
   - zarr==2.18.4
   - s3fs
-  - torch
+  - torch<2.16
   - universal-pathlib
   - mwatershed
   - neuroglancer

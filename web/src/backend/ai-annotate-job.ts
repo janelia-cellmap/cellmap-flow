@@ -59,9 +59,9 @@ import { message } from "./router";
 
 /** What the page is told when the job fails for a reason that is not an
  * AIAnnotateError's (a bug, a store that would not write): the server says
- * "see the server log"; the browser's log is the dashboard's status area
- * and the console (ctx.log). */
-export const GENERIC_FAILURE = "AI annotation failed; see the dashboard log.";
+ * "see the server log"; the browser mode has no log on the page, only the
+ * browser's console (ctx.log). */
+export const GENERIC_FAILURE = "AI annotation failed; the browser's console (F12) says why.";
 
 /** Failures that happen before the model sees the request (signing in, the
  * config): the call costs nothing, so it is not counted against the day's limit. */
