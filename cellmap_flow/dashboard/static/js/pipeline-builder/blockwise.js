@@ -32,6 +32,7 @@ const statusEl = () => document.getElementById("blockwise-status");
 // The status line; the colour is left as it is unless given.
 function setStatus(text, color) {
   statusEl().textContent = text;
+  statusEl().title = "";  // a submitted task's, when there was one
   if (color !== undefined) statusEl().style.color = color;
 }
 
@@ -220,7 +221,14 @@ async function submitBlockwiseTask() {
     const data = await response.json();
     if (data.success) {
       showMessage("✓ Task submitted: " + data.job_id + " (" + data.task_name + ")", "success");
-      setStatus("✓ Submitted - Job: " + data.job_id + " - " + data.task_name, "var(--accent)");
+      // Where the predictions go and how to tell the job is done: the
+      // builder is not told when it ends. The toast is gone in seconds, so
+      // the status line, which stays, names the output, and the rest is
+      // what it shows on hover (the line has room for little).
+      setStatus(`✓ Submitted: job ${data.job_id}, writing to ${data.output_path}`, "var(--accent)");
+      statusEl().title = `Task ${data.task_name}. The predictions go to ${data.output_path}, one image per output channel inside it: `
+        + `once the job is done, open ${data.output_path}/<channel> with the dashboard's Open Dataset. `
+        + `bjobs -J ${data.task_name} shows whether it still runs; its log is ${data.log_path}.`;
     } else {
       showMessage("✗ " + data.error, "error");
       setStatus("✗ Submission failed", "var(--pb-accent-red)");

@@ -20,6 +20,13 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
+/** `nm` nanometres as a person reads a length: nm below a micrometre, then
+ * µm, then mm, three significant digits at most ("512 nm", "4.1 µm", "1.25 mm"). */
+export function formatLength(nm: number): string {
+  const [value, unit] = nm < 1e3 ? [nm, "nm"] : nm < 1e6 ? [nm / 1e3, "µm"] : [nm / 1e6, "mm"];
+  return `${Number(value.toPrecision(3))} ${unit}`;
+}
+
 export function count(n: number): string {
   return n.toLocaleString("en-US");
 }

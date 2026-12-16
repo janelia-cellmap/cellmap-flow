@@ -195,6 +195,13 @@ to allow reading the folder (the File System Access API); nothing is
 uploaded. The page reads the files itself and serves them to the viewer and
 the models under its own `local/<key>/` URL, through the service worker.
 
+The folder picked need not be the image's own: `src/local-folder/find-image.ts`
+reads the folder's metadata files (never a chunk) and, when it is neither an
+image (a group listing its levels) nor a single array, looks through the
+folders under it, five deep at most, for the images. One is opened, at
+`local/<key>/<path to it>/`; of several, the panel asks which; with none, it
+says what to pick.
+
 The page reloads once when a volume opens, and after a reload (or the next
 day) Chrome has dropped its permission to read the folder, so the panel
 shows an **Allow access to <folder>** button first; click it, and the viewer

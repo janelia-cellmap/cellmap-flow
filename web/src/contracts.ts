@@ -629,6 +629,25 @@ export interface InferenceStats {
   status: string;
 }
 
+/** How one loaded model's forward passes are going, for the Loaded models
+ * list's line about it (backend/model-status.ts). Kept by the inference
+ * from the passes it is asked for, per model (ModelEntry.id). */
+export interface ModelRun {
+  /** Where the passes run: "webgpu" (the GPU) or "wasm" (the CPU). The
+   * runner's, which is that of the first session built on the page, so a
+   * later model is taken to run where the first one does; before any
+   * session it is "wasm" when the browser offers the page no WebGPU (the
+   * runner then has nowhere else to build one), else null. */
+  provider: Provider | null;
+  /** Passes asked for and not answered yet: running, or waiting their turn. */
+  inflight: number;
+  /** Passes done since the model was served. */
+  blocks: number;
+  /** What the model's last pass or chunk failed with; null once a pass has
+   * succeeded since. */
+  error: string | null;
+}
+
 export interface Inference {
   /** Open the raw volume as the engine's "raw" view; the first call starts the engine. */
   openDataset(url: string): Promise<DatasetInfo>;
@@ -647,6 +666,8 @@ export interface Inference {
   served(): ServedModel[];
   gpuLimits(): Promise<GpuLimits>;
   readonly stats: InferenceStats;
+  /** How the passes of the model with ModelEntry.id `id` are going. */
+  modelRun(id: string): ModelRun;
   onStats(listener: (stats: InferenceStats) => void): () => void;
   /** Ids a served layer's merging step has joined so far, as sets of
    * decimal uint64 strings, each set the ids that are one object, whenever
@@ -766,7 +787,8 @@ export interface AppContext {
   /** In-page events the backend turns into server-sent events: "log" (a
    * CustomEvent whose detail is a line) and "status". */
   events: EventTarget;
-  /** Append a line to the page's log (shown in the dashboard's status area and the console). */
+  /** Append a line to the page's log: the browser's console. Nothing on the
+   * page shows it, so what a person must see is said on the page too. */
   log(line: string): void;
 }
 

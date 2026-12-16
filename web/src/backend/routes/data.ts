@@ -38,7 +38,29 @@ const DATASET_URL = /^(precomputed:\/\/)?(https?|s3|gs):\/\/\S+$/i;
  * fetch resource.", Safari's "Load failed". */
 const NO_ANSWER = /Failed to fetch|NetworkError when attempting to fetch|Load failed/;
 
-/** Why `url` could not be opened, for the connect panel. A fetch that got no
+/** The engine's words for an address with no image at it: a folder that is
+ * not a zarr or N5 image, or one above or beside the image (chunkmirage's
+ * openSource says what its first try, OME-Zarr, found, whatever the tries
+ * after it said). */
+const NO_IMAGE = /no OME-Zarr multiscales metadata|[Nn]ode not found|neither OME-Zarr nor N5|not a precomputed volume/;
+/** And for an image whose last three axes are not z, y, x: a 2D one. */
+const NOT_3D = /must end in z, y, x|axes; three or more are read/;
+
+/** What a person does about an image that is not there or not 3D, after the
+ * engine's own words; null for any other error. A folder picked on this
+ * computer rarely gets here: the page finds the image in it first
+ * (local-folder/find-image.ts). */
+function explainNoImage(why: string): string | null {
+  if (NOT_3D.test(why)) return "The image is not 3D with axes z, y, x (a 2D image, for one): this page reads 3D volumes only.";
+  if (!NO_IMAGE.test(why)) return null;
+  return "No image this page can read was found there. Give the image's own folder inside its .zarr or .n5, the one that lists its resolution levels "
+    + "(for example .../volume.zarr/recon-1/em/fibsem-uint8), not the .zarr itself or a folder above the image. "
+    + "An N5 must be 3D and stored raw or gzip-compressed.";
+}
+
+/** Why `url` could not be opened, for the connect panel. An address with no
+ * image at it, or a 2D one, is said in a person's words after the engine's
+ * (explainNoImage). A fetch that got no
  * answer at all is explained, because the browser's own message says nothing
  * about why and there are three usual reasons from a page like this: the
  * host cannot be reached from here; its server does not allow this page to
@@ -50,7 +72,10 @@ const NO_ANSWER = /Failed to fetch|NetworkError when attempting to fetch|Load fa
  * the page's hostname (the browser's, when not given). */
 export function explainOpenError(url: string, e: unknown, pageHost = typeof location === "undefined" ? "" : location.hostname): string {
   const why = message(e);
-  if (!NO_ANSWER.test(why)) return why;
+  if (!NO_ANSWER.test(why)) {
+    const whatToDo = explainNoImage(why);
+    return whatToDo ? `${whatToDo} (${why})` : why;
+  }
   let host = url;
   try {
     host = new URL(url).host || url;
@@ -90,7 +115,7 @@ export function dataRoutes(router: Router): void {
     if (!DATASET_URL.test(url)) {
       return json(400, {
         success: false,
-        error: `${url} is not a URL. In the browser the dataset is a URL to an OME-Zarr group or array or a Neuroglancer precomputed volume (https://..., s3://bucket/path or gs://bucket/path, optionally prefixed precomputed://, readable without credentials), or a local directory picked on this page.`,
+        error: `${url} is not a web address. In the browser a volume is opened by its web address (https://..., s3://bucket/path or gs://bucket/path, readable without a login; a Neuroglancer precomputed volume may start precomputed://), or by picking its folder on this computer with Browse local folder. A path on a disk cannot be typed here.`,
       });
     }
     try {

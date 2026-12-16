@@ -15,6 +15,7 @@ import type {
   ModelEntry,
   ModelInfo,
   ModelManifest,
+  ModelRun,
   OutputActivation,
   RegionStore,
   RegionWrite,
@@ -178,6 +179,13 @@ export class FakeInference implements Inference {
 
   onStats(): () => void {
     return () => {};
+  }
+
+  /** How every model's passes go (contracts.ts ModelRun): none asked for, unless a test sets it. */
+  run: ModelRun = { provider: null, inflight: 0, blocks: 0, error: null };
+
+  modelRun(): ModelRun {
+    return this.run;
   }
 
   async reset(): Promise<void> {}
