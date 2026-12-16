@@ -10,7 +10,11 @@ and writes them into the session's annotation_volume.zarr at the crops'
 physical offsets.
 
 This module owns:
-    - The pydantic schema (:class:`CropEntry`, :class:`CropsConfig`).
+    - The pydantic schema (:class:`CropEntry`, :class:`CropsConfig`), and
+      the one way into it (:func:`parse_crops`), for the dashboard's form
+      and for a YAML alike.
+    - What a person can get wrong, each as a :class:`CropImportError` whose
+      ``key`` names the mistake and whose message says what to do.
     - The label remap function (:func:`remap_labels`).
     - Where a crop sits (:func:`_read_voxel_size_and_offset`): its voxel
       size, the corner of its voxel 0 and the array's sub-path inside a
@@ -27,11 +31,45 @@ from typing import Iterable, List, Literal, Optional, Tuple
 import numpy as np
 import worldarray as wa
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 from cellmap_flow.io.metadata import AXES_ORDER
 
 logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------
+# What a person can get wrong
+# ---------------------------------------------------------------------------
+
+
+class CropImportError(ValueError):
+    """An import that cannot go ahead for a reason its user can put right.
+
+    The message is a sentence for that person: what is wrong and what to do.
+    ``key`` names the kind of mistake, for the page and the tests:
+
+    - ``yaml_file``: the YAML file named cannot be read (:class:`YamlFileRefused`);
+    - ``yaml_syntax``: the text is not YAML;
+    - ``not_a_crop_list``: YAML, but not a list of crops (no ``crops:``);
+    - ``no_crops``: the list is empty;
+    - ``invalid_crop``: an entry has a setting that is unknown, of the wrong
+      kind or at odds with another;
+    - ``path_not_found``: there is nothing at a crop's path;
+    - ``not_a_volume``: what is there is not a zarr or N5 array;
+    - ``no_placement``: the volume does not say where it lies;
+    - ``not_3d``, ``not_labels``: it is not a 3D volume of whole numbers;
+    - ``no_matching_labels``: none of its voxels has a label asked for;
+    - ``outside_dataset``: it lies outside the dataset being annotated;
+    - ``nothing_imported``: every crop of the import failed (the route's).
+    """
+
+    key = "crop_import"
+
+    def __init__(self, message: str, key: Optional[str] = None):
+        super().__init__(message)
+        if key is not None:
+            self.key = key
 
 
 # ---------------------------------------------------------------------------
@@ -65,7 +103,7 @@ class CropEntry(BaseModel):
     @classmethod
     def _no_zero_ids(cls, value):
         if value is not None and 0 in value:
-            raise ValueError("fg_ids/bg_ids cannot include 0 (0 = unannotated sentinel)")
+            raise ValueError("cannot include 0: 0 is what unlabelled voxels hold")
         return value
 
     @model_validator(mode="after")
@@ -73,9 +111,15 @@ class CropEntry(BaseModel):
         if self.fg_ids is not None and self.bg_ids:
             overlap = set(self.fg_ids) & set(self.bg_ids)
             if overlap:
-                raise ValueError(f"fg_ids and bg_ids overlap: {sorted(overlap)}")
+                raise ValueError(
+                    f"{', '.join(map(str, sorted(overlap)))} cannot be both an object label "
+                    "(fg_ids) and a background label (bg_ids)"
+                )
         if self.connected_components and self.fg_ids is None:
-            raise ValueError("connected_components=True requires fg_ids to be specified")
+            raise ValueError(
+                "giving each separate object its own id (connected_components) needs "
+                "the object labels (fg_ids) filled in"
+            )
         return self
 
 
@@ -126,8 +170,10 @@ YAML_SUFFIXES = (".yaml", ".yml")
 YAML_SIZE_LIMIT = 1_000_000
 
 
-class YamlFileRefused(ValueError):
+class YamlFileRefused(CropImportError):
     """A path :func:`read_yaml_file` will not read; the message says why."""
+
+    key = "yaml_file"
 
 
 def read_yaml_file(path: str) -> str:
@@ -144,11 +190,14 @@ def read_yaml_file(path: str) -> str:
     caller which paths exist either.
     """
     real = os.path.realpath(os.path.expanduser(path))
-    refused = YamlFileRefused("Only an existing .yaml or .yml file can be read")
+    refused = YamlFileRefused(
+        "That YAML file cannot be read. Give the full path of an existing file whose "
+        "name ends in .yaml or .yml, or paste its text instead."
+    )
     if not real.lower().endswith(YAML_SUFFIXES) or not os.path.isfile(real):
         raise refused
     if os.path.getsize(real) > YAML_SIZE_LIMIT:
-        raise YamlFileRefused("File exceeds 1 MB; paste it directly instead")
+        raise YamlFileRefused("That YAML file is larger than 1 MB. Paste its text instead.")
     try:
         with open(real) as f:
             return f.read()
@@ -163,12 +212,103 @@ def parse_crops_yaml(yaml_text_or_path: str) -> CropsConfig:
     :func:`read_yaml_file`; anything else is YAML text. Deciding by the name
     rather than by whether the file exists is what keeps load-crops from
     opening arbitrary files, or answering differently for one that exists.
+    Raises :class:`CropImportError`: ``yaml_file``, ``yaml_syntax``, or what
+    :func:`parse_crops` refuses.
     """
     text = yaml_text_or_path
     if "\n" not in text and text.strip().lower().endswith(YAML_SUFFIXES):
         text = read_yaml_file(text.strip())
-    data = yaml.safe_load(text) or {}
-    return CropsConfig.model_validate(data)
+    try:
+        document = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        # The parser's own words, less its excerpt of the text: the line and
+        # column are what a person can act on.
+        mark = getattr(e, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        problem = getattr(e, "problem", None) or "it could not be read"
+        raise CropImportError(
+            f"The text is not valid YAML{where}: {problem}. Check the indentation and "
+            "the colons there, or fill in the form instead.",
+            "yaml_syntax",
+        ) from None
+    return parse_crops(document)
+
+
+# What an entry's settings are called on the dashboard's form, for the
+# sentences below: a person who filled in the form never saw "fg_ids".
+_FIELD_NAMES = {
+    "path": "the label volume's path (path)",
+    "fg_ids": "the object labels (fg_ids)",
+    "bg_ids": "the background labels (bg_ids)",
+    "mode": "what the rest counts as (mode)",
+    "connected_components": "each object its own id (connected_components)",
+}
+
+
+def _validation_sentence(error: dict) -> str:
+    """One pydantic error as a sentence: which crop, which setting, what is wrong."""
+    loc = list(error["loc"])
+    where = ""
+    if loc[:1] == ["crops"] and len(loc) > 1 and isinstance(loc[1], int):
+        where = f"Crop {loc[1] + 1}: "
+        loc = loc[2:]
+    elif loc[:1] == ["crops"]:
+        loc = []
+    field = next((str(part) for part in loc if isinstance(part, str)), None)
+    if field:
+        name = _FIELD_NAMES.get(field, f"`{field}`")
+    else:
+        name = "this entry" if where else "the list of crops"
+    kind = error["type"]
+    if kind == "extra_forbidden":
+        allowed = CropEntry.model_fields if where else CropsConfig.model_fields
+        return f"{where}`{field}` is not a setting. The settings are {', '.join(allowed)}."
+    if kind == "missing":
+        return f"{where}{name} is missing."
+    if kind == "value_error":
+        # Our own validators' words (pydantic puts "Value error, " before them).
+        # An entry's fields are checked one by one and then together.
+        said = error["msg"].removeprefix("Value error, ")
+        return f"{where}{name} {said}." if field else f"{where}{said}."
+    if kind == "literal_error":
+        return f"{where}{name} must be dense or sparse."
+    if field in ("fg_ids", "bg_ids"):
+        return f"{where}{name} must be whole numbers, such as 3 or 3, 4."
+    return f"{where}{name}: {error['msg']}."
+
+
+def parse_crops(document) -> CropsConfig:
+    """Validate a crops document, from the dashboard's form or a parsed YAML.
+
+    ``document`` is ``{"crops": [...], ...}`` as :class:`CropsConfig`
+    describes it. Raises :class:`CropImportError` with a sentence for the
+    person who wrote it: ``not_a_crop_list`` for anything else (a YAML that
+    launches cellmap-flow was imported once: it has ``data_path`` and
+    ``models``, no ``crops``), ``invalid_crop`` for an entry the schema
+    refuses, ``no_crops`` for an empty list.
+    """
+    if not isinstance(document, dict) or "crops" not in document:
+        has = ""
+        if isinstance(document, dict) and document:
+            has = f" It has {', '.join(f'`{key}`' for key in list(document)[:6])} instead"
+            if {"data_path", "models"} & set(document):
+                has += ", which is a file that starts cellmap-flow, not one that lists annotated crops"
+            has += "."
+        raise CropImportError(
+            f"This is not a list of crops: it has no `crops:` entry.{has} "
+            "Fill in the form instead, or write `crops:` followed by one `- path: ...` line per label volume.",
+            "not_a_crop_list",
+        )
+    try:
+        config = CropsConfig.model_validate(document)
+    except ValidationError as e:
+        raise CropImportError(
+            " ".join(dict.fromkeys(_validation_sentence(error) for error in e.errors())),
+            "invalid_crop",
+        ) from None
+    if not config.crops:
+        raise CropImportError("No crop is listed. Add at least one label volume's path.", "no_crops")
+    return config
 
 
 # ---------------------------------------------------------------------------
@@ -176,10 +316,16 @@ def parse_crops_yaml(yaml_text_or_path: str) -> CropsConfig:
 # ---------------------------------------------------------------------------
 
 
-def _read_voxel_size_and_offset(
+def locate_crop(
     zarr_path: str,
 ) -> Tuple[Tuple[str, ...], np.ndarray, np.ndarray]:
     """Return ``(array_subpath, voxel_size, offset)`` for an annotation zarr.
+
+    Read from the crop's documents alone, none of its voxels, so the
+    dashboard checks every crop of an import this way before it makes or
+    changes anything. Raises :class:`CropImportError` for a crop that cannot
+    be imported: ``path_not_found``, ``not_a_volume``, ``no_placement``,
+    ``not_3d`` or ``not_labels``.
 
     ``offset`` is the lower corner of voxel 0; ``array_subpath`` is the path
     components from ``zarr_path`` down to the array (none for an array).
@@ -209,10 +355,44 @@ def _read_voxel_size_and_offset(
             if existing
             else " None of that path exists."
         )
-        raise FileNotFoundError(f"Crop path not found: {zarr_path}.{detail}")
+        raise CropImportError(
+            f"There is nothing at {zarr_path}.{detail} Check the path for a typing mistake, "
+            "and that it is on a file system the dashboard's machine sees.",
+            "path_not_found",
+        )
 
-    node = wa.detect(zarr_path)
-    meta = wa.metadata(zarr_path, level=None if node.kind == "array" else 0, units=None, open=False, axes_order=AXES_ORDER)
+    try:
+        node = wa.detect(zarr_path)
+        meta = wa.metadata(zarr_path, level=None if node.kind == "array" else 0, units=None, open=False, axes_order=AXES_ORDER)
+    except Exception as e:
+        logger.info(f"Crop {zarr_path} could not be read as a volume: {e}")
+        raise CropImportError(
+            f"{zarr_path} is not a zarr or N5 volume: give the folder of the label volume itself "
+            "(inside a .zarr or .n5, the folder that holds the labels). Labels kept in another "
+            "format, such as Amira (.am) or TIFF files, have to be saved as zarr first.",
+            "not_a_volume",
+        ) from None
+    if meta.placed_by is None:
+        # worldarray then reads voxels of 1 with the corner at 0, and the
+        # crop would be shrunk into the dataset's first corner without a word.
+        raise CropImportError(
+            f"{zarr_path} does not say where it lies in the dataset: it has no voxel size "
+            "and offset in its metadata (OME-NGFF multiscales, or resolution and offset). "
+            "Save it again with them, so that it opens over the raw data in the viewer.",
+            "no_placement",
+        )
+    if len(meta.shape) != 3:
+        raise CropImportError(
+            f"{zarr_path} has {len(meta.shape)} dimensions (shape {tuple(meta.shape)}); "
+            "a label volume has three: z, y, x. Give one 3D volume per crop.",
+            "not_3d",
+        )
+    if meta.dtype.kind not in "iub":
+        raise CropImportError(
+            f"{zarr_path} holds decimal numbers ({meta.dtype}), so it looks like an image or a "
+            "prediction rather than labels. Give the volume whose voxels are whole label numbers.",
+            "not_labels",
+        )
     subpath = tuple(meta.path[len(node.path):].strip("/").split("/")) if meta.path != node.path else ()
     return subpath, np.array(meta.voxel_size, dtype=float), np.array(meta.corner, dtype=float)
 

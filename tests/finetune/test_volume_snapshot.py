@@ -268,6 +268,87 @@ def test_new_volume_without_a_model_or_a_size_is_at_the_level_the_viewer_shows(w
     assert created["metadata"]["output_voxel_size"] == [voxel] * 3
 
 
+def _imported(world, volume_id):
+    """The session volume's labels, and its record of the crops imported."""
+    from cellmap_flow.dashboard.state import get_session
+
+    volume = zarr.open(get_session().annotation_volumes[volume_id]["zarr_path"], mode="r")
+    return volume["annotation/s0"][:], volume.attrs["imported_crops"]
+
+
+def test_the_form_and_a_yaml_import_the_same_crop_and_say_what_came(world):
+    """The form's rows are the YAML's entries, read by one parser: the same
+    crop brings the same voxels either way, counted as object and background,
+    and a crop imported again is recorded once."""
+    post = lambda **body: world.client.post(  # noqa: E731
+        "/api/finetune/load-crops", json={"model_name": "m", "output_path": str(world.tmp / "c"), **body}).get_json()
+
+    form = post(crops=[{"path": str(world.tmp / "crop.zarr"), "fg_ids": [5], "mode": "dense"}])
+    assert form["success"], form
+    assert (form["n_crops_imported"], form["fg_voxels_written"], form["bg_voxels_written"]) == (1, 27, 6**3 - 27)
+    labels, _ = _imported(world, form["volume_id"])
+
+    yaml = post(yaml=str(world.tmp / "crops.yaml"))
+    assert {key: yaml[key] for key in ("volume_id", "fg_voxels_written", "bg_voxels_written")} == {
+        key: form[key] for key in ("volume_id", "fg_voxels_written", "bg_voxels_written")}
+    again, record = _imported(world, form["volume_id"])
+    assert np.array_equal(labels, again) and (labels >= 2).sum() == 27
+    assert [(crop["mode"], crop["n_fg_voxels"]) for crop in record] == [("dense", 27)]
+
+
+def _crop(tmp, name, data, *, at=68.0):
+    """A 16 nm volume ``name`` under ``tmp``, placed by OME metadata (voxel 0
+    centred at ``at``; a fourth axis is a channel's) unless ``at`` is None."""
+    group = zarr.open_group(str(tmp / name), mode="w")
+    group.create_dataset("s0", data=data, chunks=data.shape)
+    if at is not None:
+        axes = "czyx"[-data.ndim:]
+        group.attrs["multiscales"] = [{"version": "0.4", "datasets": [{"path": "s0", "coordinateTransformations": [
+            {"type": "scale", "scale": [16.0] * data.ndim}, {"type": "translation", "translation": [at] * data.ndim},
+        ]}], "axes": [{"name": a, "type": "channel" if a == "c" else "space"} for a in axes]}]
+    return str(tmp / name)
+
+
+LABELS = np.full((4, 4, 4), 5, np.uint8)
+# What a person can get wrong, and the key of the sentence that answers it:
+# the request's body, given the folder the test's files are in.
+MISTAKES = {
+    "yaml_file": lambda tmp: {"yaml": str(tmp / "missing.yaml")},
+    "yaml_syntax": lambda tmp: {"yaml": "crops:\n  - path: [unclosed\n"},
+    # The YAML that starts cellmap-flow, imported as if it listed crops.
+    "not_a_crop_list": lambda tmp: {"yaml": "data_path: /data/raw.zarr\nmodels:\n  - name: m\n"},
+    "no_crops": lambda tmp: {"crops": []},
+    "invalid_crop": lambda tmp: {"crops": [{"path": str(tmp / "crop.zarr"), "fg_ids": [5], "bg_ids": [5]}]},
+    "path_not_found": lambda tmp: {"crops": [{"path": str(tmp / "crop.zar")}]},
+    "not_a_volume": lambda tmp: {"crops": [{"path": str(tmp)}]},
+    "no_placement": lambda tmp: {"crops": [{"path": _crop(tmp, "unplaced.zarr", LABELS, at=None)}]},
+    "not_3d": lambda tmp: {"crops": [{"path": _crop(tmp, "channels.zarr", np.stack([LABELS, LABELS]))}]},
+    "not_labels": lambda tmp: {"crops": [{"path": _crop(tmp, "prediction.zarr", LABELS.astype(np.float32))}]},
+    "no_matching_labels": lambda tmp: {"crops": [{"path": str(tmp / "crop.zarr"), "fg_ids": [7], "mode": "sparse"}]},
+    "outside_dataset": lambda tmp: {"crops": [{"path": _crop(tmp, "elsewhere.zarr", LABELS, at=8000.0)}]},
+}
+# Found in a crop's documents, before anything is made.
+BEFORE_ANYTHING_IS_MADE = {"path_not_found", "not_a_volume", "no_placement", "not_3d", "not_labels"}
+
+
+@pytest.mark.parametrize("key", MISTAKES)
+def test_each_mistake_in_an_import_is_answered_by_its_own_sentence(world, key):
+    """Not a parser's traceback, and never a silent import of nothing: the
+    answer names the mistake, per crop where it is a crop's. A crop that
+    cannot be read stops the import before a volume is made for it."""
+    from cellmap_flow.dashboard.state import get_session
+
+    answer = world.client.post(
+        "/api/finetune/load-crops", json={"output_path": str(world.tmp / "c"), **MISTAKES[key](world.tmp)}
+    ).get_json()
+    assert not answer["success"] and answer["error"]
+    crop_errors = answer.get("errors", [])
+    assert [error["key"] for error in crop_errors] == [key] if crop_errors else answer["key"] == key
+    assert all(error["error"] and error["index"] == 0 for error in crop_errors)
+    if key in BEFORE_ANYTHING_IS_MADE:
+        assert not get_session().annotation_volumes
+
+
 def test_crops_load_with_no_model_picked(world):
     """Load crops from YAML refused at once with no model picked, a volume
     in the session or not: the model only lays a new volume on its grid.
