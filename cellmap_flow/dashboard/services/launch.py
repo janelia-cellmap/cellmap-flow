@@ -602,6 +602,18 @@ def huggingface_job_name(repo: str, taken=()) -> str:
     return base
 
 
+def huggingface_job_names(repos) -> dict:
+    """``{repo: name}`` for ``repos`` in their order, each named
+    ``huggingface_job_name`` after those before it: the name each model of a
+    Hugging Face list runs as, which the Models tab's list and the
+    ranking's show it under, so a model reads the same in both, in Loaded
+    models and as its layer."""
+    names = {}
+    for repo in repos:
+        names[repo] = huggingface_job_name(repo, set(names.values()))
+    return names
+
+
 def _picked(names, hf_repos, bioimage_models, cellpose_models, run_voxel_sizes) -> list:
     """``[(name, config)]`` for everything ticked, in the order the tab lists
     them: the catalog's models, Hugging Face's, the zoo's, the Cellpose
@@ -826,7 +838,7 @@ def _finetune_note(training):
 
 def _loaded_entry(name, job, config, catalog_group):
     """One model's entry of ``loaded_models``."""
-    entry = {"name": name, "status": "running" if job is not None else "starting", "removable": True,
+    entry = {"name": name, "title": None, "status": "running" if job is not None else "starting", "removable": True,
              "note": None, "confirm": None, "hf_id": None, "zoo_id": None, "cellpose": None}
     if _owned_by_finetune(job) or isinstance(config, FinetuneModelConfig):
         from cellmap_flow.dashboard.finetune_layers import training_job_of
@@ -840,7 +852,9 @@ def _loaded_entry(name, job, config, catalog_group):
     elif listed_repo(config):
         entry.update(source="huggingface", detail=config.repo, hf_id=config.repo)
     elif isinstance(config, BioModelConfig):
-        entry.update(source="bioimage", detail=config.model, zoo_id=config.model)
+        # Its title in the zoo's list, as its row there shows it, when the list is cached.
+        listed = bioimage_catalog.find_bioimage_model(config.model)
+        entry.update(source="bioimage", detail=config.model, zoo_id=config.model, title=listed["name"] if listed else None)
     elif isinstance(config, CellposeModelConfig):
         output = config.output + (", 3D" if config.do_3d else "")
         entry.update(source="cellpose", detail=f"{config.pretrained_model}, {output}")
@@ -870,7 +884,9 @@ def loaded_models() -> list:
     """The models running and starting, for the Models tab's Loaded models
     list: the session's jobs in order, then the launches not returned yet.
 
-    Each is ``{"name", "source"`` (one of SOURCES), ``"detail"`` (the
+    Each is ``{"name"`` (the name it runs as, its layer's), ``"title"`` (a
+    zoo model's title in the zoo's list, shown with its name; else None),
+    ``"source"`` (one of SOURCES), ``"detail"`` (the
     catalog group, the repo, the zoo id, the Cellpose model and output, the
     model type, or the base a finetune started from), ``"status"``
     ("running", "starting", "ended" for a finetune job's model whose job

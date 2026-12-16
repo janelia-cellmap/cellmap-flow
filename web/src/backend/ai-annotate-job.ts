@@ -52,7 +52,8 @@ import type {
 import { AIAnnotateError, PLANE_NAMES, STAGE_LABELS } from "../ai-annotate/types";
 import type { Usage } from "../ai-annotate/usage";
 import type { AppContext, PaintStore, PaintVolume } from "../contracts";
-import { hasAffinityChannels, readVolume } from "../finetune/volume";
+import { hasAffinityChannels } from "../finetune/modes";
+import { readVolume } from "../finetune/volume";
 import { selectedChannel } from "../infer/norms";
 import { paintLayerName } from "../viewer/layers";
 import { message } from "./router";

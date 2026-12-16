@@ -1,9 +1,15 @@
 // The Hugging Face list: the models on the Hub of the organizations listed
 // (GET /api/huggingface-models, cached; POST .../refresh), one section for
 // each organization (shared/model-list.js, as every model list is made), as
-// the Local Catalog has one for each of its groups, loaded when one opens,
-// each row tagged with what its listing says the model is (its formats,
-// finetune modes, size and browser copy). On a server every model is shown
+// the Local Catalog has one for each of its groups, each row under the name
+// the model runs as (its listing's `name`, shared/model-list.js displayName:
+// what the ranking, Loaded models and its layer call it), saying what it
+// finds and tagged with what its listing says the model is (its output,
+// formats, finetune modes, size and browser copy). The list is loaded when
+// a section opens; where the page has no Local Catalog to pick from (the
+// browser's, and a server with no models.yaml), the first section starts
+// open and the list is loaded with the page, so there are models to pick
+// without a click. On a server every model is shown
 // to start, and Runs in the browser, ticked, shows only those with a copy
 // that runs there; the rows are in order of name, of size, or newest first. A ticked row takes the
 // voxel size to run it at, filled in with the one it is served at (its
@@ -26,7 +32,7 @@ import { h } from "../../lib/dom.js";
 import { listen, MODEL_LIST_CHANGED_EVENT } from "../../lib/events.js";
 import { isBrowserMode, pageData } from "../../lib/page-data.js";
 import { dimsWord, searchText } from "../../lib/search.js";
-import { listControls, modelRow, modelSection, notice, runAtField, runVoxelSizes, untickBox } from "../../shared/model-list.js";
+import { displayName, listControls, modelRow, modelSection, notice, outputKindWords, runAtField, runVoxelSizes, untickBox } from "../../shared/model-list.js";
 
 // The repos of the Hugging Face models already running, ticked on load; one
 // removed from the Loaded models list is taken out.
@@ -70,22 +76,26 @@ function groupOf(modelId) {
 // Under it while it is ticked, the voxel size to run it at: blank, the one
 // its metadata.json declares it reads (input_voxel_size).
 function row(modelId, metadata) {
-  const displayName = modelId.split("/").pop();
+  const last = modelId.split("/").pop();
   // Unique across the groups: another organization's repo of the same name has its own id.
   const group = groupOf(modelId);
-  const id = "chk_hf_" + (group === groups[0] ? "" : group.id + "_") + displayName;
+  const id = "chk_hf_" + (group === groups[0] ? "" : group.id + "_") + last;
   // Ticked when the page started with it, or when the listing says it is
   // being served (the browser mode's, after a reload or from a link).
   const checked = running.has(modelId) || metadata.selected === true;
   const runAt = runAtField({ id: `${id}_run`, value: metadata.run_voxel_size, own: metadata.input_voxel_size, checked });
   return modelRow({
-    id, value: modelId, name: displayName, description: metadata.description,
+    // Under the name it runs as; should a listing give none, the last
+    // part of its id (its repo's name, or its folder's). Its tooltip is
+    // the id whole, which says where it comes from.
+    id, value: modelId, name: displayName({ name: metadata.name || last }), title: modelId, description: metadata.description,
     rowClass: "form-check mb-2 hf-model-item", boxClass: "hf-model-checkbox", boxName: "selected_hf_models", facts: metadata,
     checked, onTick: runAt.show, below: runAt.element,
     // What lib/search.js matches: the repo, its metadata, and the words the
-    // ranking's filter takes too, its voxel size ("16nm") and "2d" or "3d".
+    // ranking's filter takes too, its voxel size ("16nm"), "2d" or "3d",
+    // and what its output is ("separate objects").
     search: searchText(modelId, JSON.stringify(metadata), ...(metadata.output_voxel_size || []).map((size) => `${size}nm`),
-      dimsWord(metadata.input_shape)),
+      dimsWord(metadata.input_shape), outputKindWords(metadata)),
   });
 }
 
@@ -260,12 +270,24 @@ function filter(group) {
   controls.count(shown.length, rows.length, noCopy);
 }
 
-// An organization's group, appended to the page's Hugging Face accordion.
-function addGroup(org, index) {
+// Whether the list is loaded with the page, its first section open: where
+// the page has no Local Catalog (the browser's, and a server with no
+// models.yaml, whose only catalog group is "User", the models running),
+// this list is all there is to pick from, and a section closed over "Click
+// to load" hid it. With a Local Catalog the page starts as that does, every
+// section closed, and nothing is asked of the Hub until one opens.
+function listedAtStart() {
+  return !(pageData("model-catalog-data").groups || []).some(([group, names]) => group !== "User" && names.length);
+}
+
+// An organization's group, appended to the page's Hugging Face accordion;
+// `atStart`, whether the list is loaded with the page (listedAtStart): the
+// first group's section then starts open.
+function addGroup(org, index, atStart) {
   const id = index === 0 ? "hf" : "hf_" + org.replace(/[^A-Za-z0-9]/g, "_");
   const group = { org, id };
   group.section = modelSection({
-    id, title: org, bodyId: index === 0 ? "hfModelsContainer" : `${id}ModelsContainer`,
+    id, title: org, bodyId: index === 0 ? "hfModelsContainer" : `${id}ModelsContainer`, open: atStart && index === 0,
     onOpen: () => {
       if (!loaded && !listing) load("/api/huggingface-models");
     },
@@ -277,7 +299,7 @@ function addGroup(org, index) {
     browser: !isBrowserMode(), sort: true,
   });
   group.controls.element.hidden = true;
-  group.placeholder = h("p", { class: "text-muted" }, "Click to load Hugging Face models...");
+  group.placeholder = h("p", { class: "text-muted" }, atStart ? "Loading the models..." : "Click to load Hugging Face models...");
   group.list = h("div");
   group.section.body.append(group.controls.element, group.placeholder, group.list);
   document.getElementById("hfModelAccordion").append(group.section.item);
@@ -286,7 +308,9 @@ function addGroup(org, index) {
 
 export function init() {
   running = new Set(pageData().default_hf_repos || []);
-  groups = (pageData().hf_orgs || ["cellmap"]).map(addGroup);
+  const atStart = listedAtStart();
+  groups = (pageData().hf_orgs || ["cellmap"]).map((org, index) => addGroup(org, index, atStart));
+  if (atStart) load("/api/huggingface-models");
   // A list not loaded yet lists it when it opens; one with no rows (an
   // error, or none found) is loaded again whole.
   listen(MODEL_LIST_CHANGED_EVENT, () => {

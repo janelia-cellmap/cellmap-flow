@@ -1,5 +1,7 @@
 // Loaded models: every model running or starting, wherever on this tab (or
-// in the YAML, or by a finetune) it was picked, with where it came from. GET
+// in the YAML, or by a finetune) it was picked, under the name every model
+// list shows it by (shared/model-list.js displayName: the name it runs as,
+// its layer's, a zoo model's after its title), with where it came from. GET
 // /api/models/loaded lists them (services/launch.loaded_models; in the
 // browser web/src/backend/routes/models.ts). Each ✕ stops that one model
 // (POST /api/models/remove) and unticks its rows on the tab, so a Submit
@@ -11,7 +13,7 @@
 import { ApiError, getJSON, postJSON } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { announce, listen, MODELS_CHANGED_EVENT } from "../../lib/events.js";
-import { tag } from "../../shared/model-list.js";
+import { displayName, tag } from "../../shared/model-list.js";
 
 // The sources services/launch.SOURCES names, as the list labels them.
 const SOURCE_LABELS = {
@@ -53,10 +55,11 @@ export function init({ untick, log }) {
   let switchingTimer = null;
 
   function row(model) {
-    // A name has no spaces: a line may break after each _, - or ., so a long
-    // one wraps between its words.
-    const name = h("span", { class: "loaded-model-name", title: model.name },
-      model.name.split(/(?<=[_.-])/).flatMap((part, i) => (i ? [h("wbr"), part] : [part])));
+    // A name has few spaces: a line may break after each _, - or ., so a
+    // long one wraps between its words.
+    const shown = displayName(model);
+    const name = h("span", { class: "loaded-model-name", title: shown },
+      shown.split(/(?<=[_.-])/).flatMap((part, i) => (i ? [h("wbr"), part] : [part])));
     // The browser mode's "waiting": no volume is open to run it on yet,
     // said as what to do.
     const status = model.status && model.status !== "running"

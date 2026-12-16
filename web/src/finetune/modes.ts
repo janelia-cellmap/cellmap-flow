@@ -44,6 +44,25 @@ export function finetuneModes(entry: ModelEntry): FinetuneMode[] {
   return modes;
 }
 
+/** Whether a model's channels are affinities (`mito_aff_z`, `mito_aff_y`,
+ * `mito_aff_x`), by the server's test: a channel name containing "_aff"
+ * (portable/label_it.py affinity_offsets). */
+export function hasAffinityChannels(entry: ModelEntry): boolean {
+  return entry.manifest.channels.some((channel) => channel.includes("_aff"));
+}
+
+/** What a model is trained on, and what its output is, as the browser tells
+ * it (the server's autodetect_output_type, by its channel-name test):
+ * "affinities" for a model with a channel named `*_aff*`, whose output
+ * leads to separate objects, else "binary", a score for each voxel. What a
+ * paint volume's plan, the seed methods and a model list's row (models/
+ * metadata.ts listFacts) all read. */
+export type OutputType = "affinities" | "binary";
+
+export function outputTypeOf(entry: ModelEntry): OutputType {
+  return hasAffinityChannels(entry) ? "affinities" : "binary";
+}
+
 /** Whether `entry` reads one slice, a 2D model (else a 3D one, whose
  * whole network trains on cubes); false when its geometry cannot be read. */
 export function readsOneSlice(entry: ModelEntry): boolean {
