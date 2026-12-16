@@ -25,7 +25,9 @@ dependencies = [
     "numcodecs==0.15.0",
     "zarr==2.18.4",
     "s3fs",
-    "torch",    
+    # torch 2.16 has no torch.jit.script, which TorchScript models and their
+    # tests use; lift this once nothing here needs torch.jit.
+    "torch<2.16",
     "universal_pathlib",
     "mwatershed",
     "neuroglancer",

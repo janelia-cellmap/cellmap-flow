@@ -67,6 +67,18 @@ class SerializableInterface:
     # python-data.test.ts holds it equal to what the ports run).
     browser = False
 
+    # What the Processing tab shows for this step, in both modes (the browser
+    # page is rendered from the same listing): a plain name in place of the
+    # class name, one line saying what the step does to the image, and a
+    # clearer label for a parameter whose name is not one (a parameter left
+    # out is shown by its name). They are for display only: the class name
+    # stays the step's identifier wherever a chain is stored or sent (name(),
+    # to_dict, YAML and JSON configs, layer URLs). A step that sets no
+    # display_name (a plugin's, say) is shown by its class name.
+    display_name = None
+    description = ""
+    param_labels = {}
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         init = cls.__dict__.get("__init__")
@@ -168,6 +180,13 @@ class InputNormalizer(SerializableInterface):
 
 class ChannelSelector(InputNormalizer):
     browser = True
+    display_name = "Raw channel"
+    description = (
+        "Picks which channel of the raw image the models read."
+    )
+    param_labels = {
+        "channel": "Channel (0 is the first)",
+    }
 
     def __init__(self, channel=0):
         self.channel = int(channel)
@@ -178,6 +197,13 @@ class ChannelSelector(InputNormalizer):
 
 
 class Dilate(InputNormalizer):
+    display_name = "Grow bright areas"
+    description = (
+        "Grows bright areas outward: each voxel takes the brightest value in a cube around it."
+    )
+    param_labels = {
+        "size": "Cube side in voxels (1 changes nothing)",
+    }
     def __init__(self, size=1):
         self.size = int(size)
 
@@ -188,6 +214,17 @@ class Dilate(InputNormalizer):
 
 
 class EuclideanDistance(InputNormalizer):
+    display_name = "Distance to the edge"
+    description = (
+        "For an image of labelled objects: replaces each voxel with its distance to the edge of its object."
+    )
+    param_labels = {
+        "anisotropy": "Voxel size (one number, used for z, y and x)",
+        "black_border": "Count the block's border as an edge (True or False)",
+        "parallel": "Threads",
+        "type": "edt (0 outside objects) or sdf (negative outside)",
+        "activation": "Squash the distances with: tanh, relu, sigmoid or None",
+    }
     def __init__(
         self,
         anisotropy=50,
@@ -251,6 +288,15 @@ class EuclideanDistance(InputNormalizer):
 
 class MinMaxNormalizer(InputNormalizer):
     browser = True
+    display_name = "Scale to 0–1"
+    description = (
+        "Clips to the range you give, then rescales it so its lowest value is 0 and its highest is 1."
+    )
+    param_labels = {
+        "min_value": "Lowest value (becomes 0)",
+        "max_value": "Highest value (becomes 1)",
+        "invert": "Swap dark and bright (True or False)",
+    }
 
     def __init__(self, min_value=0.0, max_value=255.0, invert=False):
         self.min_value = float(min_value)
@@ -274,6 +320,13 @@ class MinMaxNormalizer(InputNormalizer):
 
 class LambdaNormalizer(InputNormalizer):
     browser = True
+    display_name = "Formula"
+    description = (
+        "Applies a formula you type to every voxel, with x for the image: 2*x-1 turns 0–1 into −1 to 1."
+    )
+    param_labels = {
+        "expression": "Formula (x is the image)",
+    }
 
     def __init__(self, expression: str):
         self.expression = expression
@@ -309,6 +362,14 @@ class LambdaNormalizer(InputNormalizer):
 
 class ZScoreNormalizer(InputNormalizer):
     browser = True
+    display_name = "Subtract mean, divide by spread"
+    description = (
+        "Subtracts the mean you give, then divides by the standard deviation you give."
+    )
+    param_labels = {
+        "mean": "Mean to subtract",
+        "std": "Standard deviation to divide by",
+    }
 
     def __init__(self, mean=0.0, std=1.0):
         self.mean = float(mean)
@@ -324,8 +385,10 @@ class ZScoreNormalizer(InputNormalizer):
 
 def op_listing(classes) -> list[dict]:
     """The registry entries of ``classes``, in that order: each op's name, its
-    constructor's parameters with their defaults ("" for one without), and
-    whether the browser mode runs it too (``browser``)."""
+    constructor's parameters with their defaults ("" for one without),
+    whether the browser mode runs it too (``browser``), and what the
+    Processing tab shows for it (``display_name``, the class name for a step
+    that sets none, ``description`` and ``param_labels``)."""
     listing = []
     for cls in classes:
         params = {
@@ -333,7 +396,11 @@ def op_listing(classes) -> list[dict]:
             for name, param in inspect.signature(cls.__init__).parameters.items()
             if name != "self"
         }
-        listing.append({"class_name": cls.__name__, "name": cls.__name__, "params": params, "browser": cls.browser})
+        listing.append({
+            "class_name": cls.__name__, "name": cls.__name__, "params": params, "browser": cls.browser,
+            "display_name": cls.display_name or cls.__name__, "description": cls.description,
+            "param_labels": dict(cls.param_labels),
+        })
     return listing
 
 

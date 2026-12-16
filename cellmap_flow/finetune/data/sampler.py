@@ -111,6 +111,15 @@ FOREGROUND_SHARE = 1 / 3
 ANCHOR_SHARE = 0.25
 
 
+class NothingPainted(ValueError):
+    """The volume has no annotated voxel, painted or imported, to train on.
+
+    Its own class so that the training job can say so in words (session_loop
+    prints markers.NOTHING_PAINTED): this is what a first run most often
+    fails on, and the fix is to paint.
+    """
+
+
 class PatchSampler:
     """The patch centres of one annotation volume, and the draw among them.
 
@@ -320,7 +329,7 @@ class PatchSampler:
         # session.
         chunks = wa.list_chunk_keys(s0_path, separator=".", ndim=3)
         if not chunks:
-            raise ValueError(
+            raise NothingPainted(
                 f"Volume zarr at {self.volume_zarr_path} has no populated chunks. "
                 "Paint annotations or import crops first."
             )
@@ -394,7 +403,7 @@ class PatchSampler:
 
         n_dense, n_sparse = int(self.dense.shape[0]), int(self.sparse.shape[0])
         if n_dense == 0 and n_sparse == 0:
-            raise ValueError(
+            raise NothingPainted(
                 f"Volume zarr at {self.volume_zarr_path} has populated chunks "
                 "but no annotated voxels. Paint annotations or import crops first."
             )
