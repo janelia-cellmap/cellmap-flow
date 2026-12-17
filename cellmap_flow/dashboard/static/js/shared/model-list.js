@@ -127,7 +127,10 @@ function mbText(mb) {
 // "ONNX"), the ways it can be finetuned ("LoRA + full", "head + full"), its
 // size (its largest weights file, or its parameters when that is not known)
 // and its copy that runs in the browser, by the precisions that copy comes in
-// ("browser: fp32/fp16/int8w"). Nothing for a field not given.
+// ("browser: fp32/fp16/int8w"). Nothing for a field not given. What its
+// output is shows on the row; the rest, which matter when choosing how to
+// run or finetune it rather than which model to pick, open under an "i"
+// after it (the help text's details.more), so a row stays short.
 export function factTags(facts) {
   const modes = facts.finetune_modes || [];
   const variants = facts.variants || [];
@@ -136,14 +139,20 @@ export function factTags(facts) {
     ? tag(mbText(facts.size_mb), `Its largest weights file${params ? `; ${params}` : ""}`)
     : params && tag(params, "Its parameters");
   const kind = OUTPUT_KINDS[facts.output_type];
-  return [
-    kind ? tag(...kind) : null,
+  const technical = [
     (facts.formats || []).map((format) => tag(format, "Weight format")),
     modes.length ? tag(modes.map((mode) => MODE_WORDS[mode] || mode).join(" + "), "How it can be finetuned (the training form's Finetune mode)") : null,
     size,
     facts.browser_copy
       ? tag(variants.length ? `browser: ${variants.map((v) => v.variant).join("/")}` : "browser",
         `Runs in the browser, as ${facts.browser_copy}${variants.length ? `: ${variants.map((v) => `${v.variant} ${mbText(v.file_mb)}`).join(", ")}` : ""}`)
+      : null,
+  ].flat().filter(Boolean);
+  return [
+    kind ? tag(...kind) : null,
+    technical.length
+      ? [" ", h("details", { class: "more" }, h("summary", { "aria-label": "Formats and size", title: "Formats and size" }, "i"),
+        h("span", { class: "more-body" }, technical))]
       : null,
   ];
 }
