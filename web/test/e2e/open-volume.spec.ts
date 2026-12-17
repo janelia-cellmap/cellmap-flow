@@ -73,7 +73,7 @@ test.describe("open another volume", () => {
     await expect(page.locator("#my_iframe")).toBeHidden();
     await expect(page.locator("#datasetPathInput")).toBeFocused();
     await expect(panel.getByText("Open another volume")).toBeVisible();
-    await expect(panel.getByText("No Viewer Connected")).toBeHidden();
+    await expect(panel.locator(".no-data-title.no-viewer-only")).toBeHidden();
     await page.locator("#cancelOpenDatasetBtn").click();
     await expect(panel).toBeHidden();
     await expect(page.locator("#my_iframe")).toBeVisible();

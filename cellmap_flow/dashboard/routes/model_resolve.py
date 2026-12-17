@@ -65,9 +65,12 @@ def resolve_model():
 
 class AddModel(BaseModel):
     """A model entry to run: ``type``, its parameters and ``name``, as resolve
-    answers them with what ``needs`` asked filled in."""
+    answers them with what ``needs`` asked filled in. ``install_envs``: the
+    pixi environments, not installed yet, that the person agreed to install
+    (as a Submit's, dashboard/requests.py)."""
 
     entry: dict
+    install_envs: list[str] = []
 
 
 @model_resolve_bp.route("/api/models/add", methods=["POST"])
@@ -77,10 +80,15 @@ def add_model():
     The model joins the session's models and jobs like one Submit started, so
     it stays running while it is ticked on the Models tab (the page adds a
     ticked box for it) and is stopped when unticked. A 400 names what is
-    wrong with the entry; a 409, a model of that name already running.
+    wrong with the entry; a 409, a model of that name already running, or,
+    with ``needs_install``, one whose pixi environment is not installed yet
+    and was not agreed to (as the Models tab's Submit answers): the page
+    asks, then sends the same entry again with ``install_envs``.
     """
     from cellmap_flow.config.yaml import ConfigError
-    from cellmap_flow.dashboard.services.launch import _launch, drop_config, run_model, running_names
+    from cellmap_flow.dashboard.services.launch import (
+        EnvsNotInstalled, _launch, agree_to_install, drop_config, run_model, running_names,
+    )
     from cellmap_flow.dashboard.state import get_session
     from cellmap_flow.models.registry import build_model
 
@@ -98,6 +106,10 @@ def add_model():
         model_config = build_model(entry, name)
     except (ConfigError, ValueError, TypeError) as e:
         return jsonify({"success": False, "error": str(e)}), 400
+    try:
+        agree_to_install([model_config], body.install_envs)
+    except EnvsNotInstalled as e:
+        return jsonify({"success": False, "error": str(e), "needs_install": e.needs}), 409
     staying = running_names()
     drop_config(name)
     session.models_config.append(model_config)

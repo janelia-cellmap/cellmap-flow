@@ -37,8 +37,10 @@ Commands
        instead (:ref:`resampling`).
    * - ``yaml CONFIG``
      - The same for every model a YAML file lists, with its normalization
-       and postprocessing (:doc:`yaml_config`). ``--validate-only`` checks
-       the file; ``--list-types`` lists the model types.
+       and postprocessing (:doc:`yaml_config`). Every run checks the file,
+       the dataset and each model's files before it starts anything;
+       ``--validate-only`` stops there. ``--list-types`` lists the model
+       types.
    * - ``add REF``
      - Print the model entry for a path, URL, Hugging Face repo, zoo nickname
        or Cellpose model name, as YAML for a config's ``models:``; ``--run

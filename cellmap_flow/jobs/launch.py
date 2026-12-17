@@ -515,6 +515,14 @@ def start_hosts(
     return job
 
 
+def _minutes(seconds) -> str:
+    """``seconds`` as a person says it: "3 minutes", "90 seconds"."""
+    if seconds % 60:
+        return f"{seconds} seconds"
+    minutes = seconds // 60
+    return f"{minutes} minute{'' if minutes == 1 else 's'}"
+
+
 def _wait_on_queue(job, job_name, candidate, index, candidates):
     """Wait for ``job``, submitted to ``candidate``, the ``index``-th of
     ``candidates``, to report its address.
@@ -526,9 +534,21 @@ def _wait_on_queue(job, job_name, candidate, index, candidates):
     # Give an unstarted job less patience while there is somewhere
     # else to try, and the full wait once this is the last option.
     more_to_try = index < len(candidates) - 1
-    host = job.wait_for_host(
-        timeout=PENDING_FALLBACK_SECONDS if more_to_try else 300
-    )
+    patience = PENDING_FALLBACK_SECONDS if more_to_try else 300
+    # What the log says next to "waiting for a free GPU" (lsf.py
+    # wait_for_host), for someone who does not know there are queues.
+    if more_to_try:
+        if_still_waiting = (
+            f"If none is free on {candidate} after {_minutes(patience)}, it "
+            f"tries {candidates[index + 1]} by itself."
+        )
+    else:
+        if_still_waiting = (
+            f"{candidate} is the last GPU queue to try: if none is free after "
+            f"{_minutes(patience)}, the model is not started and you can "
+            f"Submit it again."
+        )
+    host = job.wait_for_host(timeout=patience, if_still_waiting=if_still_waiting)
     # observed_status(), not get_status(): the latter falls back to
     # self.status, which starts out RUNNING, so an unreadable bjobs
     # would look like "it started" and stop the fallback exactly when
@@ -540,7 +560,7 @@ def _wait_on_queue(job, job_name, candidate, index, candidates):
     # Started but still loading its model: that is not a queue
     # problem, so wait on this job rather than trying elsewhere.
     if observed == JobStatus.RUNNING:
-        host = job.wait_for_host(timeout=STARTUP_TIMEOUT_SECONDS)
+        host = job.wait_for_host(timeout=STARTUP_TIMEOUT_SECONDS, if_still_waiting=if_still_waiting)
         observed = None if host else job.observed_status()
 
     if host:
@@ -578,14 +598,17 @@ def _wait_on_queue(job, job_name, candidate, index, candidates):
 
     if more_to_try:
         logger.warning(
-            f"Job {job.job_id} has not started on {candidate} after "
-            f"{PENDING_FALLBACK_SECONDS}s; killing it and trying "
-            f"{candidates[index + 1]}"
+            f"No GPU came free for {job_name} on {candidate} in "
+            f"{_minutes(PENDING_FALLBACK_SECONDS)}, so it is trying "
+            f"{candidates[index + 1]} instead. Nothing is wrong, and there is "
+            f"nothing you need to do. (job {job.job_id} withdrawn)"
         )
         job.kill()
         return None
     job.kill()
     raise _logged(JobStartError(
-        f"Job {job.job_id} for {job_name} did not start on "
-        f"{' or '.join(candidates)}; it has been killed"
+        f"{job_name} did not start: no GPU came free on "
+        f"{' or '.join(candidates)}. The cluster is busy; Submit it again in "
+        f"a few minutes, or tick more GPU Queues under Server Configuration. "
+        f"(job {job.job_id} withdrawn)"
     ))

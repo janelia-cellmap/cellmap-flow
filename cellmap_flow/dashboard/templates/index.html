@@ -317,48 +317,60 @@
              (data-viewer="pending", web/src/browser.css); main.ts names it. #}
           <div id="viewerOpening" class="no-data-desc" role="status">Opening the volume&hellip;</div>
           {% endif %}
-          <div class="no-data-title no-viewer-only">No Viewer Connected</div>
+          <div class="no-data-title no-viewer-only">{% if mode == "browser" %}Open a volume{% else %}No dataset open{% endif %}</div>
           {# viewer-only: what the panel says when Open Dataset shows it over a
              viewer, in place of the no-viewer-only lines. #}
           <div class="no-data-title viewer-only">Open another {% if mode == "browser" %}volume{% else %}dataset{% endif %}</div>
           <div class="no-data-desc viewer-only">
             {% if mode == "browser" %}
-            Enter its URL below, or pick a folder on this machine. The models carry over and run on it.
+            Paste its web address (URL) below, or pick its folder on this computer. The models carry over and run on it.
             {% else %}
             Enter its path below. The running models carry over to it, each shown as soon as its server has opened it: no new job, no model loaded again.
             {% endif %}
           </div>
           {# In the browser mode (mode == "browser", set by web/build/render.py) the
-             data is read from a URL, not a path on a file system, the line's
-             rest under an "i" (css/dark.css details.more). Flask passes no
-             mode, so it keeps the wording below. #}
+             data is read from a URL or a folder picked on this computer, not
+             a path on the server's file system, the line's rest under an "i"
+             (css/dark.css details.more). Flask passes no mode, so it keeps
+             the wording below: a path as docs/source/data_paths.rst takes
+             them, which runs on past the .zarr or .n5 to the image in it. #}
           <div class="no-data-desc no-viewer-only">
             {% if mode == "browser" %}
-            Enter the URL of an OME-Zarr volume below to open it in the viewer. <details class="more"><summary aria-label="More">i</summary><span class="more-body">No volume is open. The URL must be that of a public OME-Zarr volume, one served with CORS, such as an OpenOrganelle dataset; or pick a folder on this machine. The models run in this browser.</span></details>
+            To start, open an image volume: paste its web address (URL) below, or pick its folder on this computer. <details class="more"><summary aria-label="More">i</summary><span class="more-body">A web address must be the image's own folder inside its .zarr or .n5 (for example &hellip;/jrc_mus-liver.zarr/recon-1/em/fibsem-uint8), public, and readable by other web pages (CORS), as OpenOrganelle's volumes are. Zarr, N5 and Neuroglancer precomputed volumes are read, in 3D.</span></details>
             {% else %}
-            No Neuroglancer URL configured. Enter a dataset path below to connect the viewer.
+            Enter the path of an image below to open it in the viewer: the image's own folder inside its .zarr or .n5, on the cluster's file system or at an s3://, gs:// or https:// address.
             {% endif %}
           </div>
           <div class="no-data-input-group">
             {# The datasets connected to before, newest first (connect.js fills the
                datalist from this browser's storage); the browser's own form
                history, a few entries starting with what is typed, is off. #}
-            <input type="text" id="datasetPathInput" class="form-control" list="recentDatasets" autocomplete="off" placeholder="{% if mode == 'browser' %}https://host/path/volume.zarr{% else %}/path/to/dataset.zarr{% endif %}" style="flex:1;" />
+            <input type="text" id="datasetPathInput" class="form-control" list="recentDatasets" autocomplete="off" placeholder="{% if mode == 'browser' %}https://host/path/volume.zarr/image{% else %}/path/to/volume.zarr/image{% endif %}" style="flex:1;" />
             <datalist id="recentDatasets"></datalist>
             <button type="button" class="btn btn-primary" id="setDataBtn">Connect</button>
           </div>
           {# Browser mode only: a folder on this machine, through the File System
              Access API. The button opens the directory picker and the panel takes
-             a folder dropped on it (web/src/local, which hides the button where a
-             browser has no picker). Flask passes no mode, so none of this is on
-             its page. #}
+             a folder dropped on it (web/src/local-folder, which hides the button
+             and #localPickHelp where a browser has no picker). Under it, what
+             to pick (the page finds the image in the folder picked:
+             local-folder/find-image.ts) and what leaves this computer: nothing
+             of the image unless the person sends it (AI annotate's slices,
+             to Google); the rest under the "i" is what the page does send or
+             fetch. Flask passes no mode, so none of this is on its page. #}
           {% if mode == "browser" %}
           <div id="localFolderGroup">
             <button type="button" class="btn btn-outline-secondary" id="browseLocalBtn">Browse local folder&hellip;</button>
-            <span id="localFolderHint">or drop an OME-Zarr, zarr or N5 folder on this panel</span>
+            <span id="localFolderHint">or drop the folder on this panel</span>
+          </div>
+          <div id="localFolderHelp" class="no-data-desc">
+            <div id="localPickHelp">Pick the image's .zarr or .n5 folder, or a folder that holds it. <details class="more"><summary aria-label="More">i</summary><span class="more-body">A zarr or N5 image is a folder, not a file, and its name usually ends in .zarr or .n5. Pick that folder, a folder above it, or the image's own folder inside it: the page looks for the image, and asks which one when the folder holds several. Do not pick a resolution level inside the image (a folder named s0, s1 or 0, 1 and so on): it opens on its own, without the other levels and sometimes without its voxel size. The image must be 3D; of several channels, the Processing tab picks the one the models read. A TIFF or other file is not read: save it as OME-Zarr first.</span></details></div>
+            <div>Your image stays on this computer: the page reads it here, in the browser, and uploads nothing. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The models are downloaded from Hugging Face and run in this browser, on this computer's graphics card. The image leaves this computer only if you send it: AI annotate (Finetune tab) sends the slice you ask it to label to Google, under your own key. Share copies a link with the volume's address, the models and the view, never the image, and a link to a folder on this computer opens only in this browser. Publish (Finetune tab) uploads a model you trained to your own Hugging Face account, not the image. The public site counts visits: the app's address, the screen's width and the site you came from, nothing you open.</span></details></div>
           </div>
           {% endif %}
-          <div id="setDataStatus" style="font-size:11px;color:var(--text-muted);text-align:center;"></div>
+          {# pre-line: a path that is not an image is answered with the images
+             found inside it, one to a line (io/check.py). #}
+          <div id="setDataStatus" style="font-size:13px;color:var(--text-muted);text-align:center;white-space:pre-line;overflow-wrap:anywhere;max-width:640px;"></div>
           <div class="viewer-only">
             <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelOpenDatasetBtn">Cancel</button>
           </div>
@@ -372,6 +384,19 @@
          above the tabs, as it is about the Models tab's Resample. The
          chain's suggestions are in the Processing tab. Padded as the tabs
          below it are. #}
+      {# What went wrong while starting without stopping the dashboard
+         (Session.notify): a config file's model that did not start, an extra
+         layer that could not be opened. On the page, since the log that also
+         has it is the job's, which the person looking at this page may never
+         have seen. Each closes with its x; the browser mode passes none. #}
+      {% for notice in startup_notices|default([]) %}
+      <div class="alert alert-warning alert-dismissible fade show startup-notice" role="alert"
+        style="margin: 12px 12px 0; font-size: 14px; overflow-wrap: anywhere;">
+        <strong>{{ notice.title }}</strong><br />
+        {{ notice.text }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+      {% endfor %}
       <div id="modelAdviceBanner" style="padding: 12px 12px 0;"></div>
       {% include "_dashboard.html" %}
     </div>
@@ -400,31 +425,45 @@
   {% endif %}
 
   {% if ask_server_config %}
-  <!-- Server Config Setup Modal: only where jobs go to LSF -->
+  {% import "_server_config_help.html" as config_help %}
+  {# The first-run dialog: only where jobs go to the cluster, and only until
+     the settings are saved once (~/.cellmap_flow/server_config.yaml). It
+     cannot be closed without Save, so every field says what it is and
+     starts at the value the dashboard would use anyway (server_config: the
+     site's defaults, and the charge group of the job the dashboard itself
+     runs in when it is one, jobs.lsf.own_charge_group): someone who knows
+     none of them can press Save. #}
   <div class="modal fade" id="serverConfigModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content bg-dark text-light">
         <div class="modal-header border-secondary">
-          <h5 class="modal-title">Server Configuration</h5>
+          <h5 class="modal-title">Cluster settings</h5>
         </div>
         <div class="modal-body">
-          <p style="color: #aaa;">No server configuration found. Please set your server parameters to continue.</p>
+          <p style="color: #aaa;">Asked once, the first time you use CellMap Flow: where your models run and who pays for it. The values below are the usual ones; if you are unsure, leave them and press Save. You can change them later on the Models tab, under Server Configuration.</p>
           <div class="mb-2">
             {# The GPU queues a job may run on: a dropdown of checkboxes (shared/gpu-queues.js), all ticked. #}
             <span class="form-label d-block">GPU Queues</span>
             <div id="modal_queue"></div>
+            <div class="form-text">{{ config_help.queues() }}</div>
           </div>
           <div class="mb-2">
             <label class="form-label" for="modal_charge_group">Charge Group</label>
-            <input type="text" class="form-control form-control-sm" id="modal_charge_group" value="" placeholder="e.g. cellmap" />
-          </div>
-          <div class="mb-2">
-            <label class="form-label" for="modal_nb_cores_worker">Cores per Worker</label>
-            <input type="number" class="form-control form-control-sm" id="modal_nb_cores_worker" value="12" />
+            <input type="text" class="form-control form-control-sm" id="modal_charge_group" value="{{ server_config.charge_group or '' }}" placeholder="e.g. cellmap" />
+            <div class="form-text">
+              {{ config_help.charge_group() }}
+              {% if server_config.charge_group %}Filled in with the one this session is billed to.{% else %}Left blank, the cluster bills your own default group.{% endif %}
+            </div>
           </div>
           <div class="mb-2">
             <label class="form-label" for="modal_nb_workers">Number of Workers</label>
-            <input type="number" class="form-control form-control-sm" id="modal_nb_workers" value="14" />
+            <input type="number" class="form-control form-control-sm" id="modal_nb_workers" value="{{ server_config.nb_workers }}" />
+            <div class="form-text">{{ config_help.workers() }}</div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label" for="modal_nb_cores_worker">Cores per Worker</label>
+            <input type="number" class="form-control form-control-sm" id="modal_nb_cores_worker" value="{{ server_config.nb_cores_worker }}" />
+            <div class="form-text">{{ config_help.cores_per_worker() }}</div>
           </div>
           <div id="modalConfigStatus" style="font-size: 0.85rem;"></div>
         </div>

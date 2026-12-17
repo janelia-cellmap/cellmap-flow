@@ -104,6 +104,22 @@ describe.skipIf(!python)("the rank routes, on the portable Python", () => {
     expect(ctx.infer.served().map((s) => s.entry.name)).toEqual([NAME_56]);
   });
 
+  it("score a model as served for a finetune's before and after: the ranking's score, nothing served, nothing remembered", async () => {
+    const { ctx, handle } = await painted();
+    const ranked = body(await handle(request("POST", "/api/finetune/rank/score", { name: NAME_56 })));
+    await ctx.session.update({ rankFits: {} });
+    const served = body(await handle(request("POST", "/api/finetune/rank/score", { name: NAME_56, as_served: true, select_channel: 0 })));
+    const same = ({ objects_found, background_right, cutoff, object_voxels, background_voxels }: any) => ({ objects_found, background_right, cutoff, object_voxels, background_voxels });
+    expect(served.success).toBe(true);
+    expect(same(served)).toEqual(same(ranked));
+    expect(ctx.session.state.rankFits).toEqual({});
+    // A model not served is not served for it: no score.
+    const serves = ctx.infer.serves.length;
+    const unserved = await handle(request("POST", "/api/finetune/rank/score", { name: NAME_54, as_served: true }));
+    expect(unserved.status).toBe(400);
+    expect(ctx.infer.serves).toHaveLength(serves);
+  });
+
   it("give an affinity model's layer the sigmoid and the threshold fitted to the paint, and its objects cut there by the advice", async () => {
     // Its score called a painted pair joined above the cut-off, so the row
     // shows that decision; the chain into a segmentation stays one click

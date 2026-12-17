@@ -70,6 +70,18 @@ def test_a_background_fix_far_from_any_foreground_is_drawn(annotation_volume):
     assert any(1 in ann and 2 not in ann for ann in _drawn(dataset))
 
 
+def test_a_background_scribble_of_a_sparse_crop_far_from_any_foreground_is_drawn(annotation_volume):
+    """A crop imported as sparse is scribbles, as paint is: taken as a densely
+    labelled crop, only its foreground was a patch centre, and its background
+    further than half a patch from any was never in one. A dense crop's box
+    stays the dense pool."""
+    box = {"annotation_offset_voxels": [0, 0, 0], "annotation_shape_voxels": [64, 64, 64]}
+    as_sparse = annotation_volume(FAR_APART, crops=[{**box, "mode": "sparse"}], name="sparse").dataset()
+    assert any(1 in ann and 2 not in ann for ann in _drawn(as_sparse))
+    as_dense = annotation_volume(FAR_APART, crops=[{**box, "mode": "dense"}], name="dense").dataset()
+    assert all(2 in ann for ann in _drawn(as_dense))
+
+
 def test_both_classes_are_counted_wherever_they_are_annotated(annotation_volume):
     """What the single-class warning goes by. Neither pool holds a crop's
     background, and the painted pool is only what lies outside every crop."""

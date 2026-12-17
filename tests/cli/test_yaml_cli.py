@@ -37,7 +37,11 @@ def test_there_are_example_run_configs_to_check():
 
 
 @pytest.mark.parametrize("path", EXAMPLE_RUN_CONFIGS)
-def test_the_example_run_configs_are_valid(path, placeholder_cellmap_folders):
+def test_the_example_run_configs_are_valid(path, placeholder_cellmap_folders, monkeypatch):
+    # The examples name data on Janelia's disks, which the machine running
+    # the tests need not have, and model files by placeholder paths.
+    monkeypatch.setattr("cellmap_flow.io.check.check_dataset", lambda path: None)
+    monkeypatch.setattr("cellmap_flow.models.registry.missing_files", lambda model: [])
     result = CliRunner().invoke(yaml_cli.main, [path, "--validate-only"])
     assert result.exit_code == 0 and "Configuration is valid" in result.output, result.output
 
@@ -159,4 +163,7 @@ def test_only_the_servers_that_started_are_shown(monkeypatch, caplog, failing, v
                 yaml_cli.run_multiple(models, RAW, "grp", "gpu_h100")
     assert viewers == ([RAW] if viewer_opened else [])
     assert any("bad" in r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR), "the failure is said"
+    # A dashboard that opens without one of its models says which on its page.
+    notices = [notice["title"] for notice in get_session().startup_notices]
+    assert [("bad" in title, "good" in title) for title in notices] == ([(True, False)] if viewer_opened else [])
 

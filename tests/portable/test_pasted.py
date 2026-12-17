@@ -33,6 +33,8 @@ def test_the_dashboards_dataset_field_opens_a_path_pasted_from_neuroglancer(dash
     viewer = SimpleNamespace(shared_state=SimpleNamespace(raw_state={}, add_changed_callback=lambda callback: None))
     monkeypatch.setattr(index_page, "new_viewer", lambda path, scales: opened.append(path) or viewer)
     monkeypatch.setattr(index_page, "viewer_url", lambda viewer: "http://viewer/")
+    # The address is made up: nothing answers there to be checked.
+    monkeypatch.setattr("cellmap_flow.io.check.check_dataset", lambda path: None)
     assert dashboard.post("/api/set-data", json={"dataset_path": PASTED}).status_code == 200
     assert (opened, get_session().dataset_path) == ([PATH], PATH)
 

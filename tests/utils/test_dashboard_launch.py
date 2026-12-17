@@ -121,6 +121,21 @@ def test_add_builds_a_pasted_models_entry_and_runs_it_in_its_environment(viewer,
     bad = dashboard.post("/api/models/add", json={"entry": {"type": "nope", "name": "x"}})
     assert bad.status_code == 400 and "nope" in bad.get_json()["error"]
 
+    # A model whose pixi environment is not installed yet starts nothing and
+    # is asked about, as a Submit's is; sent again agreeing, it starts.
+    import collections
+
+    from cellmap_flow.models import envs
+
+    monkeypatch.setattr(envs, "to_install", lambda models: {"fly": [m.name for m in models]})
+    monkeypatch.setattr(jobs_launch, "_installs", collections.defaultdict(jobs_launch._EnvInstall))
+    other = {"entry": {"type": "script", "script_path": str(script), "name": "other"}}
+    asked = dashboard.post("/api/models/add", json=other)
+    assert asked.status_code == 409 and asked.get_json()["needs_install"] == [{"env": "fly", "models": ["other"]}]
+    assert len(commands) == 1
+    assert dashboard.post("/api/models/add", json={**other, "install_envs": ["fly"]}).status_code == 200
+    assert len(commands) == 2
+
 
 # What an onnx export's manifest declares (cellmap/onnx-web-models).
 DECLARED = [{"name": "MinMaxNormalizer", "min_value": 0, "max_value": 255},

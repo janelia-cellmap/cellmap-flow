@@ -1,17 +1,23 @@
 
   <div style="padding: 12px 12px 0 12px;">
+    {# The tab the page opens on. With no model running or starting there is
+       nothing for Processing's lists to act on, and picking a model is the
+       first thing to do: Models (open_on_models, from routes/index_page.py;
+       always so in the browser's page, web/build/render.py, which is rendered
+       before any model is loaded). With one, say from `cellmap_flow yaml`,
+       Processing, as the page always opened. #}
     <!-- Nav Tabs -->
     <ul class="nav nav-tabs" id="myTab" role="tablist">
       <li class="nav-item" role="presentation">
         <button
-          class="nav-link"
+          class="nav-link{% if open_on_models %} active{% endif %}"
           id="model-tab"
           data-bs-toggle="tab"
           data-bs-target="#models"
           type="button"
           role="tab"
           aria-controls="models"
-          aria-selected="false"
+          aria-selected="{{ 'true' if open_on_models else 'false' }}"
         >
           Models
         </button>
@@ -20,14 +26,14 @@
            one Apply (_processing_tab.html). -->
       <li class="nav-item" role="presentation">
         <button
-          class="nav-link active"
+          class="nav-link{% if not open_on_models %} active{% endif %}"
           id="processing-tab"
           data-bs-toggle="tab"
           data-bs-target="#processing"
           type="button"
           role="tab"
           aria-controls="processing"
-          aria-selected="true"
+          aria-selected="{{ 'false' if open_on_models else 'true' }}"
         >
           Processing
         </button>
@@ -94,7 +100,7 @@
     <!-- Tab Contents -->
     <div class="tab-content" id="myTabContent">
       <div
-        class="tab-pane fade py-3"
+        class="tab-pane fade{% if open_on_models %} show active{% endif %} py-3"
         id="models"
         role="tabpanel"
         aria-labelledby="model-tab"
@@ -102,7 +108,7 @@
         {% include "_models_tab.html" %}
       </div>
       <div
-        class="tab-pane fade show active py-3"
+        class="tab-pane fade{% if not open_on_models %} show active{% endif %} py-3"
         id="processing"
         role="tabpanel"
         aria-labelledby="processing-tab"

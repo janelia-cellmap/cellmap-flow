@@ -40,8 +40,16 @@ def rank_tally(args, arrays):
 
 
 def rank_score(args, arrays):
-    """The score of ``tallies`` (``rank.rank_score``) for ``channels``, an ``affinity`` model's or not; null when nothing was counted."""
-    return rank.rank_score(_tallies(args["tallies"]), args["channels"], bool(args["affinity"]))
+    """The score of ``tallies`` (``rank.rank_score``) for ``channels``, an
+    ``affinity`` model's or not, on its channel ``only`` when one is given;
+    null when nothing was counted."""
+    return rank.rank_score(_tallies(args["tallies"]), args["channels"], bool(args["affinity"]), args.get("only"))
+
+
+def nothing_to_score(args, arrays):
+    """``rank.nothing_to_score``: why the paint gave ``name``, an
+    ``affinity`` model or not, nothing to score, as a sentence."""
+    return rank.nothing_to_score(args["name"], bool(args["affinity"]))
 
 
 def windowed(args, arrays):

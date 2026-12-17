@@ -71,14 +71,33 @@ Opening a volume
 
 **A URL.** Paste the URL of an OME-Zarr group or array served with CORS
 (``Access-Control-Allow-Origin``). Public S3 and GCS buckets are, such as
-`OpenOrganelle <https://openorganelle.janelia.org>`_'s; the connect panel's
-placeholder is one of them.
+`OpenOrganelle <https://openorganelle.janelia.org>`_'s. The URL is the
+image's own folder inside its ``.zarr`` or ``.n5`` (the example above ends
+``.zarr/recon-1/em/fibsem-uint8``), not the ``.zarr`` itself: a web folder
+cannot be looked through for the image, so the panel says when none is at
+the address.
 
 **A folder on your machine.** In Chrome or Edge, *Browse local folder…* on the
 connect panel opens a directory picker, and the panel takes an OME-Zarr, zarr
-or N5 folder dropped on it from the file manager. Nothing is uploaded: the
-page reads the files itself. The browser asks once to allow reading the
-folder, and again after a reload. Firefox and Safari have no directory picker.
+or N5 folder dropped on it from the file manager. Pick the image's ``.zarr``
+or ``.n5`` folder, a folder above it, or the image's own folder inside it:
+the page looks for the image (up to five folders down), opens it when there
+is one, and asks which when there are several. A resolution level picked on
+its own (``s0``) opens alone, without the other levels and, for an OME-Zarr,
+without its voxel size. The image must be 3D; a folder with no zarr or N5
+image in it (TIFFs, say) is refused with what to pick instead. The browser
+asks once to allow reading the folder, and again after a reload. Firefox and
+Safari have no directory picker.
+
+**What leaves your machine.** Nothing of the image: the page reads it in the
+browser, from the folder or straight from its URL, and uploads nothing. The
+models are downloaded from Hugging Face and run in the browser. The image
+leaves only when you send it: *AI annotate* sends the plane you ask it to
+label to Google, under your own key. *Share* copies a link with the
+volume's address, the models and the view, never the image, so a link to a
+folder on your machine opens only in the browser that picked it (Share says
+so). *Publish* uploads a model you trained to your own Hugging Face account.
+The public site's visit count is described above.
 
 **Another volume.** *Open Volume* in the header shows the connect panel in
 the viewer's place, for a URL or a folder; the models you have running carry
@@ -108,8 +127,8 @@ on that channel.
 Running the models over a region
 --------------------------------
 
-The viewer computes the chunks it shows, and keeps none of them. The *Save
-predictions* tab runs the models served on the Models tab over a region, or
+The viewer computes the chunks it shows, and keeps none of them. The
+*Export* tab runs the models served on the Models tab over a region, or
 the whole volume, on your GPU, and saves each one's predictions as an
 OME-Zarr in a folder on your machine, to open in the app again or to copy to
 the cluster.
@@ -141,7 +160,16 @@ the cluster.
    during a run asks first. If a
    ``<model>.zarr`` is in the folder already, the tab asks before replacing
    it (it is deleted first, so the old chunks do not mix with the new ones).
-5. *Show the saved predictions in the viewer* adds each saved zarr as a
+5. When the run ends, the tab says what each model saved: where
+   (``<folder>/<model>.zarr``), the array in voxels and its size in nm or µm,
+   whether it holds predictions or object labels, what it takes on disk, how
+   many chunks were empty and left out, and whether a cancelled or failed
+   run left it unfinished; under it, what to do next (open it here or in
+   another program, open it again another day, send it). It does not count
+   the objects of a saved segmentation or give their volume: each chunk is
+   segmented on its own, so an object crossing chunks has a different id in
+   each chunk in the file (a merging step joins them in the viewer only).
+6. *Show the saved predictions in the viewer* adds each saved zarr as a
    ``<model> (saved)`` layer, read back from the folder, over the model's live
    layer.
 

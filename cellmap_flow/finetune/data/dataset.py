@@ -103,7 +103,7 @@ class VirtualPatchDataset(Dataset):
         input_norm_config: the session's input normalization, applied to
             every raw patch (see reader.input_normalizers).
         dense_to_sparse_ratio: fraction in [0, 1] of patches drawn from
-            the dense pool (FG voxels inside any imported_crops bbox).
+            the dense pool (FG voxels inside any crop imported as dense).
             ``None`` (default) means auto: 0.5 if both pools have voxels,
             else 1.0 (use the non-empty pool exclusively).
         good_regions: the session's good regions, ``{"offset_nm",
@@ -205,7 +205,7 @@ class VirtualPatchDataset(Dataset):
             f"VirtualPatchDataset: patch centres from {sampler.annotated_chunks} annotated "
             f"chunk(s) ({sampler.chunk_files} chunk files on disk) of {self.volume_zarr_path}: "
             f"{n_sparse} painted voxels ({n_sparse_fg} foreground, {n_sparse - n_sparse_fg} "
-            f"background), {n_dense} foreground voxels in imported crops; "
+            f"background), {n_dense} foreground voxels in densely labelled imported crops; "
             f"patches_per_epoch={self.patches_per_epoch}, "
             f"dense_ratio={sampler.effective_dense_ratio:.3f} "
             f"({'auto' if sampler.dense_to_sparse_ratio is None else 'explicit'}), "

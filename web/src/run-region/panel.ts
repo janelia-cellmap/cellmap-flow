@@ -2,7 +2,8 @@
 // alone) and its flows. The tab runs the models served on the Models tab
 // over a region of the open volume, or all of it, and saves each model's
 // predictions as an OME-Zarr in a folder on this machine; then the zarrs
-// open in the viewer, read back from the folder, beside the live layers.
+// open in the viewer, read back from the folder, beside the live layers,
+// and the tab says what was saved where, how big, and what to do with it.
 //
 // It is wired here, in the page, rather than by a dashboard script talking
 // to /api/ routes: the folder is picked with the File System Access API,
@@ -40,7 +41,7 @@ import {
   chunkStart, describePlan, isPlan, largeRunWarning, latestBox, type ModelPlan, planModel, type RegionNm, regionError,
   roundedOut, RUN_REGION_LAYER, runRegionLayer, sameRegion, snappedRegion, wholeVolumeNm, withBox,
 } from "./region";
-import { describeProgress, provenance, type RunOutcome, type RunProgress, runRegion, type RunTarget } from "./run";
+import { describeProgress, describeSaved, provenance, type RunOutcome, type RunProgress, runRegion, type RunTarget, savedSummary } from "./run";
 
 /** The tab's elements, by the ids templates/_run_tab.html and _dashboard.html
  * give them (tests/web/test_render.py checks each is on the browser's page
@@ -72,6 +73,7 @@ export const IDS = {
   progress: "runProgress",
   progressBar: "runProgressBar",
   progressText: "runProgressText",
+  saved: "runSaved",
   results: "runResults",
   log: "runLog",
 } as const;
@@ -90,6 +92,22 @@ export const NO_FOLDER_NOTE: Hint = {
   short: "Saving to a folder needs Chrome or Edge; here you get a zip.",
   more: `Chrome and Edge have the File System Access API. In this browser a run of up to ${formatBytes(ZIP_LIMIT_BYTES)} of predictions is kept in memory and saved as a zip of the .zarr folders.`,
 };
+
+/** What to do with a saved run, under what was saved: a line, the rest
+ * under an "i". `folder` is the folder's name, or null for a run saved as a
+ * zip. What the "i" says other programs read is engine.ts materialize's
+ * format (zarr v2, OME-Zarr 0.4, gzip unless Compression is None). */
+function nextSteps(folder: string | null): Hint {
+  const here = folder === null
+    ? "Unzip the file to get one .zarr folder per model."
+    : `Show the saved predictions in the viewer, below, reads them back from ${folder} beside the live layers.`;
+  return {
+    short: "Next: look at it here, open it in another program, or send it to someone.",
+    more: `${here} Each .zarr is a folder holding an OME-Zarr image, placed where the region is in the volume: Neuroglancer, napari and Python (zarr) open it, and Fiji when Compression was None. `
+      + "To open it here another day, use Open Volume and Browse local folder and pick the .zarr: it opens as the volume itself, not over the image it was predicted from. "
+      + "To share it, send the .zarr folder (zipped) or copy it to storage the other person can reach: the header's Share copies a link to the volume, the models and the view, and does not carry files on this computer.",
+  };
+}
 
 /** How long typing in the region's fields pauses before the box in the
  * viewer is redrawn to them (showTypedBox): each redraw sets the viewer's
@@ -124,7 +142,7 @@ export function installRunRegionUi(ctx: AppContext, opts: { folders?: HandleStor
     chooseFolder: byId<HTMLButtonElement>(IDS.chooseFolder)!, folderDrop: byId(IDS.folderDrop)!, folderName: byId(IDS.folderName)!,
     folderNote: byId(IDS.folderNote)!,
     start: byId<HTMLButtonElement>(IDS.start)!, cancel: byId<HTMLButtonElement>(IDS.cancel)!, status: byId(IDS.status)!,
-    progress: byId(IDS.progress)!, progressBar: byId(IDS.progressBar)!, progressText: byId(IDS.progressText)!,
+    progress: byId(IDS.progress)!, progressBar: byId(IDS.progressBar)!, progressText: byId(IDS.progressText)!, saved: byId(IDS.saved)!,
     results: byId(IDS.results)!, log: byId<HTMLTextAreaElement>(IDS.log)!,
   };
   const folders = opts.folders ?? indexedDbHandles<OutputFolder>();
@@ -488,6 +506,7 @@ export function installRunRegionUi(ctx: AppContext, opts: { folders?: HandleStor
     const controller = new AbortController();
     running = controller;
     setBusy(true);
+    el.saved.replaceChildren();
     el.results.replaceChildren();
     if (zipHref) URL.revokeObjectURL(zipHref);
     zipHref = null;
@@ -513,8 +532,24 @@ export function installRunRegionUi(ctx: AppContext, opts: { folders?: HandleStor
     if (outcome.error) status(`The run stopped: ${outcome.error}`, "error");
     else if (outcome.aborted) status("Cancelled. What was written stays.");
     else status(`Done in ${formatDuration(outcome.elapsedMs)}.`, "success");
+    showSaved(outcome, used ? used.name : null);
     if (used) offerViewer(outcome, used);
     if (memory) offerZip(outcome, memory, now);
+  }
+
+  /** After a run, whatever ended it: what each model's zarr holds, where it
+   * is and how big (run.ts describeSaved), then what to do with it
+   * (nextSteps) when anything was stored. */
+  function showSaved(outcome: RunOutcome, folderName: string | null): void {
+    const saved = savedSummary(outcome);
+    const lines = saved.map((s) => Object.assign(document.createElement("div"), { className: "mb-1", textContent: describeSaved(s) }));
+    if (saved.some((s) => s.stored > 0)) {
+      const next = Object.assign(document.createElement("div"), { className: "text-muted" });
+      const { short, more } = nextSteps(folderName);
+      setHint(next, short, more);
+      lines.push(next);
+    }
+    el.saved.replaceChildren(...lines);
   }
 
   /** After a folder run: a button that opens the zarrs written as layers. */
@@ -566,7 +601,7 @@ export function installRunRegionUi(ctx: AppContext, opts: { folders?: HandleStor
     const name = zipFileName(now);
     const link = Object.assign(document.createElement("a"), {
       className: "btn btn-sm btn-outline-secondary", href: zipHref, download: name,
-      textContent: `Save the predictions (${name}, ${formatBytes(zip.length)})`,
+      textContent: `Download the predictions (${name}, ${formatBytes(zip.length)})`,
     });
     el.results.replaceChildren(link);
     log(`${name}: ${formatBytes(zip.length)}, ready to save`);

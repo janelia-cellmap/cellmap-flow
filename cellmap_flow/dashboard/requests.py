@@ -397,17 +397,29 @@ class CreateVolume(BaseModel):
 
 
 class LoadCrops(BaseModel):
-    """Crops imported into the session's annotation volume: ``yaml`` is the
-    YAML's text or its path, ``output_path`` as for CreateVolume, and
-    ``load_id`` names the import's progress. ``model_name``, the model
-    picked, is only asked for when the session has no volume yet, to lay a
-    new one on its grid; without one the new volume is painted before any
-    model, as Start painting makes one."""
+    """Crops imported into the session's annotation volume. Which crops, one
+    of two ways: ``crops``, the form's rows, each an entry of
+    ``finetune.crop_loader.CropEntry`` (``path``, ``fg_ids``, ``bg_ids``,
+    ``mode``, ``connected_components``), or ``yaml``, a YAML's text or its
+    path, which lists the same entries under ``crops:``; both are read by
+    ``crop_loader.parse_crops``, which refuses what is wrong in them.
+    ``output_path`` is as for CreateVolume, and ``load_id`` names the
+    import's progress. ``model_name``, the model picked, is only asked for
+    when the session has no volume yet, to lay a new one on its grid;
+    without one the new volume is painted before any model, as Start
+    painting makes one."""
 
-    yaml: Annotated[str, _required("yaml", message="Missing 'yaml' field")] = Field(None, validate_default=True)
+    crops: Optional[list] = None
+    yaml: Optional[str] = None
     model_name: Optional[str] = None
     output_path: Any = None
     load_id: Any = None
+
+    @model_validator(mode="after")
+    def _crops_one_way(self):
+        if (self.crops is None) == (not self.yaml):
+            raise ValueError("Send the crops to import either as 'crops' (a list) or as 'yaml' (text or a path)")
+        return self
 
 
 # --- The finetune tab's AI annotation ----------------------------------------------

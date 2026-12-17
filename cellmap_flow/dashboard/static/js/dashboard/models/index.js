@@ -13,12 +13,13 @@
 // merge of the payloads (submitBody), and a ✕ tells every list.
 import { ApiError, postJSON } from "../../lib/api.js";
 import { announce, MODELS_CHANGED_EVENT } from "../../lib/events.js";
-import { pageData } from "../../lib/page-data.js";
+import { isBrowserMode, pageData } from "../../lib/page-data.js";
 import { poll } from "../../lib/poll.js";
 import * as addModel from "./add-model.js";
 import * as catalog from "./catalog.js";
 import * as cellpose from "./cellpose.js";
 import * as huggingface from "./huggingface.js";
+import { agreedToInstall } from "./install-envs.js";
 import * as jobLogs from "./job-logs.js";
 import * as loaded from "./loaded.js";
 import * as serverConfig from "./server-config.js";
@@ -72,7 +73,10 @@ export function initModelsTab() {
         : installing.length
           ? `Submitted ${started.join(", ")}: installing the pixi environment ${installing.join(", ")} first ` +
             "(once; several minutes), then starting (see Job Logs)"
-          : `Submitted ${started.join(", ")}: starting (see Job Logs)`);
+          // The browser answers once the models are served, and has no Job Logs.
+          : isBrowserMode()
+            ? `Submitted ${started.join(", ")}: Loaded models, above, says how each is doing`
+            : `Submitted ${started.join(", ")}: starting (see Job Logs)`);
       if (started.length) logs.watchStartingJobs();
       announce(MODELS_CHANGED_EVENT);
     })
@@ -83,7 +87,8 @@ export function initModelsTab() {
       // started, and the same Submit, sent again agreeing to install it,
       // installs it before that model's job.
       const needs = err instanceof ApiError && err.status === 409 ? err.body?.needs_install : null;
-      if (needs?.length && confirm(installQuestion(needs))) return submit({ ...body, install_envs: needs.map((n) => n.env) });
+      const agreed = agreedToInstall(err);
+      if (agreed) return submit({ ...body, install_envs: agreed });
       log(`Not submitted: ${message}`);
       if (!needs?.length) alert("Could not submit: " + message);
     });
@@ -106,18 +111,4 @@ export function initModelsTab() {
       submitButton.textContent = submitLabel;
     });
   });
-}
-
-// The question a Submit asks before installing the pixi environments its
-// models need: `needs` is the 409's needs_install, [{env, models}].
-function installQuestion(needs) {
-  const lines = needs.map(({ env, models }) =>
-    `${models.join(", ")} ${models.length === 1 ? "runs" : "run"} in the pixi environment "${env}", ` +
-    "which is not installed yet.");
-  const it = needs.length === 1 ? "it" : "them";
-  return [...lines, "",
-    `Install ${it} now? It takes several minutes, and only once: ${it === "it" ? "it is" : "they are"} ` +
-    "installed beside this cellmap-flow, for everyone who runs it. Job Logs shows the progress, and the " +
-    "model starts when it is done."]
-    .join("\n");
 }

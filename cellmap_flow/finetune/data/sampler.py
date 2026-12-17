@@ -1,14 +1,19 @@
 """Where a finetune patch is centred: the dense, sparse and rehearsal pools.
 
 Two-pool stratified sampling. The annotated voxels of a session's volume are
-split by its ``imported_crops`` boxes (recorded in the volume's attrs when
-YAML crops are imported):
+split by the boxes of its densely labelled imported crops (recorded in the
+volume's attrs, ``imported_crops``, when crops are imported; see
+``session.manifest.dense_crop_boxes``):
 
-- **dense pool**: foreground voxels inside any imported crop (abundant
-  ground truth);
-- **sparse pool**: annotated voxels outside every crop, background as well
-  as foreground (painted scribbles: by construction sparse and informative,
-  since the user paints where the base model failed).
+- **dense pool**: foreground voxels inside any crop imported as ``dense``
+  (abundant ground truth);
+- **sparse pool**: annotated voxels outside every such crop, background as
+  well as foreground (painted scribbles: by construction sparse and
+  informative, since the user paints where the base model failed). A crop
+  imported as ``sparse`` is scribbles too, labelled here and there with
+  unannotated voxels between, so its voxels are in this pool: taken as
+  dense, only its foreground was a patch centre, and its background
+  further than about half a patch from any foreground was never trained on.
 
 A patch picks a pool by ``dense_to_sparse_ratio`` (0.5/0.5 when both pools
 have voxels, the non-empty one when only one has), a random voxel of that
@@ -42,7 +47,7 @@ import numpy as np
 import worldarray as wa
 
 from cellmap_flow.finetune.data.reader import across
-from cellmap_flow.finetune.session.manifest import read_chunk, voxels_inside_any_bbox
+from cellmap_flow.finetune.session.manifest import dense_crop_boxes, read_chunk, voxels_inside_any_bbox
 from cellmap_flow.finetune.session.volume import volume_corner_nm
 from cellmap_flow.portable.regions import region_centre_voxels
 
@@ -109,6 +114,15 @@ FOREGROUND_SHARE = 1 / 3
 # whole network, and areas that had sat just below 0.5 turned into false
 # positives across the volume, where no patch ever looked.
 ANCHOR_SHARE = 0.25
+
+
+class NothingPainted(ValueError):
+    """The volume has no annotated voxel, painted or imported, to train on.
+
+    Its own class so that the training job can say so in words (session_loop
+    prints markers.NOTHING_PAINTED): this is what a first run most often
+    fails on, and the fix is to paint.
+    """
 
 
 class PatchSampler:
@@ -194,7 +208,8 @@ class PatchSampler:
         self._index_pools()
         self._index_planes(slice_planes)
         self._index_rehearsal()
-        # Painted sessions only, by default: imported crops are dense, and a
+        # Painted sessions only, by default (paint, or crops imported as
+        # sparse): crops imported as dense are labelled throughout, and a
         # run on them is unchanged unless asked.
         if anchor_fraction is not None:
             self.effective_anchor_fraction = max(0.0, min(1.0, float(anchor_fraction)))
@@ -278,8 +293,8 @@ class PatchSampler:
 
         zarr v2 stores one file per chunk, named ``z.y.x``, so only the chunks
         that were written are read, and each annotated voxel goes to the dense
-        pool (foreground inside an imported crop) or the sparse one (anything
-        annotated outside every crop).
+        pool (foreground inside a crop imported as dense) or the sparse one
+        (anything annotated outside every such crop).
         """
         s0_path = os.path.join(self.volume_zarr_path, "annotation", "s0")
         if not os.path.isdir(s0_path):
@@ -295,20 +310,9 @@ class PatchSampler:
         self.corner_nm = volume_corner_nm(
             root_attrs.get("dataset_offset_nm"), self.output_voxel_size
         )
-        imported = root_attrs.get("imported_crops", []) or []
         # The boxes as two stacked (M, 3) arrays, for vectorized membership
-        # tests. Empty when no YAML crops were imported.
-        if imported:
-            bbox_offsets = np.array(
-                [c["annotation_offset_voxels"] for c in imported], dtype=np.int64
-            )
-            bbox_shapes = np.array(
-                [c["annotation_shape_voxels"] for c in imported], dtype=np.int64
-            )
-            bbox_ends = bbox_offsets + bbox_shapes
-        else:
-            bbox_offsets = np.zeros((0, 3), dtype=np.int64)
-            bbox_ends = np.zeros((0, 3), dtype=np.int64)
+        # tests. Empty when no densely labelled crops were imported.
+        bbox_offsets, bbox_ends = dense_crop_boxes(root_attrs)
 
         arr = wa.open(s0_path, units=None)  # index reads only
         self.shape_voxels = np.array(arr.shape, dtype=int)
@@ -320,7 +324,7 @@ class PatchSampler:
         # session.
         chunks = wa.list_chunk_keys(s0_path, separator=".", ndim=3)
         if not chunks:
-            raise ValueError(
+            raise NothingPainted(
                 f"Volume zarr at {self.volume_zarr_path} has no populated chunks. "
                 "Paint annotations or import crops first."
             )
@@ -351,7 +355,7 @@ class PatchSampler:
             n_foreground += int(is_fg.sum())
             n_annotated += is_fg.size
             if bbox_offsets.shape[0] == 0:
-                # No imported crops: everything is sparse (painted).
+                # No densely labelled crops: everything is sparse (painted).
                 n_fg_chunks += 1
                 sparse_rows.append((annotated_local + chunk_origin).astype(POOL_DTYPE))
                 sparse_is_fg.append(is_fg)
@@ -394,7 +398,7 @@ class PatchSampler:
 
         n_dense, n_sparse = int(self.dense.shape[0]), int(self.sparse.shape[0])
         if n_dense == 0 and n_sparse == 0:
-            raise ValueError(
+            raise NothingPainted(
                 f"Volume zarr at {self.volume_zarr_path} has populated chunks "
                 "but no annotated voxels. Paint annotations or import crops first."
             )

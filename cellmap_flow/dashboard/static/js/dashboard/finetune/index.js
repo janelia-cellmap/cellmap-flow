@@ -4,8 +4,10 @@
 // Each module drives one part of the tab; this one wires them together:
 // - training-form.js: the form, kept across reloads, and the GPU queue picker;
 // - models.js: the model picker;
-// - crops.js: Start painting (a new annotation volume), Load Crops from
-//   YAML, annotated regions, Save;
+// - crops.js: Start painting (a new annotation volume), annotated regions,
+//   Save;
+// - crop-import.js: Use existing annotations, label volumes made elsewhere
+//   copied into the paint, from its form or a YAML (server only);
 // - brush.js: Object, Background and New object, which set what the brush
 //   paints and arm it in the viewer (lib/viewer-bridge.js);
 // - volume-grid.js: Start painting's voxel size when no model is loaded, for a
@@ -41,6 +43,7 @@
 import { readJSON, writeJSON } from "../../lib/stored.js";
 import { initAiAnnotate } from "./ai-annotate.js";
 import { initBrush } from "./brush.js";
+import { initCropImport } from "./crop-import.js";
 import { initCrops } from "./crops.js";
 import { initGoodRegionMarks } from "./good-region-marks.js";
 import { initJobMonitor } from "./job-monitor.js";
@@ -67,7 +70,9 @@ export function initFinetuneTab() {
 
   const form = initTrainingForm();
   const picker = initModelPicker({ log, savedModelName: form.saved && form.saved.selectedModelName });
-  const crops = initCrops({ log, picker, form, grid: initVolumeGrid(), brushes: initBrush({ log }) });
+  const brushes = initBrush({ log });
+  const crops = initCrops({ log, picker, form, grid: initVolumeGrid(), brushes });
+  initCropImport({ log, picker, brushes, volumeReady: crops.volumeReady });
   initSessions({ log, addToViewer: crops.addToViewer, volumeReady: crops.volumeReady });
   initLabelIt({ log });
   initGoodRegionMarks({ log });

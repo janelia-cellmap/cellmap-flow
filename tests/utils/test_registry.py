@@ -89,6 +89,8 @@ def test_one_entry_gives_one_config_from_the_cli_a_yaml_and_the_form(dashboard, 
 
     built = []
     monkeypatch.setattr(infer, "launch", lambda model, *args, **kwargs: built.append(model.to_dict()))
+    # tmp_path stands in for a dataset: nothing here opens it.
+    monkeypatch.setattr("cellmap_flow.io.check.check_dataset", lambda path: None)
     monkeypatch.setattr(startup, "generate_neuroglancer_url", lambda path: None)
     monkeypatch.setattr(LauncherSettings, "save", lambda self: None)
     get_session().models_config = []

@@ -68,8 +68,9 @@ export function init() {
       statusEl.textContent = message;
     }
     // The text fields are sent even when blank (blank walltime means the
-    // queue default), so before they hold the server's values an Update
-    // would wipe the charge group and time limit.
+    // site's default, jobs/site.py default_walltime), so before they hold
+    // the server's values an Update would wipe the charge group and time
+    // limit.
     if (!loaded) {
       fail("Still loading the current config, try again.");
       load();

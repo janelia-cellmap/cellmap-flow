@@ -62,14 +62,14 @@ import { defaultTile, is3d, tileChoices } from "../../finetune/full/graph";
 import { BLOCK_COSTS, checkTileSide, writableBlocks } from "../../finetune/full/run-full";
 import { webgpuMissing } from "../../finetune/full/tfjs";
 import { loadGoodRegions, saveGoodRegions } from "../../finetune/good-regions";
-import { finetuneModes, MODE_NOUN, readsOneSlice, refuseMode, sourceOf } from "../../finetune/modes";
+import { finetuneModes, hasAffinityChannels, MODE_NOUN, outputTypeOf, readsOneSlice, refuseMode, sourceOf } from "../../finetune/modes";
 import { withMetadata } from "../../finetune/onnx-proto";
 import { runFinetune } from "../../finetune/run";
 import { HEAD_LOSSES } from "../../finetune/head-trainer";
 import { channelChoice } from "../../finetune/target-call";
 import type { DistillationScope, FinetuneOptions, HeadLoss, RunFinetune } from "../../finetune/types";
 import { DEFAULT_OPTIONS, FULL_LEARNING_RATE } from "../../finetune/types";
-import { CHUNK_DIR, chunkBoxes, chunkKey, createVolume, currentVolume, hasAffinityChannels, paintedChunkIndices, planPaintVolume, plannedFor, planVolume, readPaintedChunk, readVolume, supersedeVolume, viewPixelNm, VOLUME_CALLS } from "../../finetune/volume";
+import { CHUNK_DIR, chunkBoxes, chunkKey, createVolume, currentVolume, paintedChunkIndices, planPaintVolume, plannedFor, planVolume, readPaintedChunk, readVolume, supersedeVolume, viewPixelNm, VOLUME_CALLS } from "../../finetune/volume";
 import { volumeZip, VOLUME_ZIP_SUFFIX } from "../../finetune/zip";
 import { parseVoxelSize } from "../../infer/geometry";
 import { inTab, volumeGroups } from "../../kept";
@@ -499,7 +499,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
       }
     }
     const autoServe = body.auto_serve !== false;
-    const outputType = hasAffinityChannels(model.entry) ? "affinities" : "binary";
+    const outputType = outputTypeOf(model.entry);
     const job = jobs.submit({
       ctx,
       entry: model.entry,

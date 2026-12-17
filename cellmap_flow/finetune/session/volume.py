@@ -407,26 +407,33 @@ def majority_vote_downsample(labels: np.ndarray, factors) -> np.ndarray:
 
 
 def write_crop_into_volume(volume_meta: dict, entry, *, progress_callback=None) -> dict:
-    """Write a YAML crop's labels into the volume at the crop's physical place.
+    """Write an imported crop's labels into the volume at the crop's physical place.
 
+    ``entry`` is a :class:`~cellmap_flow.finetune.crop_loader.CropEntry`.
     The labels are remapped to 1 background and 2+ foreground, resampled to
     the volume's voxel size if it differs, and written into ``annotation/s0``
     in parallel slabs, in the volume's dtype; ``progress_callback(done,
-    total)`` follows the slabs. The import is appended to the volume's
-    ``imported_crops`` attr (the trainer's dense pool and the overlay's
-    boxes), and returned.
+    total)`` follows the slabs. The import is recorded in the volume's
+    ``imported_crops`` attr, in place of an earlier import of the same path
+    (the overlay's boxes, and with its ``mode`` the trainer's pools:
+    ``session.manifest.dense_crop_boxes``), and returned: where it lies, and
+    how many voxels of object and of background it brought.
+
+    Raises ``crop_loader.CropImportError``, a sentence for the person
+    importing, and writes nothing, for a crop that cannot be read as a label
+    volume (``locate_crop``), none of whose voxels has a label asked for
+    (``no_matching_labels``), or that lies outside the volume
+    (``outside_dataset``).
     """
-    from cellmap_flow.finetune.crop_loader import _read_voxel_size_and_offset, remap_labels
+    from cellmap_flow.finetune.crop_loader import CropImportError, locate_crop, remap_labels
     from cellmap_flow.io.metadata import open_level
 
     started = time.time()
-    sub, src_voxel_size_nm, src_offset_nm = _read_voxel_size_and_offset(entry.path)
+    sub, src_voxel_size_nm, src_offset_nm = locate_crop(entry.path)
     # The whole crop at once, decoding chunks on the job's threads
     # (worldarray's shared context, sized by its thread_budget).
     crop = open_level(str(Path(entry.path, *sub)), units=None)
     src_data = crop.read_index((0,) * crop.meta.ndim, crop.meta.shape)
-    if src_data.ndim != 3:
-        raise ValueError(f"Crop {entry.path}: expected 3D (z, y, x), got shape {src_data.shape}")
     remapped = remap_labels(
         src_data,
         fg_ids=entry.fg_ids,
@@ -434,6 +441,19 @@ def write_crop_into_volume(volume_meta: dict, entry, *, progress_callback=None) 
         mode=entry.mode,
         connected_components=entry.connected_components,
     )
+    if not remapped.any():
+        # Nothing would be annotated: say which numbers the crop does hold,
+        # which is what the person needs to put the labels right.
+        held = np.unique(src_data)
+        shown = ", ".join(str(int(v)) for v in held[:12]) + (" and more" if held.size > 12 else "")
+        asked = sorted({*(entry.fg_ids or []), *entry.bg_ids})
+        raise CropImportError(
+            f"No voxel of {entry.path} has "
+            + (f"the label{'' if len(asked) == 1 else 's'} {', '.join(map(str, asked))}" if asked
+               else "a label other than 0")
+            + f": it holds {shown}. Set the object and background labels to numbers it holds.",
+            "no_matching_labels",
+        )
 
     voxel_size = np.array(volume_meta["output_voxel_size"], dtype=float)
     if not np.allclose(src_voxel_size_nm, voxel_size):
@@ -455,6 +475,7 @@ def write_crop_into_volume(volume_meta: dict, entry, *, progress_callback=None) 
             # ratios and upsampling, where block voting does not apply.
             remapped = zoom(remapped, scale_ratio, order=0, grid_mode=True, mode="nearest")
     n_fg = int(np.count_nonzero(remapped >= 2))
+    n_bg = int(np.count_nonzero(remapped == 1))
 
     # Corner to corner (src_offset_nm is the crop's voxel-0 lower corner):
     # resampling keeps that corner where it was (block voting and grid_mode
@@ -479,14 +500,13 @@ def write_crop_into_volume(volume_meta: dict, entry, *, progress_callback=None) 
         # it internally consistent. The error names the dataset this volume
         # was built over, which next to the crop's path often makes the
         # mismatch obvious.
-        raise ValueError(
-            f"Crop {entry.path} write region "
-            f"[{z0}:{z0+sz}, {y0}:{y0+sy}, {x0}:{x0+sx}] is outside the "
-            f"annotation volume, whose shape is {tuple(arr.shape)}. This "
-            f"volume was built over {volume_meta.get('dataset_path', 'an unknown dataset')}. "
-            "Check that the crop was annotated on that same dataset -- a crop "
-            "from a different one is the most common cause -- and otherwise "
-            "check its OME-NGFF translation against the dataset offset."
+        raise CropImportError(
+            f"{entry.path} lies outside the dataset being annotated, "
+            f"{volume_meta.get('dataset_path', 'an unknown dataset')}: by its metadata it covers voxels "
+            f"[{z0}:{z0+sz}, {y0}:{y0+sy}, {x0}:{x0+sx}] (z, y, x) of the paint, whose shape is "
+            f"{tuple(arr.shape)}. Check that the crop was annotated on this dataset (a crop from "
+            "another one is the usual cause); if it was, its voxel size or offset is wrong in its metadata.",
+            "outside_dataset",
         )
 
     # Z slabs, as many as there are threads to write them (worldarray's
@@ -520,9 +540,17 @@ def write_crop_into_volume(volume_meta: dict, entry, *, progress_callback=None) 
         "name": entry.name,
         "annotation_offset_voxels": [int(z0), int(y0), int(x0)],
         "annotation_shape_voxels": [int(sz), int(sy), int(sx)],
+        # dense or sparse: whether its box is the trainer's dense pool.
+        "mode": entry.mode,
         "n_fg_voxels": n_fg,
+        "n_bg_voxels": n_bg,
     }
-    imported = list(read_root_attrs(volume_meta["zarr_path"]).get("imported_crops", []))
+    # One record per path: a crop imported again (say after its labels were
+    # put right) is written over itself, and counts once.
+    imported = [
+        c for c in read_root_attrs(volume_meta["zarr_path"]).get("imported_crops", [])
+        if c.get("path") != entry.path
+    ]
     update_root_attrs(volume_meta["zarr_path"], {"imported_crops": imported + [record]})
     return record
 
