@@ -175,8 +175,7 @@ def submit_models():
                                        body.run_voxel_sizes, body.install_envs)
     except EnvsNotInstalled as e:
         session.resample = resample_before
-        needs = [{"env": env, "models": names} for env, names in e.missing.items()]
-        return jsonify({"success": False, "error": str(e), "needs_install": needs}), 409
+        return jsonify({"success": False, "error": str(e), "needs_install": e.needs}), 409
     except ValueError as e:
         session.resample = resample_before
         return jsonify({"success": False, "error": str(e)}), 400
