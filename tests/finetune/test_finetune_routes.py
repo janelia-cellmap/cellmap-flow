@@ -115,7 +115,7 @@ def submit(client, trainable_session, monkeypatch):
 
 
 @pytest.mark.parametrize("volume, request_data, sent", [
-    pytest.param(CROPPED, {}, dict(mask_unannotated=False, loss_type="margin"), id="imported crops are dense"),
+    pytest.param(CROPPED, {}, dict(mask_unannotated=False, loss_type="bce"), id="imported crops are dense"),
     # A distance target needs 3D boundaries, which scribbles do not have; they
     # bound the distance instead. The form's distillation of 0.01 held nothing
     # else in place.
@@ -296,7 +296,7 @@ def test_the_model_list_takes_what_a_model_declares_and_never_builds_it(client, 
     models = {m["name"]: m for m in client.get("/api/finetune/models").get_json()["models"]}
     assert {k: models["onnx"][k] for k in declared} == declared
     # Without a geometry, why not: its server is not up yet, or it is not running.
-    assert set(models["starting"]) == set(models["stopped"]) == {"name", "status", "finetune_modes"}
+    assert set(models["starting"]) == set(models["stopped"]) == {"name", "status", "output_type", "finetune_modes"}
     assert models["starting"]["status"] != models["stopped"]["status"]
 
 

@@ -750,7 +750,7 @@
       "batch_size": 8,
       "learning_rate": 0.0001,
       "learning_rate_schedule": "cosine",
-      "loss_type": "margin",
+      "loss_type": "auto",
       "margin": 0.3,
       "label_smoothing": 0.1,
       "distillation_lambda": 0.01,
@@ -1661,9 +1661,10 @@
           "type": "integer"
         },
         "loss_type": {
-          "default": "margin",
-          "description": "The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
+          "default": "auto",
+          "description": "The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
           "enum": [
+            "auto",
             "dice",
             "bce",
             "combined",
@@ -1924,9 +1925,10 @@
           "type": "integer"
         },
         "loss_type": {
-          "default": "margin",
-          "description": "The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
+          "default": "auto",
+          "description": "The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
           "enum": [
+            "auto",
             "dice",
             "bce",
             "combined",

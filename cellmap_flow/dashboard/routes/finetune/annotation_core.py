@@ -4,7 +4,7 @@ Routes: GET ``/api/finetune/models``, POST ``/api/finetune/create-volume``,
 and GET and POST ``/api/finetune/user-prefs``.
 
 A model's entry says, with its geometry, whether it trains one channel at a
-time (``channel_choice``, common.channel_choice): training's submit refuses
+time (``channel_choice``, common.trains_one_channel): training's submit refuses
 such a model without the channel the paint is for (``channel_pick_refusal``).
 
 A volume is made for a model, on the grid its prediction is served on, or
@@ -35,11 +35,11 @@ from cellmap_flow.dashboard.routes.finetune.blueprint import finetune_bp
 from cellmap_flow.dashboard.routes.finetune.common import (
     DEFAULT_OUTPUT_PATH,
     annotation_dtype_for,
-    channel_choice,
     current_chain,
     ensure_corrections_storage,
     find_model_config,
     load_user_prefs,
+    model_target,
     rewrite_minio_url_for_proxy,
     save_user_prefs,
     session_store,
@@ -380,12 +380,15 @@ def get_finetune_models():
     "selected_model", "raw_voxel_sizes"}``.
 
     Each model is ``{"name", "write_shape" (nm), "output_voxel_size",
-    "output_channels", "channels", "channel_choice", "finetune_modes"}``:
+    "output_channels", "channels", "output_type", "channel_choice",
+    "finetune_modes"}``:
     ``channels`` the output channels' names (None when nothing names them),
+    ``output_type`` what it trains on when the model says without being
+    built (common.model_target: "affinities", "flows", else None),
     ``channel_choice`` whether training takes one of them at a time
-    (common.channel_choice); with ``finetune_refusal`` too, why, when it
+    (common.trains_one_channel); with ``finetune_refusal`` too, why, when it
     cannot be finetuned at all. One whose geometry nothing knows yet is
-    ``{"name", "status", "finetune_modes"}`` instead, its ``status``
+    ``{"name", "status", "output_type", "finetune_modes"}`` instead, its ``status``
     "waiting for its server" or, stopped on the Models tab, "not running".
     """
     try:
@@ -418,13 +421,16 @@ def get_finetune_models():
             # yet, its ``status``, until its server answers.
             config = configs_by_name.get(name)
             geometry = listed_geometry(name, config)
+            # What it trains on, by the same rule, so without building it
+            # either: for the form's Auto loss, which a model still starting
+            # has too, and for whether it trains one channel at a time.
+            output_type, _ = model_target(config, lambda: geometry and geometry["channels"])
             if geometry is None:
                 geometry = {"status": _waiting(name)}
             else:
-                # By the same rule, so without building it either.
-                geometry["channel_choice"] = channel_choice(config, geometry["output_channels"], geometry["channels"])
+                geometry["channel_choice"] = trains_one_channel(output_type, geometry["output_channels"])
             seen.add(name)
-            entry = {"name": name, **geometry, "finetune_modes": _finetune_modes(config)}
+            entry = {"name": name, **geometry, "output_type": output_type, "finetune_modes": _finetune_modes(config)}
             # Why it cannot be finetuned, for the training form to say
             # (ModelConfig.finetune_refusal, which never raises).
             refusal = config.finetune_refusal() if config is not None else None

@@ -224,6 +224,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
         output_voxel_size: s.info.output_voxel_size,
         output_channels: s.info.output_channels,
         channels: s.entry.manifest.channels.length ? [...s.entry.manifest.channels] : null,
+        output_type: outputTypeOf(s.entry),
         channel_choice: channelChoice(s.entry),
         finetune_modes: modes,
         ...(modes.includes("full") ? { full_training: await fullTraining(s.entry) } : {}),
