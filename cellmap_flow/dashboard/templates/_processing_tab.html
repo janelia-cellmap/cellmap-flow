@@ -45,7 +45,7 @@
       <div class="form-check mb-2 d-flex align-items-baseline">
         <span class="drag-handle me-2">⋮⋮</span>
         <input
-          class="form-check-input flex-shrink-0 {{ checkbox_class }}"
+          class="form-check-input {{ checkbox_class }}" style="flex-shrink: 0"
           type="checkbox"
           id="{{ row_id }}_enabled"
           name="{{ row_id }}_enabled"
@@ -53,8 +53,12 @@
           {% if item.checked %}checked{% endif %}
         />
         <div class="ms-2 flex-grow-1">
-          <label class="form-check-label" for="{{ row_id }}_enabled">{{ item.display_name }}</label>
-          <details class="more"><summary aria-label="What it does">i</summary><span class="more-body form-text">{{ item.description }} In a saved configuration this step is named <code>{{ item.name }}</code>.</span></details>
+          {# The name's last word and the "i" do not part, so the "i" is
+             never on a line of its own; what it opens wraps as usual. #}
+          {% set words = item.display_name.rsplit(" ", 1) %}
+          {% if words|length > 1 %}<label class="form-check-label" for="{{ row_id }}_enabled">{{ words[0] }}</label>{% endif %}
+          <span class="text-nowrap"><label class="form-check-label" for="{{ row_id }}_enabled">{{ words[-1] }}</label>
+          <details class="more"><summary aria-label="What it does">i</summary><span class="more-body form-text text-wrap">{{ item.description }} In a saved configuration this step is named <code>{{ item.name }}</code>.</span></details></span>
         </div>
       </div>
       <div class="ps-4 step-params" style="display: {{ 'block' if item.checked else 'none' }};">

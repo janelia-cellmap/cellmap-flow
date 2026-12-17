@@ -56,9 +56,9 @@ class SigmoidPostprocessor(PostProcessor):
 
     browser = True
 
-    display_name = "Scores to 0–1"
+    display_name = "Sigmoid"
     description = (
-        "Sigmoid: maps the model's raw scores (logits) to 0–1."
+        "Maps the model's raw scores (logits) to 0–1."
     )
 
     def _process(self, data):
@@ -207,9 +207,9 @@ class ArgmaxPostprocessor(PostProcessor):
     """
 
     browser = True
-    display_name = "Pick the strongest channel"
+    display_name = "Argmax"
     description = (
-        "Argmax: each voxel gets the number of its highest-scoring channel."
+        "Each voxel gets the number of its highest-scoring channel."
     )
     param_labels = {
         "threshold": "Cut-off: a voxel whose best score is below it is background (None for no cut-off)",
@@ -352,9 +352,9 @@ class LabelPostprocessor(PostProcessor):
     """
 
     browser = True
-    display_name = "Separate objects"
+    display_name = "Connected components"
     description = (
-        "Connected components: each connected piece of a mask gets its own number."
+        "Each connected piece of a mask gets its own number."
     )
     param_labels = {
         "channel": "Channel (0 is the first)",
@@ -391,7 +391,7 @@ class LabelPostprocessor(PostProcessor):
 
 class MortonSegmentationRelabeling(PostProcessor):
     browser = True
-    display_name = "Unique numbers across blocks"
+    display_name = "Unique IDs per block"
     description = (
         "Offsets each block's object numbers, so no two blocks share one."
     )
@@ -443,9 +443,9 @@ class AffinityPostprocessor(PostProcessor):
     """
 
     browser = True
-    display_name = "Objects from affinities"
+    display_name = "Mutex watershed"
     description = (
-        "Mutex watershed: groups an affinity model's voxels into separate objects."
+        "Groups an affinity model's voxels into separate objects."
     )
     param_labels = {
         "bias": "Affinity above which neighbours join",
@@ -521,7 +521,7 @@ class AffinityPostprocessor(PostProcessor):
 
 class SimpleBlockwiseMerger(PostProcessor):
     browser = True
-    display_name = "Join objects across blocks"
+    display_name = "Merge across blocks"
     description = (
         "Merges objects that touch across block borders, so each keeps one number."
     )

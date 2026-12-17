@@ -83,7 +83,7 @@ def _rows(html, row_class, checkbox_class):
     """(name, checked, {param: value}) for each list row, in page order."""
     rows = []
     for block in re.split(rf'<div class="{row_class} ', html)[1:]:
-        checkbox = re.search(rf'<input[^>]*class="form-check-input [^"]*{checkbox_class}"[^>]*>', block, re.S).group(0)
+        checkbox = re.search(rf'<input[^>]*class="form-check-input {checkbox_class}"[^>]*>', block, re.S).group(0)
         rows.append((re.search(r'value="([^"]*)"', checkbox).group(1), re.search(r"\schecked\b", checkbox) is not None,
                      dict(re.findall(r'data-param="([^"]*)"\s*value="([^"]*)"', block))))
     return rows

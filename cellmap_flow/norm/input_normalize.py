@@ -197,9 +197,9 @@ class ChannelSelector(InputNormalizer):
 
 
 class Dilate(InputNormalizer):
-    display_name = "Grow bright areas"
+    display_name = "Dilation"
     description = (
-        "Dilation: each voxel takes the brightest value in a cube around it."
+        "Each voxel takes the brightest value in a cube around it."
     )
     param_labels = {
         "size": "Cube side in voxels (1 changes nothing)",
@@ -214,9 +214,9 @@ class Dilate(InputNormalizer):
 
 
 class EuclideanDistance(InputNormalizer):
-    display_name = "Distance to the edge"
+    display_name = "Distance transform"
     description = (
-        "Distance transform: for labelled objects, each voxel's distance to its object's edge."
+        "For labelled objects, each voxel's distance to its object's edge."
     )
     param_labels = {
         "anisotropy": "Voxel size (one number, used for z, y and x)",
@@ -290,7 +290,7 @@ class MinMaxNormalizer(InputNormalizer):
     browser = True
     display_name = "Scale to 0–1"
     description = (
-        "Min–max: clips to the range you give, then rescales it to 0–1."
+        "Clips to the range you give, then rescales it to 0–1 (min–max)."
     )
     param_labels = {
         "min_value": "Lowest value (becomes 0)",
@@ -362,9 +362,9 @@ class LambdaNormalizer(InputNormalizer):
 
 class ZScoreNormalizer(InputNormalizer):
     browser = True
-    display_name = "Subtract mean, divide by spread"
+    display_name = "Z-score"
     description = (
-        "Z-score: subtracts the mean you give, then divides by the standard deviation you give."
+        "Subtracts the mean you give, then divides by the standard deviation you give."
     )
     param_labels = {
         "mean": "Mean to subtract",
