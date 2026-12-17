@@ -345,9 +345,7 @@ def rank_score():
         output_type, offsets = autodetect_output_type(config, None, None)
         offsets = None if output_type != "affinities" else _offsets(offsets)
         boxes = [box for box in map(lambda index: _painted_box(volume, index), rank.spread(chunks, rank.RANK_BLOCKS)) if box]
-        nothing = (f"The paint gives {name} nothing to score: "
-                   + ("an affinity is between two painted neighbours, so paint strokes, not single voxels." if offsets
-                      else "only the edges between object and background strokes are painted, and those are not counted."))
+        nothing = rank.nothing_to_score(name, bool(offsets))
         if as_served:
             # The model as its layer shows it, through the session's input
             # normalization, on the channel asked for: the score alone.

@@ -91,7 +91,7 @@ export class FakeInference implements Inference {
   private parkedViews = new Map<string, ServedModel>();
   /** How many times each entry's bytes were asked for. */
   bytesAsked = new Map<string, number>();
-  stats: InferenceStats = { provider: null, device: null, blocks: 0, inflight: 0, lastMs: null, avgMs: null, status: "idle" };
+  stats: InferenceStats = { avgMs: null };
   failOpen: string | null = null;
 
   constructor(dataset: DatasetInfo | null = null) {
@@ -174,10 +174,6 @@ export class FakeInference implements Inference {
   }
 
   onEquivalences(_listener: (view: string, sets: string[][]) => void): () => void {
-    return () => {};
-  }
-
-  onStats(): () => void {
     return () => {};
   }
 
@@ -484,7 +480,6 @@ export function fakeContext(options: { dataset?: DatasetInfo | null; state?: Par
     infer: new FakeInference(options.dataset === undefined ? DATASET : options.dataset),
     viewer: new FakeViewer(),
     paint: new MemoryPaintStore(),
-    events: new EventTarget(),
     log: (line) => void logged.push(line),
     logged,
   };

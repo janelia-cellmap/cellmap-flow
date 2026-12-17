@@ -317,7 +317,7 @@ describe("Inference.materialize", () => {
     run: async () => { throw new Error("no forward pass in these tests"); },
     retain() {}, release: async () => {}, reset: async () => {},
     limits: async () => ({ maxBufferSize: null, maxStorageBufferBindingSize: null, shaderF16: false }),
-    device: async () => "fake", provider: null,
+    provider: null,
   } as unknown as ModelRunner;
 
   it("asks the engine for the layer's own view at its one level, as zarr v2, gzip, empty chunks skipped", async () => {

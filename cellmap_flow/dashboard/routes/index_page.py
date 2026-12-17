@@ -70,7 +70,7 @@ def chain_items(available, configured):
     """
     defaults = {op["name"]: op.get("params", {}) for op in available}
     shown = {
-        op["name"]: {key: op[key] for key in ("display_name", "description", "param_labels") if key in op}
+        op["name"]: {key: op[key] for key in ("display_name", "description", "param_labels")}
         for op in available
     }
 

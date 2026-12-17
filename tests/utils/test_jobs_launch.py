@@ -41,7 +41,7 @@ class FakeJob:
         self.model_name = self.host = self.queue = self.log_file = None
         self.waits, self.killed = 0, False
 
-    def wait_for_host(self, timeout=300):
+    def wait_for_host(self, timeout=300, if_still_waiting=""):
         self.waits += 1
         self.host = self._host or (self._late_host if self.waits > 1 else None)
         return self.host
@@ -172,7 +172,7 @@ def test_the_cleanup_handler_kills_a_job_still_waiting_to_start(monkeypatch):
     waiting, release = threading.Event(), threading.Event()
 
     class Queued(FakeJob):
-        def wait_for_host(self, timeout=300):
+        def wait_for_host(self, timeout=300, if_still_waiting=""):
             waiting.set()
             release.wait(5)
             return "http://node:1" if not self.killed else None

@@ -37,7 +37,11 @@ class DatasetProblem(ValueError):
     """The dataset cannot be shown; the message says why and what to give."""
 
 
-def _is_level(name: str) -> bool:
+def is_level(name: str) -> bool:
+    """Whether ``name`` names a pyramid level the way N5 and funlib do: s0,
+    s1, ... ``images_inside`` does not go into such a folder, and the
+    viewer's raw layer (``viewer/raw.py`` ``_pyramid``) takes an sN path
+    for one of its parent's levels."""
     return name.startswith("s") and name[1:].isdigit()
 
 
@@ -67,7 +71,7 @@ def images_inside(folder: str) -> list:
                 found.append(current)
                 continue
         if depth < SEARCH_DEPTH:
-            queue.extend((os.path.join(current, child), depth + 1) for child in children if not _is_level(child))
+            queue.extend((os.path.join(current, child), depth + 1) for child in children if not is_level(child))
     return found
 
 

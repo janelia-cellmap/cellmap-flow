@@ -13,9 +13,10 @@
 // details no sentence here has, so no pattern here matches its lines.
 
 // The server gave its address: the job trained a model, saved it and serves
-// it. Not a failure, but the server logs it as an error, so it was the last
-// "error" of a job that ended with nothing wrong in its log; and a job that
-// is serving ends on its own in one way, its time limit.
+// it. Not a failure, but it is the last line the card picks out of a job
+// that ended with nothing wrong in its log (older servers logged it as an
+// error, too); and a job that is serving ends on its own in one way, its
+// time limit.
 export const ENDED_WHILE_SERVING = "ended_while_serving";
 
 export const FAILURE_CAUSES = [

@@ -29,6 +29,7 @@ import tensorstore as ts
 import worldarray as wa
 
 from cellmap_flow.io import paths
+from cellmap_flow.io.check import is_level
 from cellmap_flow.io.metadata import _NM_PER_UNIT
 from cellmap_flow.io.raw import apply_norms, channel_select, open_raw, spatial_axes, spatial_shape
 from cellmap_flow.process_chain import process_chain
@@ -220,7 +221,9 @@ def _auto_contrast_range(paths, normalize, lo_pct=1.0, hi_pct=99.0):
 
     A volume with no level that small (one array, or a pyramid of a few
     large levels) is sampled from the middle of its coarsest level instead,
-    a block of at most MAX_VOXELS. It used to get no range from its data at
+    a block of at most SAMPLE_VOXELS (a million voxels is plenty for two
+    percentiles, and the read, which nothing caches, is an eighth of
+    MAX_VOXELS'). It used to get no range from its data at
     all, so the whole range of its dtype: 16-bit data that fills a fraction
     of 0-65535, as most does, opened as a black image.
 
@@ -229,6 +232,7 @@ def _auto_contrast_range(paths, normalize, lo_pct=1.0, hi_pct=99.0):
     """
     MIN_VOXELS = 4096
     MAX_VOXELS = 8_000_000
+    SAMPLE_VOXELS = 1_000_000
     # (path, array, index): the level, and the part of it to read.
     readable = []
     coarsest = None
@@ -248,7 +252,7 @@ def _auto_contrast_range(paths, normalize, lo_pct=1.0, hi_pct=99.0):
     if not readable and coarsest is not None:
         path, array = coarsest
         shape = spatial_shape(array)
-        side = int(round(MAX_VOXELS ** (1 / len(shape))))
+        side = int(round(SAMPLE_VOXELS ** (1 / len(shape))))
         middle = tuple(slice(max((n - side) // 2, 0), max((n - side) // 2, 0) + min(n, side)) for n in shape)
         readable.append((path, array, (Ellipsis, *middle)))
     for path, array, index in reversed(readable):
@@ -455,10 +459,6 @@ def _layer(source, shader, segmentation, disable_meshes):
     return neuroglancer.SegmentationLayer(source=source)
 
 
-def _is_sn(name):
-    return name.startswith("s") and name[1:].isdigit()
-
-
 def _pyramid(dataset_path):
     """``(group, level paths)`` when ``dataset_path`` is a multiscale pyramid
     of two or more levels, or one of its levels, else None.
@@ -478,7 +478,7 @@ def _pyramid(dataset_path):
     cut = max(path.rfind("/"), path.rfind(os.sep))
     parent, leaf = path[:max(cut, 0)], path[cut + 1:]
     for group, level in ((dataset_path, None), (parent, leaf)):
-        if level is not None and not _is_sn(level):
+        if level is not None and not is_level(level):
             break
         try:
             pyramid = wa.open_pyramid(group, strict_units=False)

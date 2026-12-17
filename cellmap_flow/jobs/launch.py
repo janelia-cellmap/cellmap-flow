@@ -538,17 +538,17 @@ def _wait_on_queue(job, job_name, candidate, index, candidates):
     # What the log says next to "waiting for a free GPU" (lsf.py
     # wait_for_host), for someone who does not know there are queues.
     if more_to_try:
-        job.if_still_waiting = (
+        if_still_waiting = (
             f"If none is free on {candidate} after {_minutes(patience)}, it "
             f"tries {candidates[index + 1]} by itself."
         )
     else:
-        job.if_still_waiting = (
+        if_still_waiting = (
             f"{candidate} is the last GPU queue to try: if none is free after "
             f"{_minutes(patience)}, the model is not started and you can "
             f"Submit it again."
         )
-    host = job.wait_for_host(timeout=patience)
+    host = job.wait_for_host(timeout=patience, if_still_waiting=if_still_waiting)
     # observed_status(), not get_status(): the latter falls back to
     # self.status, which starts out RUNNING, so an unreadable bjobs
     # would look like "it started" and stop the fallback exactly when
@@ -560,7 +560,7 @@ def _wait_on_queue(job, job_name, candidate, index, candidates):
     # Started but still loading its model: that is not a queue
     # problem, so wait on this job rather than trying elsewhere.
     if observed == JobStatus.RUNNING:
-        host = job.wait_for_host(timeout=STARTUP_TIMEOUT_SECONDS)
+        host = job.wait_for_host(timeout=STARTUP_TIMEOUT_SECONDS, if_still_waiting=if_still_waiting)
         observed = None if host else job.observed_status()
 
     if host:

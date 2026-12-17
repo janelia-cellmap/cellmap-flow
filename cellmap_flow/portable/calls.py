@@ -46,6 +46,12 @@ def rank_score(args, arrays):
     return rank.rank_score(_tallies(args["tallies"]), args["channels"], bool(args["affinity"]), args.get("only"))
 
 
+def nothing_to_score(args, arrays):
+    """``rank.nothing_to_score``: why the paint gave ``name``, an
+    ``affinity`` model or not, nothing to score, as a sentence."""
+    return rank.nothing_to_score(args["name"], bool(args["affinity"]))
+
+
 def windowed(args, arrays):
     """``rank.windowed``: ``norm`` with its MinMaxNormalizer set to the raw's window [``lo``, ``hi``], or null."""
     return rank.windowed(args["norm"], float(args["lo"]), float(args["hi"]))

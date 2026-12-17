@@ -156,9 +156,9 @@ export function rankRoutes(router: Router): void {
 
     const started = performance.now();
     const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);
-    const nothing = hasAffinityChannels(entry)
-      ? `The paint gives ${name} nothing to score: an affinity is between two painted neighbours, so paint strokes, not single voxels.`
-      : `The paint gives ${name} nothing to score: only the edges between object and background strokes are painted, and those are not counted.`;
+    // Why a score counted nothing, in the words the server refuses it with
+    // too (portable/rank.py nothing_to_score): asked for only then.
+    const nothing = () => ctx.infer.python<string>(`${PORTABLE}:nothing_to_score`, { name, affinity: hasAffinityChannels(entry) });
     if (body.as_served === true) {
       // The model as its layer shows it, through the session's steps, on
       // the channel asked for: the score alone, of a model served already.
@@ -168,7 +168,7 @@ export function rankRoutes(router: Router): void {
       if (!served) return badRequest(`${name} is not running`);
       try {
         const { score } = await scorePaint(ctx, dataset, volume, indices, served, pick.channel);
-        if (!score) return badRequest(nothing);
+        if (!score) return badRequest(await nothing());
         const seconds = (performance.now() - started) / 1000;
         ctx.log(`Scored ${name} as served on ${score.scored_voxels} painted voxels of ${volume.id}: objects found ${pct(score.objects_found)}, background left alone ${pct(score.background_right)}, at cut-off ${score.cutoff}, ${seconds.toFixed(1)} s`);
         return json(200, { success: true, name, ...score, seconds });
@@ -206,7 +206,7 @@ export function rankRoutes(router: Router): void {
       }
       const best = await ctx.infer.python<number | null>(`${PORTABLE}:best_try`, { scores: reads.map((r) => r.score) });
       const kept = best === null ? null : reads[best];
-      if (best === null || !kept?.score) return badRequest(nothing);
+      if (best === null || !kept?.score) return badRequest(await nothing());
       // The raw stretched to its own range, when it is narrow, through the
       // steps kept, and the row from the two scores (portable/rank.py).
       const norm = stepsOf(best);

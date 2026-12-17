@@ -69,11 +69,6 @@ class LSFJob(Job):
         # Set by get_status() to say whether bjobs actually answered; see
         # observed_status().
         self._bjobs_answered = False
-        # A sentence wait_for_host adds to its "waiting for a free GPU" lines,
-        # saying what happens if none comes free. Only whoever submitted the
-        # job knows: jobs/launch.py moves it to the next queue, or gives up
-        # on the last one, and sets this before it waits.
-        self.if_still_waiting = ""
 
     def kill(self) -> None:
         """Terminate the LSF job using bkill."""
@@ -180,7 +175,7 @@ class LSFJob(Job):
                 f"Job {self.job_id} log output ({self.log_file}):\n{crash_output}"
             )
 
-    def wait_for_host(self, timeout: int = 300) -> Optional[str]:
+    def wait_for_host(self, timeout: int = 300, if_still_waiting: str = "") -> Optional[str]:
         """
         Wait for the job to report its address: from its ready file when it
         writes one, otherwise from its output through bpeek.
@@ -191,10 +186,13 @@ class LSFJob(Job):
         While the job waits in its queue, the log says so at 30, 60 and 120
         seconds, in words for the person watching the dashboard's log bar,
         who may never have heard of LSF: the model is waiting for a free
-        GPU, and that is normal. ``self.if_still_waiting`` is added to each.
+        GPU, and that is normal. ``if_still_waiting`` is added to each.
 
         Args:
             timeout: Maximum time to wait in seconds
+            if_still_waiting: A sentence saying what happens if no GPU comes
+                free. Only whoever submitted the job knows: jobs/launch.py
+                moves it to the next queue, or gives up on the last one.
 
         Returns:
             Host URL if found, None otherwise
@@ -263,7 +261,7 @@ class LSFJob(Job):
                             f"{waiting} is waiting for a free GPU ({pending_for:.0f} "
                             f"seconds so far). This is normal when the cluster is busy: "
                             f"nothing is wrong, and there is nothing you need to do. "
-                            f"{self.if_still_waiting} (job {self.job_id})"
+                            f"{if_still_waiting} (job {self.job_id})"
                         )
                 elif pending_since is not None:
                     total_pending += now - pending_since

@@ -619,14 +619,11 @@ export interface ServedModel {
 
 export type Provider = "webgpu" | "wasm";
 
+/** How the page's forward passes go, of every model together. */
 export interface InferenceStats {
-  provider: Provider | null;
-  device: string | null;
-  blocks: number;
-  inflight: number;
-  lastMs: number | null;
+  /** Their average time in ms, null before the first is done: what Run on a
+   * region guesses a large run's time from (run-region/region.ts). */
   avgMs: number | null;
-  status: string;
 }
 
 /** How one loaded model's forward passes are going, for the Loaded models
@@ -668,7 +665,6 @@ export interface Inference {
   readonly stats: InferenceStats;
   /** How the passes of the model with ModelEntry.id `id` are going. */
   modelRun(id: string): ModelRun;
-  onStats(listener: (stats: InferenceStats) => void): () => void;
   /** Ids a served layer's merging step has joined so far, as sets of
    * decimal uint64 strings, each set the ids that are one object, whenever
    * they grow: the viewer shows them as the segmentation layer's
@@ -784,11 +780,9 @@ export interface AppContext {
   viewer: ViewerController;
   /** The paint: the annotation volumes' files, shared with the service worker (IndexedDB). */
   paint: PaintStore;
-  /** In-page events the backend turns into server-sent events: "log" (a
-   * CustomEvent whose detail is a line) and "status". */
-  events: EventTarget;
-  /** Append a line to the page's log: the browser's console. Nothing on the
-   * page shows it, so what a person must see is said on the page too. */
+  /** Write a line to the browser's console, prefixed "[cellmap-flow]".
+   * Nothing on the page shows it, so what a person must see is said on the
+   * page too. */
   log(line: string): void;
 }
 

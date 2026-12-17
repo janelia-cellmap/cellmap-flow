@@ -39,6 +39,34 @@ class ConfigError(ValueError):
     """
 
 
+def yaml_syntax_problem(error: yaml.YAMLError) -> str:
+    """What PyYAML found wrong with a text, as the end of a sentence that
+    says the text is not YAML: where (" at line 2, column 7"), what (":
+    expected ',' or ']', but got ':'"), and, when the parser says what it was
+    reading and that began on another line, where that was (" (while parsing
+    a flow sequence at line 1, column 12)"): a bracket or a quote left open
+    is on that line, not on the one the parser stopped at.
+
+    Not the parser's own excerpt of the text: the line and column are what a
+    person can act on, and the caller's sentence names the file or the text.
+    Used by every reader whose YAML a person wrote: ``load_config`` and the
+    crop import's ``finetune/crop_loader.py`` ``parse_crops_yaml``.
+    """
+
+    def at(mark) -> str:
+        return f"line {mark.line + 1}, column {mark.column + 1}"
+
+    mark = getattr(error, "problem_mark", None)
+    # A ReaderError (a character YAML does not allow) has no ``problem``; its
+    # first line says which character.
+    problem = getattr(error, "problem", None) or str(error).split("\n")[0] or "it could not be read"
+    said = f"{f' at {at(mark)}' if mark else ''}: {problem}"
+    context, context_mark = getattr(error, "context", None), getattr(error, "context_mark", None)
+    if context and context_mark is not None and (mark is None or context_mark.line != mark.line):
+        said += f" ({context} at {at(context_mark)})"
+    return said
+
+
 def _node_kind(path) -> Optional[str]:
     """"array" or "group" for a local zarr (v2 or v3) or N5 node, else None.
 
@@ -123,10 +151,11 @@ def load_config(path: str) -> Dict[str, Any]:
     except OSError as e:
         raise ConfigError(f"The config file {path} could not be read: {e.strerror or e}")
     except yaml.YAMLError as e:
-        # PyYAML says where and what ("line 3, column 1 ... could not find
-        # expected ':'"): the line is what the person needs.
+        # Where and what ("at line 3, column 1: could not find expected
+        # ':'"): the line is what the person needs.
         raise ConfigError(
-            f"The config file {path} is not written as YAML, so it could not be read:\n{e}\n"
+            f"The config file {path} is not written as YAML, so it could not be read"
+            f"{yaml_syntax_problem(e)}.\n"
             "Usual causes: a line indented differently from the ones around it, a tab instead of "
             "spaces, or a missing colon or quote."
         )

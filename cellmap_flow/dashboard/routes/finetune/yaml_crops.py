@@ -365,7 +365,6 @@ def load_crops():
             phase="done",
             done=True,
             n_crops_imported=len(imported),
-            n_errors=len(errors),
             volume_id=volume_id,
             fg_voxels_written=total_fg_written,
         )
@@ -375,16 +374,13 @@ def load_crops():
         # and why each of the others brought none.
         answer = {
             "success": bool(imported),
-            "n_crops_requested": n_crops,
             "n_crops_imported": len(imported),
-            "n_errors": len(errors),
             "fg_voxels_written": total_fg_written,
             "bg_voxels_written": total_bg_written,
             "crops": imported,
             "volume_id": volume_id,
             # The layer the crops are in, for the page's brush.
             "layer_name": f"annotation_{volume_id}",
-            "created_new_volume": created_volume,
             "errors": errors,
         }
         if not imported:

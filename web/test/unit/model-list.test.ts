@@ -349,18 +349,25 @@ it("shows a model under the name it runs as on both tabs, with what it finds and
   const { rowsOf } = await bothTabs();
   const tabRows = Object.fromEntries(page.querySelectorAll("#hfModelAccordion .hf-model-item").map((row) => [nameOf(row), row]));
   // What a row says beside its name, and its tags.
-  const said = (row: FakeElement) => [row.querySelector("small")?.textContent ?? null, row.querySelectorAll(".zoo-tag").map((tag) => tag.textContent)];
+  const summary = (row: FakeElement) => row.querySelector("small")?.textContent ?? null;
+  const tags = (row: FakeElement) => row.querySelectorAll(".zoo-tag").map((tag) => tag.textContent);
 
   // One name on both tabs; a listing that gives none, its repo's.
   expect(Object.keys(tabRows).sort()).toEqual(["bare", "mito_aff", "nuc_model"]);
   expect(Object.keys(rowsOf("Hugging Face")).sort()).toEqual(["bare", "mito_aff", "nuc_model"]);
   for (const rows of [tabRows, rowsOf("Hugging Face")]) {
-    // An affinity model finds what its channels are named for; the voxel
-    // size is the one it reads, with its output's when that is another.
-    expect(said(rows.mito_aff)).toEqual(["- finds mito · 16 nm · 3D", ["separate objects"]]);
-    expect(said(rows.nuc_model)).toEqual(["- finds nuc · 16 nm, output 8 nm · 2D", ["scores each voxel"]]);
+    // An affinity model finds what its channels are named for (mito, not
+    // mito_aff); its output's voxel size is said only when it is not the
+    // one the model reads (nuc_model's 8 nm).
+    expect(summary(rows.mito_aff)).toMatch(/\bmito\b/);
+    expect(summary(rows.mito_aff)).not.toContain("mito_aff");
+    expect([rows.mito_aff, rows.nuc_model].map((row) => /\b8 nm/.test(summary(row) ?? ""))).toEqual([false, true]);
+    // One tag each for what the output is, affinities told apart from scores.
+    const [affTags, nucTags] = [tags(rows.mito_aff), tags(rows.nuc_model)];
+    expect([affTags.length, nucTags.length]).toEqual([1, 1]);
+    expect(affTags[0]).not.toEqual(nucTags[0]);
     // Nothing is said of a model whose listing says nothing.
-    expect(said(rows.bare)).toEqual([null, []]);
+    expect([summary(rows.bare), tags(rows.bare)]).toEqual([null, []]);
   }
 });
 

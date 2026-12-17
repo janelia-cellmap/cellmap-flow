@@ -12,7 +12,7 @@
 import type { ModelRun } from "../contracts";
 
 /** What the browser offers this page, for the reason a model is on the CPU. */
-export interface PageGpu {
+interface PageGpu {
   /** The page is at localhost or on https (a "secure context"): browsers
    * give WebGPU to no other page. */
   secure: boolean;

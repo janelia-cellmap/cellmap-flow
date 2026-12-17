@@ -97,7 +97,7 @@ export const NO_FOLDER_NOTE: Hint = {
  * under an "i". `folder` is the folder's name, or null for a run saved as a
  * zip. What the "i" says other programs read is engine.ts materialize's
  * format (zarr v2, OME-Zarr 0.4, gzip unless Compression is None). */
-export function nextSteps(folder: string | null): Hint {
+function nextSteps(folder: string | null): Hint {
   const here = folder === null
     ? "Unzip the file to get one .zarr folder per model."
     : `Show the saved predictions in the viewer, below, reads them back from ${folder} beside the live layers.`;

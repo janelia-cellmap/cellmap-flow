@@ -53,7 +53,7 @@ import { announce, CHAIN_CHANGED_EVENT, listen, MODEL_LIST_CHANGED_EVENT, MODELS
 import { isBrowserMode } from "../../lib/page-data.js";
 import { searchText } from "../../lib/search.js";
 import { readJSON, writeJSON } from "../../lib/stored.js";
-import { addModelField, displayName, listControls, modelRow, modelSection, neededField, notice, outputKindWords, zooRow } from "../../shared/model-list.js";
+import { addModelField, displayName, factWords, listControls, modelRow, modelSection, neededField, notice, zooRow } from "../../shared/model-list.js";
 import { sessionVolumeChanged } from "./crops.js";
 import { pickModel } from "./models.js";
 import { getAnswer, offerNewVolume, postAnswer } from "./requests.js";
@@ -85,16 +85,13 @@ export function rankResults(answers) {
 
 // The text a section's search reads in `candidate`'s row (lib/search.js,
 // the rule every model list's search follows): the model's name, task,
-// channels and voxel size ("16nm", which "16 nm" finds too), its "2d" or
-// "3d", what its output is ("separate objects"), and "finetuned" for a
-// finetune. A zoo model's row is searched as
+// channels and the words the Models tab's Hugging Face rows are found by too
+// (shared/model-list.js factWords): its voxel size ("16nm", which "16 nm"
+// finds too), its "2d" or "3d", what its output is ("separate objects"), and
+// "finetuned" for a finetune. A zoo model's row is searched as
 // the Models tab's zoo list searches it (shared/model-list.js zooRow).
 export function candidateText(candidate) {
-  return searchText(
-    candidate.name, candidate.task, ...(candidate.channels || []),
-    ...(candidate.voxel_size_nm || []).map((size) => `${size}nm`),
-    candidate.dims && `${candidate.dims}d`, outputKindWords(candidate), candidate.finetuned && "finetuned",
-  );
+  return searchText(candidate.name, candidate.task, ...(candidate.channels || []), ...factWords(candidate));
 }
 
 function isScored(answer) {

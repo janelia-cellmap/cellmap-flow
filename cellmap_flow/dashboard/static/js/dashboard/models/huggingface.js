@@ -31,8 +31,8 @@ import { ApiError, getJSON, postJSON } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { listen, MODEL_LIST_CHANGED_EVENT } from "../../lib/events.js";
 import { isBrowserMode, pageData } from "../../lib/page-data.js";
-import { dimsWord, searchText } from "../../lib/search.js";
-import { displayName, listControls, modelRow, modelSection, notice, outputKindWords, runAtField, runVoxelSizes, untickBox } from "../../shared/model-list.js";
+import { searchText } from "../../lib/search.js";
+import { displayName, factWords, listControls, modelRow, modelSection, notice, runAtField, runVoxelSizes, untickBox } from "../../shared/model-list.js";
 
 // The repos of the Hugging Face models already running, ticked on load; one
 // removed from the Loaded models list is taken out.
@@ -92,10 +92,10 @@ function row(modelId, metadata) {
     rowClass: "form-check mb-2 hf-model-item", boxClass: "hf-model-checkbox", boxName: "selected_hf_models", facts: metadata,
     checked, onTick: runAt.show, below: runAt.element,
     // What lib/search.js matches: the repo, its metadata, and the words the
-    // ranking's filter takes too, its voxel size ("16nm"), "2d" or "3d",
+    // ranking's filter takes too (shared/model-list.js factWords, from the
+    // facts its listing gives it): its voxel size ("16nm"), "2d" or "3d",
     // and what its output is ("separate objects").
-    search: searchText(modelId, JSON.stringify(metadata), ...(metadata.output_voxel_size || []).map((size) => `${size}nm`),
-      dimsWord(metadata.input_shape), outputKindWords(metadata)),
+    search: searchText(modelId, JSON.stringify(metadata), ...factWords(metadata)),
   });
 }
 

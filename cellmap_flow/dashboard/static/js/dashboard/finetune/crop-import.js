@@ -17,7 +17,7 @@ import { getAnswer, postAnswer, watchProgress } from "./requests.js";
 // The label numbers typed in a field, "3" or "3, 4" (commas or spaces
 // between): a list of whole numbers, or null for a blank field. Throws, in
 // words for the person typing, for anything that is not a whole number.
-export function labelNumbers(text) {
+function labelNumbers(text) {
   const parts = String(text || "").split(/[\s,;]+/).filter(Boolean);
   if (!parts.length) return null;
   return parts.map((part) => {

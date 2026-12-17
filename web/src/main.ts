@@ -52,12 +52,9 @@ import { decodeState, withHash } from "./viewer/share";
  * in development and /assets/index-<hash>.js in the build. */
 const DASHBOARD_MAIN = new URL("static/js/dashboard/main.js", document.baseURI).href;
 
-const logLines: string[] = [];
+/** The page's log (AppContext.log): the browser's console. */
 function log(line: string) {
-  logLines.push(line);
-  if (logLines.length > 500) logLines.shift();
   console.log(`[cellmap-flow] ${line}`);
-  document.dispatchEvent(new CustomEvent("cellmap-flow:log", { detail: line }));
 }
 
 function showBootError(error: unknown) {
@@ -95,7 +92,6 @@ async function boot() {
     const localKey = localKeyOf(session.state.datasetUrl);
     opening.textContent = localKey ? `Opening ${folderNameOf(localKey)} from this computer…` : `Opening ${session.state.datasetUrl}…`;
   }
-  const events = new EventTarget();
   const viewer = createViewer({ session, log });
   const infer = await createInference({ session, log });
   const catalog = createCatalog({ log });
@@ -136,7 +132,7 @@ async function boot() {
     notes.push({ short: `${linkedModels.entries.map((m) => m.name).join(", ")} will run on the volume you open.` });
   }
   showLinkNotice(title, notes, missing ? "warning" : "info");
-  const ctx: AppContext = { session, catalog, infer, viewer, paint, events, log };
+  const ctx: AppContext = { session, catalog, infer, viewer, paint, log };
   const backend = createBackend(ctx);
   listenForApiRequests(backend);
   // A dataset that is a folder on this machine (src/local-folder) before anything

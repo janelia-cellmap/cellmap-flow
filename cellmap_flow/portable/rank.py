@@ -170,6 +170,18 @@ def rank_score(tallies: List[dict], channels: Sequence[str], affinity: bool,
     return {**best, "channel_matches": [{k: s[k] for k in ("channel", "channel_index", "matches")} for s in [best, *others]]}
 
 
+def nothing_to_score(name: str, affinity: bool) -> str:
+    """Why the paint gave ``name`` nothing to score (``rank_score`` None),
+    in the words both modes refuse its score with: an ``affinity`` model's
+    targets are pairs of painted neighbours, so single painted voxels give
+    it none; a binary model's painted voxels next to one of the other class
+    are not counted (``paint_edges``), so paint that is only those edges
+    gives it none."""
+    why = ("an affinity is between two painted neighbours, so paint strokes, not single voxels." if affinity
+           else "only the edges between object and background strokes are painted, and those are not counted.")
+    return f"The paint gives {name} nothing to score: {why}"
+
+
 def _score_of(t: dict, channel: Optional[str], channel_index: Optional[int]) -> Optional[dict]:
     if not t["objects"] and not t["background"]:
         return None

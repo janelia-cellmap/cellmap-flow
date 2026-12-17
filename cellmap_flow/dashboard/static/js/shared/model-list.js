@@ -61,7 +61,7 @@ const CHANNELS_NAMED = 4;
 // too when it is another), 2D or 3D (`dims`) and whether it is a finetune
 // (`finetuned`). Nothing for what the listing does not say; "" when it says
 // none of them.
-export function whatItFinds(facts) {
+function whatItFinds(facts) {
   const found = [...new Set((facts.channels || []).map((channel) => (facts.output_type === "affinities" ? channel.replace(/_aff.*$/, "") : channel)))]
     .filter(Boolean);
   const more = found.length - CHANNELS_NAMED;
@@ -92,8 +92,22 @@ const OUTPUT_KINDS = {
 
 // The words of a model's output kind ("separate objects"), for a row's
 // search text; undefined when its listing does not say.
-export function outputKindWords(facts) {
+function outputKindWords(facts) {
   return (OUTPUT_KINDS[facts.output_type] || [])[0];
+}
+
+// The words a row's search finds a model by (lib/search.js searchText's
+// parts) from what its listing says it is, under the names every listing
+// gives them (whatItFinds): its voxel size ("16nm", which "16 nm" finds
+// too, from `voxel_size_nm`), its "2d" or "3d" (`dims`), what its output is
+// ("separate objects", `output_type`), and "finetuned" for a finetune
+// (`finetuned`). The Models tab's Hugging Face rows and the ranking's rows
+// both search by them, so a model is found by the same words on either tab.
+export function factWords(facts) {
+  return [
+    ...(facts.voxel_size_nm || []).map((size) => `${size}nm`),
+    facts.dims && `${facts.dims}d`, outputKindWords(facts), facts.finetuned && "finetuned",
+  ];
 }
 
 // What the training form calls each way to finetune (finetune_modes).

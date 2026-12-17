@@ -151,7 +151,7 @@ function randomChars(count: number): string {
 /** What the panel says of a folder with no image in it: what was looked
  * for, and what to pick instead. `stopped`: the search ended at its bounds
  * (find-image.ts) before it had looked everywhere. */
-export function noImageMessage(name: string, stopped: boolean): string {
+function noImageMessage(name: string, stopped: boolean): string {
   const looked = stopped
     ? `No image was found in ${name}, but it holds more folders than this page looks through (${MAX_DEPTH} folders deep): pick a folder closer to the image.`
     : `No image was found in ${name} or in the folders inside it.`;

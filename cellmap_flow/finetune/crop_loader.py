@@ -33,6 +33,7 @@ import worldarray as wa
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from cellmap_flow.config.yaml import yaml_syntax_problem
 from cellmap_flow.io.metadata import AXES_ORDER
 
 logger = logging.getLogger(__name__)
@@ -223,11 +224,8 @@ def parse_crops_yaml(yaml_text_or_path: str) -> CropsConfig:
     except yaml.YAMLError as e:
         # The parser's own words, less its excerpt of the text: the line and
         # column are what a person can act on.
-        mark = getattr(e, "problem_mark", None)
-        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
-        problem = getattr(e, "problem", None) or "it could not be read"
         raise CropImportError(
-            f"The text is not valid YAML{where}: {problem}. Check the indentation and "
+            f"The text is not valid YAML{yaml_syntax_problem(e)}. Check the indentation and "
             "the colons there, or fill in the form instead.",
             "yaml_syntax",
         ) from None

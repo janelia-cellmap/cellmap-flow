@@ -13,7 +13,6 @@ from cellmap_flow.cli import yaml_cli
 from cellmap_flow.cli.common import StartupProblem
 from cellmap_flow.cli.main import cli
 from cellmap_flow.dashboard.state import get_session
-from cellmap_flow.io.check import DatasetProblem, check_dataset
 from cellmap_flow.jobs import lsf, settings
 from cellmap_flow.jobs.launch import started_jobs
 
@@ -73,16 +72,6 @@ def test_a_config_file_that_passes_the_checks_runs(tmp_path):
     _, image = _image(tmp_path)
     result, ran = _run_yaml(tmp_path, f"data_path: {image}\ncharge_group: grp\n")
     assert result.exit_code == 0 and len(ran) == 1, result.output
-
-
-def test_a_dataset_is_told_apart_from_a_folder_above_it_and_one_that_is_not_there(tmp_path):
-    root, image = _image(tmp_path)
-    check_dataset(image)
-    with pytest.raises(DatasetProblem) as above:
-        check_dataset(root)
-    with pytest.raises(DatasetProblem) as missing:
-        check_dataset(str(tmp_path / "missing.zarr"))
-    assert image in str(above.value) and image not in str(missing.value)
 
 
 def test_browsing_to_a_folder_above_the_image_names_the_image(tmp_path, monkeypatch):

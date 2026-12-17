@@ -37,18 +37,25 @@ export const MAX_DEPTH = 5;
 /** How many entries (files and folders) are looked at in all before the
  * search stops: enough for a volume with a few hundred images, and a second
  * or two on a folder that is not one. */
-export const MAX_ENTRIES = 4000;
+const MAX_ENTRIES = 4000;
+/** What looking into one folder to see what it is costs of that count: the
+ * four files that could describe it are asked for. */
+const CHECK_COST = 4;
+/** How many images are listed before the search stops. A volume with its
+ * training crops holds thousands (one per crop and class); the chooser shows
+ * the shallowest, and says there are more. */
+const MAX_IMAGES = 20;
 
 /** What a folder is: an "image" (it lists its resolution levels), a single
  * "array" (one resolution level, or an image saved without levels), or
  * neither. */
-export type FolderKind = "image" | "array" | null;
+type FolderKind = "image" | "array" | null;
 
 /** What was found under a picked folder: each image's path from it ("" for
  * the folder itself; an array counts when it is in no image), in the order
  * found, the shallowest first; and whether the search ended at its bounds
  * before it had looked everywhere. */
-export interface FoundImages {
+interface FoundImages {
   paths: string[];
   stopped: boolean;
 }
@@ -67,7 +74,7 @@ async function readJson(dir: BrowsableDirectory, name: string): Promise<Record<s
  * .zgroup or .zarray), zarr v3's (zarr.json) and N5's (attributes.json). An
  * N5 group that names no levels but holds s0 is an image too, as the engine
  * reads it. */
-export async function folderKind(dir: BrowsableDirectory): Promise<FolderKind> {
+async function folderKind(dir: BrowsableDirectory): Promise<FolderKind> {
   const [zattrs, zarray, v3, n5] = await Promise.all([".zattrs", ".zarray", "zarr.json", "attributes.json"].map((name) => readJson(dir, name)));
   if (zarray || v3?.node_type === "array" || n5?.dimensions) return "array";
   const attributes = [zattrs, v3?.attributes, n5].filter((a): a is Record<string, unknown> => !!a && typeof a === "object");
@@ -83,10 +90,11 @@ export async function folderKind(dir: BrowsableDirectory): Promise<FolderKind> {
  * under it, level by level (so the shallowest come first), not looking
  * inside an image or an array (its folders are levels and chunks) nor in
  * hidden folders. */
-export async function findImages(picked: BrowsableDirectory, limits: { depth?: number; entries?: number } = {}): Promise<FoundImages> {
+export async function findImages(picked: BrowsableDirectory, limits: { depth?: number; entries?: number; images?: number } = {}): Promise<FoundImages> {
   if (await folderKind(picked)) return { paths: [""], stopped: false };
   const maxDepth = limits.depth ?? MAX_DEPTH;
   let budget = limits.entries ?? MAX_ENTRIES;
+  const maxImages = limits.images ?? MAX_IMAGES;
   const paths: string[] = [];
   let level: { dir: BrowsableDirectory; path: string }[] = [{ dir: picked, path: "" }];
   for (let depth = 1; level.length; depth++) {
@@ -99,10 +107,11 @@ export async function findImages(picked: BrowsableDirectory, limits: { depth?: n
       }
       // In name order, so the same folder lists its images the same way each time.
       for (const name of names.sort()) {
+        if ((budget -= CHECK_COST) <= 0) return { paths, stopped: true };
         const child = await dir.getDirectoryHandle(name);
         const childPath = path ? `${path}/${name}` : name;
-        if (await folderKind(child)) paths.push(childPath);
-        else next.push({ dir: child, path: childPath });
+        if (!(await folderKind(child))) next.push({ dir: child, path: childPath });
+        else if (paths.push(childPath) >= maxImages) return { paths, stopped: true };
       }
     }
     if (depth >= maxDepth) return { paths, stopped: next.length > 0 };

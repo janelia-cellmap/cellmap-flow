@@ -96,7 +96,7 @@ describe.skipIf(!python)("a served model's output class", () => {
     run: async () => { throw new Error("no forward pass in these tests"); },
     retain() {}, release: async () => {}, reset: async () => {},
     limits: async () => ({ maxBufferSize: null, maxStorageBufferBindingSize: null, shaderF16: false }),
-    device: async () => "fake", provider: null,
+    provider: null,
   } as unknown as ModelRunner;
   const chain: Chain = { input_norm: [], postprocess: [] };
 

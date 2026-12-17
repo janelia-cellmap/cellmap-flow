@@ -63,7 +63,14 @@ export async function scoreOnPaint({ base, finetuned, channel }) {
   const score = (name, only) => postAnswer("/api/finetune/rank/score", {
     name, as_served: true, ...(Number.isInteger(only) ? { select_channel: only } : {}),
   }).catch((error) => ({ success: false, error: error.message || String(error) }));
+  // The two are different models' servers, so they are asked at once when the
+  // channel is known; a model trained whole is scored on the channel the first
+  // answer names, so its second request waits for it.
+  if (Number.isInteger(channel)) {
+    const [before, after] = await Promise.all([score(base, channel), score(finetuned, channel)]);
+    return paintScoreLine(before, before.success ? after : null);
+  }
   const before = await score(base, channel);
   if (!before.success) return paintScoreLine(before, null);
-  return paintScoreLine(before, await score(finetuned, Number.isInteger(channel) ? channel : before.channel_index));
+  return paintScoreLine(before, await score(finetuned, before.channel_index));
 }
