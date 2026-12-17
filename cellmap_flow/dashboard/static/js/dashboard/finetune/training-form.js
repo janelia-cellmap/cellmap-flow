@@ -42,7 +42,7 @@ const SAVED_FIELDS = [
   ["rehearsalFraction", "rehearsalFraction", "blank"],
   ["learningRate", "learningRate", "value"],
   ["learningRateEase", "learningRateEase", "checkbox"],
-  ["lossType", "lossType", "value"],
+  ["lossChoice", "lossType", "value"],
   ["marginValue", "marginValue", "value"],
   ["labelSmoothing", "labelSmoothing", "blank"],
   ["distillationLambda", "distillationLambda", "value"],
@@ -52,20 +52,19 @@ const SAVED_FIELDS = [
   ["autoServe", "autoServeCheck", "checkbox"],
 ];
 
-// The fields saved in this mode. The browser mode keeps the Loss Function
-// under a key of its own, headLossType: the field was hidden there before
-// the head had a choice of losses, and every browser that saved the form
-// saved the server template's default, margin, which must not come back as
-// the browser's loss. Its batch, voxels per step, is a field of its own
-// (batchPixels, in the template's browser-only block). The whole network's
+// The fields saved in this mode. The Loss Function is kept as lossChoice
+// in both, not under the names it had before it offered Auto (lossType,
+// and the browser's headLossType): every form saved then holds that time's
+// default (margin on the server, BCE in the browser), which must not come
+// back in place of Auto. The browser's batch, voxels per step, is a field
+// of its own (batchPixels, in the template's browser-only block). The whole network's
 // fields are browser-only too: the Training choice, the Tile Size (a 3D
 // model's Block Size) and the whole network's learning rate and its Ease
 // down; and its batch, the server's Batch Size, is kept under a key of its
-// own (fullBatchSize) for the same reason as the loss: every browser saved
-// the hidden field's 8.
+// own (fullBatchSize): every browser saved the hidden field's 8.
 function savedFields() {
   if (!isBrowserMode()) return SAVED_FIELDS;
-  const renamed = { lossType: "headLossType", batchSize: "fullBatchSize" };
+  const renamed = { batchSize: "fullBatchSize" };  // by element id
   return SAVED_FIELDS
     .map((field) => (renamed[field[1]] ? [renamed[field[1]], field[1], field[2]] : field))
     .concat([
@@ -202,7 +201,7 @@ function trainingParams() {
     batch_size: parseInt(document.getElementById("batchSize").value),
     learning_rate: readRate(rate),
     learning_rate_schedule: document.getElementById(`${rate}Ease`).checked ? "cosine" : "constant",
-    loss_type: document.getElementById("lossType").value,
+    loss_type: lossPicked(),
     distillation_lambda: parseFloat(document.getElementById("distillationLambda").value),
     distillation_scope: document.getElementById("distillationScope").value,
     balance_classes: document.getElementById("balanceClasses").checked,
@@ -243,6 +242,83 @@ function trainingParams() {
   const channel = pickedChannel();
   if (channel !== null) params.select_channel = channel;
   return params;
+}
+
+// --- The Loss Function ----------------------------------------------------
+//
+// Auto, the field's default, is the loss that goes with the model picked,
+// so that someone who has never chosen a loss trains with a sensible one;
+// the line under the field says which it is and why, and the rest opens
+// under its "i". The other choices are the losses by name, for someone who
+// wants one.
+
+// What Auto trains `model` (its /api/finetune/models entry, or null) with:
+// { loss, the value sent; short and more, the line under the field and what
+// its "i" opens }. By what the model trains on: its entry's output_type
+// ("affinities", "flows", else a score for each voxel), and a cellmap
+// distance model by its name (isDistanceModel). On the server a distance
+// model and a Cellpose one train on a loss of their own whatever is sent
+// (finetune/options.py for_session), which the line says; the browser
+// trains the last layer of either like any other model's.
+export function autoLoss(model, browser = isBrowserMode()) {
+  if (!model) return { loss: "bce", short: "Picks the loss that suits the model.", more: null };
+  if (!browser && model.output_type === "flows") {
+    return {
+      loss: "bce", named: "flow", short: "Using the flow loss: this is a Cellpose model.",
+      more: "The one loss a Cellpose model trains with, on the flows and the foreground its objects imply. It is used whatever is picked here.",
+    };
+  }
+  if (!browser && isDistanceModel(model.name)) {
+    return {
+      loss: "bce", named: "distance", short: "Using distance bounds: this model predicts distances.",
+      more: "Scribbles say only roughly how far each painted voxel is from its object's edge, so they train on the range of distances the paint allows; "
+        + "crops labelled in full train on the exact distance. It is used whatever is picked here.",
+    };
+  }
+  if (model.output_type === "affinities") {
+    return {
+      loss: "bce", short: "Using BCE: this model predicts affinities.",
+      more: "An affinity model answers, for each voxel, whether it belongs to the same object as its neighbour. "
+        + "BCE trains each of those yes-or-no answers on the voxels you painted, and still learns where the model starts out very sure of a wrong answer.",
+    };
+  }
+  return {
+    loss: "bce", short: "Using BCE: this model scores each voxel.",
+    more: "BCE trains that score on the voxels you painted: towards 1 where you painted the object, towards 0 where you painted background.",
+  };
+}
+
+// The model the Loss Function's Auto is for (models.js tells it).
+let lossModel = null;
+
+// The loss the form trains with: the one picked, or Auto's for the model.
+function lossPicked() {
+  const picked = document.getElementById("lossType").value;
+  return picked === "auto" ? autoLoss(lossModel).loss : picked;
+}
+
+// The line under the Loss Function, the margin field (the margin loss's
+// alone), and the loss's name kept on the field for the line under Train
+// (train-review.js summaryOf), which says what Auto stands for.
+function showLoss() {
+  const field = document.getElementById("lossType");
+  const hint = document.getElementById("lossTypeHint");
+  const auto = field.value === "auto" ? autoLoss(lossModel) : null;
+  if (auto) setHint(hint, auto.short, auto.more);
+  else hint.textContent = field.value === "margin" ? "Margin suits scribbles." : "";
+  field.dataset.loss = auto ? auto.named || auto.loss : field.value;
+  document.getElementById("marginGroup").style.display = lossPicked() === "margin" ? "" : "none";
+}
+
+// The model picked (its /api/finetune/models entry, or null): Auto's loss is its.
+// The models list is asked again every two seconds while a model starts:
+// the line is made again only for another model, or it closed its "i"
+// under the reader each time.
+export function setLossModel(model) {
+  const same = (a, b) => (a && a.name) === (b && b.name) && (a && a.output_type) === (b && b.output_type);
+  const changed = !same(model, lossModel);
+  lossModel = model || null;
+  if (changed) showLoss();
 }
 
 // --- The Channel ----------------------------------------------------------
@@ -600,14 +676,8 @@ export function initTrainingForm() {
     onChange: () => saveFinetuneState(),
   });
 
-  // Show the margin field only for the margin loss.
-  const lossSel = document.getElementById("lossType");
-  const marginGroup = document.getElementById("marginGroup");
-  const updateMarginVisibility = () => {
-    marginGroup.style.display = lossSel.value === "margin" ? "" : "none";
-  };
-  lossSel.addEventListener("change", updateMarginVisibility);
-  updateMarginVisibility();
+  document.getElementById("lossType").addEventListener("change", showLoss);
+  showLoss();
 
   // localStorage is per origin and the dashboard takes a random port each
   // time it starts, so the form state restored from it below is gone after a
@@ -641,7 +711,7 @@ export function initTrainingForm() {
   const saved = restoreFinetuneState();
   if (saved) applySavedState(saved);
   // A restored loss sets the field without a change event.
-  updateMarginVisibility();
+  showLoss();
 
   // A preset picked is typed into its Learning Rate; the presets follow
   // what is typed, and what was restored.

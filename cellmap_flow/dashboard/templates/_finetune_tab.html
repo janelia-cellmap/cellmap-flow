@@ -826,24 +826,20 @@
                of voxels from every painted chunk is not (routes/finetune.ts
                refuseLoss). training-form.js keeps the browser's choice
                under its own key, so a margin saved while the field was
-               hidden does not come back as the browser's loss. #}
-            {% if mode == "browser" %}
-            <option value="bce" selected>BCE (Default)</option>
-            <option value="mse">MSE</option>
-            <option value="margin">Margin (for scribbles)</option>
-            {% else %}
-            <option value="margin" selected>Margin (for scribbles)</option>
-            <option value="mse">MSE</option>
+               hidden does not come back as the browser's loss.
+               Auto, the default in both modes, is the loss that goes with
+               the model picked; the line under the field says which and why
+               (training-form.js autoLoss). #}
+            <option value="auto" selected>Auto</option>
             <option value="bce">BCE</option>
+            <option value="mse">MSE</option>
+            <option value="margin">Margin</option>
+            {% if mode != "browser" %}
             <option value="dice">Dice</option>
             <option value="combined">Combined (Dice + BCE)</option>
             {% endif %}
           </select>
-          {% if mode == "browser" %}
-          <small class="text-muted">BCE as before; MSE and margin as on the server.</small>
-          {% else %}
-          <small class="text-muted">Margin suits scribbles.</small>
-          {% endif %}
+          <small class="text-muted" id="lossTypeHint"></small>
         </div>
         <div class="mb-3 rare" id="marginGroup">
           <label for="marginValue" class="form-label" title="Smaller = stricter, more learning signal. Predictions outside [margin, 1 - margin] get no gradient.">

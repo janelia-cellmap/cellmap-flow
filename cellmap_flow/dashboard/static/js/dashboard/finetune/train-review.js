@@ -27,7 +27,10 @@ export function summaryOf(doc = document) {
   const whole = mode === "full" || (!mode && value("loraRank") === "0");
   const what = mode === "head" ? "last layer" : whole ? "whole network" : `LoRA ${value("loraRank")}`;
   const rate = mode === "full" ? value("learningRateFull") : value("learningRate");
-  return [`${value("numEpochs")} epochs`, `rate ${rate}`, what, `${value("lossType")} loss`].join(" · ");
+  // The loss Auto stands for (training-form.js keeps it on the field).
+  const lossField = doc.getElementById("lossType");
+  const loss = (lossField && lossField.dataset.loss) || value("lossType");
+  return [`${value("numEpochs")} epochs`, `rate ${rate}`, what, `${loss} loss`].join(" · ");
 }
 
 // picker: the model picker (the model Train is for). train(): start
