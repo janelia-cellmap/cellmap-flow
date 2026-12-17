@@ -1063,11 +1063,18 @@
       "type": "object"
     },
     "AddModel": {
-      "description": "A model entry to run: ``type``, its parameters and ``name``, as resolve\nanswers them with what ``needs`` asked filled in.",
+      "description": "A model entry to run: ``type``, its parameters and ``name``, as resolve\nanswers them with what ``needs`` asked filled in. ``install_envs``: the\npixi environments, not installed yet, that the person agreed to install\n(as a Submit's, dashboard/requests.py).",
       "properties": {
         "entry": {
           "additionalProperties": true,
           "type": "object"
+        },
+        "install_envs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
