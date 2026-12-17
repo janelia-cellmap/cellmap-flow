@@ -122,12 +122,15 @@ export interface ResolveModel {
 }
 /**
  * A model entry to run: ``type``, its parameters and ``name``, as resolve
- * answers them with what ``needs`` asked filled in.
+ * answers them with what ``needs`` asked filled in. ``install_envs``: the
+ * pixi environments, not installed yet, that the person agreed to install
+ * (as a Submit's, dashboard/requests.py).
  */
 export interface AddModel {
   entry: {
     [k: string]: unknown;
   };
+  install_envs?: string[];
 }
 /**
  * The body of PUT /api/pipeline.
