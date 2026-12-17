@@ -58,7 +58,7 @@ class SigmoidPostprocessor(PostProcessor):
 
     display_name = "Scores to 0–1"
     description = (
-        "Squeezes the model's raw scores into the range 0 to 1 (a sigmoid)."
+        "Sigmoid: maps the model's raw scores (logits) to 0–1."
     )
 
     def _process(self, data):
@@ -73,7 +73,7 @@ class DefaultPostprocessor(PostProcessor):
     browser = True
     display_name = "Scale to 0–255"
     description = (
-        "Clips to a range, then adds and multiplies to give whole numbers from 0 to 255: as it is set, −1 to 1 becomes 0 to 255."
+        "Clips to a range, then scales to whole numbers 0–255: as set, −1 to 1 becomes 0–255."
     )
     param_labels = {
         "clip_min": "Lowest value kept",
@@ -112,7 +112,7 @@ class ThresholdPostprocessor(PostProcessor):
     browser = True
     display_name = "Threshold"
     description = (
-        "Makes a mask: 1 where the value is above the cut-off, 0 everywhere else."
+        "Mask: 1 above the cut-off, 0 elsewhere."
     )
     param_labels = {
         "threshold": "Cut-off",
@@ -209,7 +209,7 @@ class ArgmaxPostprocessor(PostProcessor):
     browser = True
     display_name = "Pick the strongest channel"
     description = (
-        "For a model with one channel per class: gives each voxel the number of its highest-scoring channel."
+        "Argmax: each voxel gets the number of its highest-scoring channel."
     )
     param_labels = {
         "threshold": "Cut-off: a voxel whose best score is below it is background (None for no cut-off)",
@@ -306,7 +306,7 @@ class FillHolesPostprocessor(PostProcessor):
 
     display_name = "Threshold and fill holes"
     description = (
-        "Makes a mask of everything above the cut-off, then fills the holes that an object fully encloses."
+        "Mask above the cut-off, with the holes an object encloses filled."
     )
     param_labels = {
         "threshold": "Cut-off",
@@ -354,7 +354,7 @@ class LabelPostprocessor(PostProcessor):
     browser = True
     display_name = "Separate objects"
     description = (
-        "Gives each connected blob of a mask its own number, so each shows in its own colour."
+        "Connected components: each connected piece of a mask gets its own number."
     )
     param_labels = {
         "channel": "Channel (0 is the first)",
@@ -393,7 +393,7 @@ class MortonSegmentationRelabeling(PostProcessor):
     browser = True
     display_name = "Unique numbers across blocks"
     description = (
-        "Shifts the object numbers of each block the image is computed in, so objects in different blocks never share a number."
+        "Offsets each block's object numbers, so no two blocks share one."
     )
     param_labels = {
         "channel": "Channel (0 is the first)",
@@ -445,7 +445,7 @@ class AffinityPostprocessor(PostProcessor):
     browser = True
     display_name = "Objects from affinities"
     description = (
-        "For a model that predicts whether neighbouring voxels belong together (affinities): groups the voxels into separate objects."
+        "Mutex watershed: groups an affinity model's voxels into separate objects."
     )
     param_labels = {
         "bias": "Affinity above which neighbours join",
@@ -523,7 +523,7 @@ class SimpleBlockwiseMerger(PostProcessor):
     browser = True
     display_name = "Join objects across blocks"
     description = (
-        "Joins objects that touch across the borders of the blocks the image is computed in, so an object keeps one colour."
+        "Merges objects that touch across block borders, so each keeps one number."
     )
     param_labels = {
         "channel": "Channel (0 is the first)",
@@ -693,7 +693,7 @@ class CellposeMasksPostprocessor(PostProcessor):
 
     display_name = "Cellpose objects"
     description = (
-        "Turns a Cellpose model's flows into separate objects; the model must run with Output: Flows + probability."
+        "Cellpose flows to separate objects; run the model with Output: Flows + probability."
     )
     param_labels = {
         "flow_threshold": "Flow error above which an object is dropped (0 keeps all)",
@@ -784,7 +784,7 @@ class ChannelSelection(PostProcessor):
     browser = True
     display_name = "Keep channels"
     description = (
-        "Keeps only the channels you list of the model's output, in that order."
+        "Keeps only the output channels you list, in that order."
     )
     param_labels = {
         "channels": "Channels to keep, e.g. 0,2 (0 is the first)",
@@ -811,7 +811,7 @@ class LambdaPostprocessor(PostProcessor):
     browser = True
     display_name = "Formula"
     description = (
-        "Applies a formula you type to every voxel of the model's output, with x for the output: x*255 turns 0–1 into 0–255."
+        "A formula applied to every voxel, x being the output: x*255 turns 0–1 into 0–255."
     )
     param_labels = {
         "expression": "Formula (x is the model's output)",

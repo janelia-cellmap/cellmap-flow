@@ -182,7 +182,7 @@ class ChannelSelector(InputNormalizer):
     browser = True
     display_name = "Raw channel"
     description = (
-        "Picks which channel of the raw image the models read."
+        "Which channel of the raw image the models read."
     )
     param_labels = {
         "channel": "Channel (0 is the first)",
@@ -199,7 +199,7 @@ class ChannelSelector(InputNormalizer):
 class Dilate(InputNormalizer):
     display_name = "Grow bright areas"
     description = (
-        "Grows bright areas outward: each voxel takes the brightest value in a cube around it."
+        "Dilation: each voxel takes the brightest value in a cube around it."
     )
     param_labels = {
         "size": "Cube side in voxels (1 changes nothing)",
@@ -216,7 +216,7 @@ class Dilate(InputNormalizer):
 class EuclideanDistance(InputNormalizer):
     display_name = "Distance to the edge"
     description = (
-        "For an image of labelled objects: replaces each voxel with its distance to the edge of its object."
+        "Distance transform: for labelled objects, each voxel's distance to its object's edge."
     )
     param_labels = {
         "anisotropy": "Voxel size (one number, used for z, y and x)",
@@ -290,7 +290,7 @@ class MinMaxNormalizer(InputNormalizer):
     browser = True
     display_name = "Scale to 0–1"
     description = (
-        "Clips to the range you give, then rescales it so its lowest value is 0 and its highest is 1."
+        "Min–max: clips to the range you give, then rescales it to 0–1."
     )
     param_labels = {
         "min_value": "Lowest value (becomes 0)",
@@ -322,7 +322,7 @@ class LambdaNormalizer(InputNormalizer):
     browser = True
     display_name = "Formula"
     description = (
-        "Applies a formula you type to every voxel, with x for the image: 2*x-1 turns 0–1 into −1 to 1."
+        "A formula applied to every voxel, x being the image: 2*x-1 turns 0–1 into −1 to 1."
     )
     param_labels = {
         "expression": "Formula (x is the image)",
@@ -364,7 +364,7 @@ class ZScoreNormalizer(InputNormalizer):
     browser = True
     display_name = "Subtract mean, divide by spread"
     description = (
-        "Subtracts the mean you give, then divides by the standard deviation you give."
+        "Z-score: subtracts the mean you give, then divides by the standard deviation you give."
     )
     param_labels = {
         "mean": "Mean to subtract",

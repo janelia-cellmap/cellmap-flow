@@ -40,23 +40,22 @@
   {% for item in items %}
     {% set row_id = row_prefix ~ loop.index0 %}
     <div class="{{ row_class }} mb-3 p-2 border rounded">
-      <div class="form-check mb-2 d-flex align-items-center">
+      {# The row shows the step's name; what it does opens under the "i"
+         beside it, so the list of steps fits on a screen. #}
+      <div class="form-check mb-2 d-flex align-items-baseline">
         <span class="drag-handle me-2">⋮⋮</span>
         <input
-          class="form-check-input {{ checkbox_class }}"
+          class="form-check-input flex-shrink-0 {{ checkbox_class }}"
           type="checkbox"
           id="{{ row_id }}_enabled"
           name="{{ row_id }}_enabled"
           value="{{ item.name }}"
           {% if item.checked %}checked{% endif %}
         />
-        <label class="form-check-label ms-2" for="{{ row_id }}_enabled">
-          {{ item.display_name }}
-        </label>
-      </div>
-      <div class="form-text ps-4 mt-0 mb-2">
-        {{ item.description }}
-        <details class="more"><summary aria-label="More">i</summary><span class="more-body">In a saved configuration this step is named <code>{{ item.name }}</code>.</span></details>
+        <div class="ms-2 flex-grow-1">
+          <label class="form-check-label" for="{{ row_id }}_enabled">{{ item.display_name }}</label>
+          <details class="more"><summary aria-label="What it does">i</summary><span class="more-body form-text">{{ item.description }} In a saved configuration this step is named <code>{{ item.name }}</code>.</span></details>
+        </div>
       </div>
       <div class="ps-4 step-params" style="display: {{ 'block' if item.checked else 'none' }};">
       {% for param_name, param_val in item.params.items() %}
