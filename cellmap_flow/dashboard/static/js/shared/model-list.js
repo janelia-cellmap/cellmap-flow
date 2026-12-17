@@ -225,7 +225,9 @@ export function modelRow({
       class: boxClass ? `form-check-input ${boxClass}` : "form-check-input", type: "checkbox", name: boxName, id, value,
       checked, disabled, onChange: onTick && ((e) => onTick(e.target.checked)),
     }),
-    h("label", { class: "form-check-label", for: id, title },
+    // A long name with no spaces (jrc_mus_livers_16nm_to_8nm_peroxisome) wraps
+    // rather than running out of the narrow panel.
+    h("label", { class: "form-check-label", for: id, title, style: { overflowWrap: "anywhere" } },
       name, said ? [" ", h("small", { style: { color: "#aaa" }, title: channels }, "- " + said)] : null),
     tags, facts && factTags(facts), link,
     description ? descriptionLine(description) : null,
