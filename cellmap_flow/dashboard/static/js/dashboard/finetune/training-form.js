@@ -53,19 +53,18 @@ const SAVED_FIELDS = [
 ];
 
 // The fields saved in this mode. The Loss Function is kept as lossChoice
-// (the browser mode's as headLossChoice, a key of its own as its batch's
-// is), not under the names it had before it offered Auto: every form saved
-// then holds that time's default (margin on the server, BCE in the
-// browser), which must not come back in place of Auto. Its batch, voxels per step, is a field of its own
-// (batchPixels, in the template's browser-only block). The whole network's
+// in both, not under the names it had before it offered Auto (lossType,
+// and the browser's headLossType): every form saved then holds that time's
+// default (margin on the server, BCE in the browser), which must not come
+// back in place of Auto. The browser's batch, voxels per step, is a field
+// of its own (batchPixels, in the template's browser-only block). The whole network's
 // fields are browser-only too: the Training choice, the Tile Size (a 3D
 // model's Block Size) and the whole network's learning rate and its Ease
 // down; and its batch, the server's Batch Size, is kept under a key of its
-// own (fullBatchSize) for the same reason as the loss: every browser saved
-// the hidden field's 8.
+// own (fullBatchSize): every browser saved the hidden field's 8.
 function savedFields() {
   if (!isBrowserMode()) return SAVED_FIELDS;
-  const renamed = { lossChoice: "headLossChoice", batchSize: "fullBatchSize" };
+  const renamed = { batchSize: "fullBatchSize" };  // by element id
   return SAVED_FIELDS
     .map((field) => (renamed[field[1]] ? [renamed[field[1]], field[1], field[2]] : field))
     .concat([
@@ -312,9 +311,14 @@ function showLoss() {
 }
 
 // The model picked (its /api/finetune/models entry, or null): Auto's loss is its.
+// The models list is asked again every two seconds while a model starts:
+// the line is made again only for another model, or it closed its "i"
+// under the reader each time.
 export function setLossModel(model) {
+  const same = (a, b) => (a && a.name) === (b && b.name) && (a && a.output_type) === (b && b.output_type);
+  const changed = !same(model, lossModel);
   lossModel = model || null;
-  showLoss();
+  if (changed) showLoss();
 }
 
 // --- The Channel ----------------------------------------------------------
