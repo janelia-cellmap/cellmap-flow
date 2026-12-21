@@ -524,9 +524,9 @@ export interface FinetuneSubmit {
    */
   gradient_accumulation_steps?: number;
   /**
-   * The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
+   * The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
    */
-  loss_type?: "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
+  loss_type?: "auto" | "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
   /**
    * s moves the targets from 0 and 1 to s/2 and 1 - s/2, which keeps the model from being pushed to extreme outputs and preserves gradual, distance-like predictions. The margin, interval and flow losses take none.
    */
@@ -655,9 +655,9 @@ export interface FinetuneRestart {
    */
   gradient_accumulation_steps?: number;
   /**
-   * The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
+   * The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
    */
-  loss_type?: "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
+  loss_type?: "auto" | "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
   /**
    * s moves the targets from 0 and 1 to s/2 and 1 - s/2, which keeps the model from being pushed to extreme outputs and preserves gradual, distance-like predictions. The margin, interval and flow losses take none.
    */
@@ -857,7 +857,7 @@ export const PROMPT_MAX_CHARS = 4000;
 /** The longest provider or model id and target name the AI-annotation routes take (requests.py). */
 export const LABEL_MAX_CHARS = 100;
 /** The Finetune tab's form at its defaults: what a blank field trains with (finetune/options.py TrainingOptions). */
-export const FINETUNE_DEFAULTS = { lora_r: 64, num_epochs: 20, batch_size: 8, learning_rate: 0.0001, learning_rate_schedule: "cosine", loss_type: "margin", margin: 0.3, label_smoothing: 0.1, distillation_lambda: 0.01, distillation_scope: "unlabeled", balance_classes: true, augment: false } as const;
+export const FINETUNE_DEFAULTS = { lora_r: 64, num_epochs: 20, batch_size: 8, learning_rate: 0.0001, learning_rate_schedule: "cosine", loss_type: "auto", margin: 0.3, label_smoothing: 0.1, distillation_lambda: 0.01, distillation_scope: "unlabeled", balance_classes: true, augment: false } as const;
 
 export type Availability = Route["availability"];
 /** Every route of the dashboard and where it is answered (schema.py AVAILABILITY). */

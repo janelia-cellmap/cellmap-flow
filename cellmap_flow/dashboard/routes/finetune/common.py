@@ -242,7 +242,7 @@ def model_target(model_config, channel_names):
     them can cost a download, or the model's geometry.
 
     The one rule for what a model trains on, which ``autodetect_output_type``
-    (at submit) and ``channel_choice`` (the models list, every two seconds)
+    (at submit) and the models list (``channel_choice``, every two seconds)
     both apply.
     """
     from cellmap_flow.finetune.target_transforms import read_offsets_from_script
@@ -272,17 +272,6 @@ def trains_one_channel(output_type, output_channels) -> bool:
     would teach the paint's class to each (er and nucleus would learn
     "mito")."""
     return int(output_channels or 1) > 1 and output_type not in EVERY_CHANNEL_TARGETS
-
-
-def channel_choice(model_config, output_channels, channel_names) -> bool:
-    """The models list's ``channel_choice``: whether ``model_config``, with
-    ``output_channels`` output channels named ``channel_names`` (None when
-    unknown), trains one channel at a time (``trains_one_channel``) on the
-    target ``model_target`` says. ``model_config`` may be None (a job served
-    without a config), and then only the names say. Never builds the model:
-    the list is asked every two seconds."""
-    output_type, _ = model_target(model_config, lambda: channel_names)
-    return trains_one_channel(output_type, output_channels)
 
 
 def _channel_names_for_autodetect(model_config):
