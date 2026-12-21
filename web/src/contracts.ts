@@ -780,9 +780,10 @@ export interface AppContext {
   viewer: ViewerController;
   /** The paint: the annotation volumes' files, shared with the service worker (IndexedDB). */
   paint: PaintStore;
-  /** Write a line to the browser's console, prefixed "[cellmap-flow]".
-   * Nothing on the page shows it, so what a person must see is said on the
-   * page too. */
+  /** Write a line to the page's log: the log bar at the foot of the page
+   * (backend/page-log.ts) and the browser's console, prefixed
+   * "[cellmap-flow]". The bar shows only its latest line until opened, so
+   * what a person must see is said where they are looking too. */
   log(line: string): void;
 }
 

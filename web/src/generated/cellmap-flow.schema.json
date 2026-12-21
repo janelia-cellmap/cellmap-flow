@@ -183,7 +183,7 @@
     {
       "method": "GET",
       "path": "/api/logs/stream",
-      "availability": "server",
+      "availability": "both",
       "request": null
     },
     {

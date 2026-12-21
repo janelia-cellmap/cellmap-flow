@@ -30,9 +30,11 @@
 //   routes/publish.ts   the Training Status card's Publish to Hugging Face: a
 //                       finetuned model uploaded to the user's own account
 //                       (src/publish), and the Hugging Face sign-in or token
+//   routes/logs.ts      GET /api/logs/stream: the page's log (page-log.ts),
+//                       for the log bar at the foot of the page
 //
 // Every other /api/ route answers unavailable (router.ts): the Review tab,
-// the pipeline builder's routes, the dashboard's log stream, and the parts
+// the pipeline builder's routes, and the parts
 // of the Finetune tab that read files the browser has not (crops import)
 // need a server. The template hides their controls in browser mode, so
 // nothing on the page polls them.
@@ -53,6 +55,7 @@ import { configRoutes } from "./routes/config";
 import { dataRoutes } from "./routes/data";
 import { type FinetuneDeps, finetuneRoutes } from "./routes/finetune";
 import { goodRegionRoutes } from "./routes/good-regions";
+import { logRoutes } from "./routes/logs";
 import { modelRoutes } from "./routes/models";
 import { pipelineRoutes } from "./routes/pipeline";
 import { type PublishDeps, publishRoutes } from "./routes/publish";
@@ -88,6 +91,7 @@ export function createRouter(options: BackendOptions = {}): Router {
   const labels = viewLabelsRoutes(router);
   aiAnnotateRoutes(router, { ...options.aiAnnotate, undo: labels.undo });
   publishRoutes(router, options.publish);
+  logRoutes(router);
   router.otherwise((req) =>
     unavailable(
       `${req.method} ${req.path} is not available in the browser: it needs a server (the Review tab, the pipeline builder, and the finetune tab's crops import).`,

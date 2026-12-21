@@ -886,7 +886,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/api/gpu-queues", availability: "stub", request: null },
   { method: "GET", path: "/api/job-logs", availability: "stub", request: null },
   { method: "GET", path: "/api/export-config", availability: "both", request: null },
-  { method: "GET", path: "/api/logs/stream", availability: "server", request: null },
+  { method: "GET", path: "/api/logs/stream", availability: "both", request: null },
   { method: "GET", path: "/api/blockwise-config", availability: "server", request: null },
   { method: "POST", path: "/api/blockwise-config", availability: "server", request: "BlockwiseSettings" },
   { method: "POST", path: "/api/blockwise/validate", availability: "server", request: "BlockwiseValidate" },

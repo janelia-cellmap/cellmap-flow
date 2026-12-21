@@ -1,11 +1,13 @@
 {# The dashboard's log at the foot of the page: a bar with the latest line
    that opens to the lines before it. Its stylesheet and script come with it
-   (static/js/shared/log-panel.js, which mounts it). log_panel_open: whether
-   it starts open, until it is toggled on this page. #}
+   (static/js/shared/log-panel.js, which mounts it), except in the browser
+   mode, whose entry (web/src/main.ts) loads the script once its backend
+   answers the stream. log_panel_open: whether it starts open, until it is
+   toggled on this page. #}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/log-panel.css') }}" />
 <section id="log-panel" class="log-panel collapsed" data-open="{{ 'true' if log_panel_open else 'false' }}">
   <button type="button" class="log-header" aria-expanded="false" aria-controls="log-content"
-    title="What the dashboard itself logs. A model server's own output is on the Models tab, under Show Job Logs.">
+    title="{% if mode == 'browser' %}What this page logs as it works, and why something failed.{% else %}What the dashboard itself logs. A model server's own output is on the Models tab, under Show Job Logs.{% endif %}">
     <span class="log-title">Dashboard log</span>
     <span class="log-status"></span>
     <span class="log-latest"></span>
@@ -15,4 +17,6 @@
     <div class="log-output"></div>
   </div>
 </section>
+{% if mode != "browser" %}
 <script type="module" src="{{ url_for('static', filename='js/shared/log-panel.js') }}"></script>
+{% endif %}

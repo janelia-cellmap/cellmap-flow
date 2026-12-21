@@ -175,7 +175,7 @@ export function shareNotes(paint: readonly string[], refs: Pick<LinkRefs, "rebui
  * with the rest under an "i", until its close button is pressed or the next
  * notice takes its place; no notes clears it. Where the page tells the
  * sender what a link leaves behind and the recipient what it could not
- * open: the log goes to the console, and the button's own word lasts two
+ * open: the log bar shows only its latest line, and the button's own word lasts two
  * seconds, too short to read this by. */
 export function showLinkNotice(title: string, notes: readonly Hint[], tone: "info" | "warning" = "info"): void {
   document.getElementById(LINK_NOTICE_ID)?.remove();
