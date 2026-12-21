@@ -330,5 +330,7 @@ def test_what_bsub_answered_is_what_submit_reports(dashboard, tasks, fake_lsf, a
     if success:  # the master is the task's LSF job
         (argv,) = fake_lsf.commands("bsub")
         assert argv[argv.index("-J") + 1] == body["task_name"]
+        # Where the predictions go, as the task's YAML names it.
+        assert body["output_path"] == "/out/pred.zarr"
     if job_id == "5150":  # the master's log, where its %J became the id
         assert body["log_path"] == os.path.join(str(tasks), f"{body['task_name']}_5150.log")

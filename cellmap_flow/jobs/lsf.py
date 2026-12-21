@@ -175,7 +175,7 @@ class LSFJob(Job):
                 f"Job {self.job_id} log output ({self.log_file}):\n{crash_output}"
             )
 
-    def wait_for_host(self, timeout: int = 300) -> Optional[str]:
+    def wait_for_host(self, timeout: int = 300, if_still_waiting: str = "") -> Optional[str]:
         """
         Wait for the job to report its address: from its ready file when it
         writes one, otherwise from its output through bpeek.
@@ -183,8 +183,16 @@ class LSFJob(Job):
         ``timeout`` is wall-clock time, including however long bjobs and
         bpeek take to answer.
 
+        While the job waits in its queue, the log says so at 30, 60 and 120
+        seconds, in words for the person watching the dashboard's log bar,
+        who may never have heard of LSF: the model is waiting for a free
+        GPU, and that is normal. ``if_still_waiting`` is added to each.
+
         Args:
             timeout: Maximum time to wait in seconds
+            if_still_waiting: A sentence saying what happens if no GPU comes
+                free. Only whoever submitted the job knows: jobs/launch.py
+                moves it to the next queue, or gives up on the last one.
 
         Returns:
             Host URL if found, None otherwise
@@ -207,11 +215,8 @@ class LSFJob(Job):
         # once, the first time the job has been pending that long.
         pending_since = None
         total_pending = 0.0
-        pending_warnings = [
-            (30, "Queue may be busy or resources unavailable."),
-            (60, "Consider checking queue status or resource availability."),
-            (120, f"This is unusually long. You may want to check with 'bjobs {self.job_id}'"),
-        ]
+        pending_warnings = [30, 60, 120]
+        waiting = self.model_name or f"Job {self.job_id}"
         # bpeek returns everything the job has written so far, every time, so
         # an error line would otherwise be re-logged on every poll.
         reported_errors = set()
@@ -249,16 +254,20 @@ class LSFJob(Job):
                     if pending_since is None:
                         pending_since = now
                     pending_for = now - pending_since
-                    while pending_warnings and pending_for >= pending_warnings[0][0]:
-                        _, advice = pending_warnings.pop(0)
-                        logger.warning(
-                            f"Job {self.job_id} pending for {pending_for:.0f}s. {advice}"
+                    while pending_warnings and pending_for >= pending_warnings[0]:
+                        pending_warnings.pop(0)
+                        # Info, not a warning: the line says nothing is wrong.
+                        logger.info(
+                            f"{waiting} is waiting for a free GPU ({pending_for:.0f} "
+                            f"seconds so far). This is normal when the cluster is busy: "
+                            f"nothing is wrong, and there is nothing you need to do. "
+                            f"{if_still_waiting} (job {self.job_id})"
                         )
                 elif pending_since is not None:
                     total_pending += now - pending_since
                     logger.info(
-                        f"Job {self.job_id} started after {now - pending_since:.0f}s "
-                        f"in pending state"
+                        f"{waiting} got a GPU after waiting {now - pending_since:.0f} "
+                        f"seconds, and is starting (job {self.job_id})"
                     )
                     pending_since = None
 
@@ -349,6 +358,18 @@ def available() -> bool:
     except (subprocess.TimeoutExpired, Exception) as e:
         logger.debug(f"bsub not available: {e}")
         return False
+
+
+def own_charge_group() -> Optional[str]:
+    """The charge group this process's own job is billed to, when it runs in
+    an LSF job that names one (LSF's ``LSB_PROJECT_NAME``), else None.
+
+    Fileglancer runs the dashboard as a job, and what the dashboard then
+    starts should be billed where that job is. LSF calls a job submitted
+    with no project "default", which names nobody: None then too.
+    """
+    project = (os.environ.get("LSB_PROJECT_NAME") or "").strip()
+    return project if project and project != "default" else None
 
 
 def walltime_arg(walltime) -> List[str]:

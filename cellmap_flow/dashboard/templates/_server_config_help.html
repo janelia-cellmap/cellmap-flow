@@ -1,0 +1,7 @@
+{# What each cluster setting means for the person, in one line each: said
+   once here, for the first-run dialog (index.html) and the Models tab's
+   Server Config section (_models_tab.html). #}
+{% macro queues() %}The kinds of GPU a model may run on. Each model goes to the kind with the most free; leave them all ticked unless you need a particular one.{% endmacro %}
+{% macro charge_group() %}The lab or project whose budget pays for the GPU time, by its short name on the cluster (the Janelia lab's, such as <code>cellmap</code>). If you do not know yours, ask your lab's cluster contact.{% endmacro %}
+{% macro workers() %}Used only when the Pipeline Builder processes a whole volume: how many jobs work on it at once. Leave it as it is if unsure.{% endmacro %}
+{% macro cores_per_worker() %}Used only when the Pipeline Builder processes a whole volume: the CPU cores each of those jobs gets. Leave it as it is if unsure.{% endmacro %}

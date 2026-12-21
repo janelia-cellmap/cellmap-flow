@@ -7,7 +7,7 @@
 // the demand queue (finest level first, chunks the viewer gave up on dropped
 // unrun), the per-stage cache and the 256 MB chunk cache, the zarr v3
 // metadata and the service worker relay; this file describes each view's
-// grid, builds its stages and keeps the stats.
+// grid, builds its stages and keeps the forward passes' counts and times.
 //
 // A model's own output (readOutput, for the Finetune tab's Seed from
 // Prediction) is a second staged view beside the layer's, the model stage
@@ -40,7 +40,8 @@ import { Engine } from "../../chunkmirage/web/engine/src/engine";
 import { Onnx, type OnnxModel } from "../../chunkmirage/web/engine/src/onnx";
 import type { Stage } from "../../chunkmirage/web/engine/src/stages";
 import type { ViewInfo } from "../../chunkmirage/web/engine/src/types";
-import type { Chain, DatasetInfo, GpuLimits, Inference, InferenceStats, ModelEntry, OutputActivation, RegionPlan, RegionStore, RegionWrite, RegionWritten, ServedModel, SessionStore } from "../contracts";
+import { pageGpu } from "../backend/model-status";
+import type { Chain, DatasetInfo, GpuLimits, Inference, InferenceStats, ModelEntry, ModelRun, OutputActivation, RegionPlan, RegionStore, RegionWrite, RegionWritten, ServedModel, SessionStore } from "../contracts";
 import { servingName, viewModelName, viewName } from "../shared/args";
 import { modelInfo, networkActivation } from "../shared/model-info";
 import { type RawChannels, rawChannels } from "./channels";
@@ -53,7 +54,7 @@ import { type ModelOutput, modelStage, modelStageKey, postprocessStage, postproc
 /** What runs the models: chunkmirage's Onnx, or anything of its shape (a
  * test's fake): sessions built on first use and shared by the views using
  * them, one forward pass at a time per session. */
-export type ModelRunner = Pick<Onnx, "run" | "retain" | "release" | "reset" | "limits" | "device" | "provider">;
+export type ModelRunner = Pick<Onnx, "run" | "retain" | "release" | "reset" | "limits" | "provider">;
 
 /** The engine view the raw volume is opened as: what the model stages read. */
 const RAW_VIEW = "raw";
@@ -66,6 +67,9 @@ const RAW_CHUNK = [64, 64, 64];
 function sessionKey(entry: ModelEntry): string {
   return `${entry.id}/${entry.variant.file}`;
 }
+
+/** A model's passes before any is asked for (modelRun; runOf starts a copy). */
+const NO_PASSES: Readonly<Omit<ModelRun, "provider">> = { inflight: 0, blocks: 0, error: null };
 
 /** The suffix of the view a served model's own output is read from (readOutput). */
 const OUTPUT_SUFFIX = "~output";
@@ -87,8 +91,7 @@ interface OutputView {
 }
 
 export class InferenceEngine implements Inference {
-  readonly stats: InferenceStats = { provider: null, device: null, blocks: 0, inflight: 0, lastMs: null, avgMs: null, status: "idle" };
-  private listeners = new Set<(stats: InferenceStats) => void>();
+  readonly stats: InferenceStats = { avgMs: null };
   private engine: Engine | null = null;
   private info: DatasetInfo | null = null;
   /** How the reader reads the dataset's channels (channels.ts). */
@@ -105,18 +108,27 @@ export class InferenceEngine implements Inference {
   private outputs = new Map<string, OutputView>();
   private runner: ModelRunner;
   private announcedFirst = false;
+  /** The forward passes done on this page, of every model, and their time
+   * in all: stats.avgMs. */
+  private passes = 0;
   private totalMs = 0;
   private lastFailure: string | null = null;
+  /** The engine's failure last looked at (engineChanged): it makes a new
+   * object for each chunk that fails. */
+  private seenFailure: { view: string; message: string } | null = null;
+  /** How each served model's passes are going, by ModelEntry.id (modelRun):
+   * kept from its first pass until none of its views is shown. */
+  private runs = new Map<string, Omit<ModelRun, "provider">>();
 
   /** `session` is the dashboard's session store: the engine keeps nothing in
    * it (what is served is re-served by the backend after a reload, through
    * serve()); it is here so the inference can read its settings later.
    * `runner` runs the models: chunkmirage's Onnx by default, what it says
-   * about a session (built on WebGPU, or on WASM and why) in the log and on
-   * the dashboard's status line. ORT's WebAssembly runtime comes from ./ort/
-   * beside the page, where chunkmirage's Vite plugin puts it (vite.config.ts). */
+   * about a session (built on WebGPU, or on WASM and why) in the log. ORT's
+   * WebAssembly runtime comes from ./ort/ beside the page, where
+   * chunkmirage's Vite plugin puts it (vite.config.ts). */
   constructor(private opts: { session: SessionStore; log: (line: string) => void; runner?: ModelRunner }) {
-    this.runner = opts.runner ?? new Onnx({ log: (line) => { opts.log(line); this.setStatus(line); } });
+    this.runner = opts.runner ?? new Onnx({ log: opts.log });
   }
 
   // ------------------------------------------------------------- the dataset
@@ -157,9 +169,10 @@ export class InferenceEngine implements Inference {
     // view has no ops and our views are computed here; Python (Pyodide with
     // numpy and cellmap_flow.portable, one worker) loads now, in the
     // background, for the calls python() makes (the rank's, the carry's), so
-    // the first of them does not pay its start.
+    // the first of them does not pay its start. Its status lines (what it is
+    // starting or loading) are shown nowhere: what matters is logged below.
     const engine = new Engine(() => this.engineChanged());
-    await engine.start({ [RAW_VIEW]: { source: url, chunk: RAW_CHUNK } }, (line) => this.setStatus(line), { python: "always", modules: PORTABLE_MODULES, workers: 1 });
+    await engine.start({ [RAW_VIEW]: { source: url, chunk: RAW_CHUNK } }, () => {}, { python: "always", modules: PORTABLE_MODULES, workers: 1 });
     const source = engine.sources[RAW_VIEW];
     if (!source) throw new Error(`the engine opened ${url} but reports no source for it`);
     // Said when it is there, so a rank that waited can be told apart from a slow one.
@@ -172,7 +185,6 @@ export class InferenceEngine implements Inference {
     const finest = this.info.levels[0];
     const channelWords = channels.count > 1 ? `, ${channels.count} channels${channels.labels ? ` (${channels.labels.join(", ")})` : ""}` : "";
     this.opts.log(`opened ${url}: ${source.dtype}${channelWords}, ${source.levels.length} level(s), finest ${finest.shape.join("×")} voxels at ${finest.voxel.join("×")} nm`);
-    this.setStatus("dataset open");
     return this.info;
   }
 
@@ -253,12 +265,7 @@ export class InferenceEngine implements Inference {
     const name = sessionKey(entry);
     const model: OnnxModel = {
       key: name,
-      bytes: async () => {
-        this.setStatus(`loading ${name}…`);
-        const bytes = await modelBytes();
-        this.setStatus(`${name}: building the session…`);
-        return bytes;
-      },
+      bytes: modelBytes,
       input: entry.manifest.io?.input, output: entry.manifest.io?.output,
     };
     const modelKey = modelStageKey(entry, chain);
@@ -272,7 +279,7 @@ export class InferenceEngine implements Inference {
       modelStage({
         key: modelKey, geometry, rawShape: [...sourceRaw.shape], inputVoxelSize: [...sourceRaw.voxel], normalizers: chain.input_norm,
         channels: info.output_channels, hasChannel: info.has_channel,
-        run: (data, dims) => this.run(model, data, dims),
+        run: (data, dims) => this.run(entry.id, model, data, dims),
       }),
       postprocessStage({
         key: postprocessStageKey(modelKey, chain), geometry, steps: chain.postprocess, postprocessors,
@@ -320,6 +327,7 @@ export class InferenceEngine implements Inference {
         unserve();
         if (!wasParked) await this.runner.release(model.key);
         this.dropParked(model.key);
+        if (!this.servedList.some((s) => s.entry.id === entry.id)) this.runs.delete(entry.id);
       },
     };
     this.servedList.push(served);
@@ -359,12 +367,10 @@ export class InferenceEngine implements Inference {
     const known = this.activations.get(key);
     if (known) return known;
     const reading = (async () => {
-      this.setStatus(`loading ${key}…`);
       const activation = await networkActivation(await modelBytes(), entry.manifest.io?.output, this);
       const said = activation
         ? `its network ends in a ${activation.op}, so its output is ${activation.output_class}`
         : `its network's last op does not say what its output is; read from its manifest instead: ${entry.manifest.output || "not stated"}`;
-      this.setStatus(`${key}: ${said}`);
       this.opts.log(`${entry.name}: ${said}`);
       return activation;
     })().catch((e: unknown) => {
@@ -489,73 +495,78 @@ export class InferenceEngine implements Inference {
     return () => { this.equivalenceListeners.delete(listener); };
   }
 
-  /** The forward pass for the model stage: the runner's, with the stats
-   * kept here (blocks, the pass's time, the provider). */
-  private async run(model: OnnxModel, data: Float32Array, dims: number[]): Promise<ModelOutput> {
+  /** The forward pass for the model stage: the runner's, with the passes'
+   * average time kept here (stats.avgMs) and how the passes of the model
+   * `id` are going (modelRun). The first pass of a model includes
+   * its bytes read and its session built; one that fails there, or in the
+   * pass, is that model's error until a pass of it succeeds. */
+  private async run(id: string, model: OnnxModel, data: Float32Array, dims: number[]): Promise<ModelOutput> {
     if (!this.announcedFirst) {
       this.announcedFirst = true;
       this.opts.log("first inference: compiling GPU kernels, the first block takes a few seconds");
     }
-    this.stats.inflight++;
-    this.notify();
+    const mine = this.runOf(id);
+    mine.inflight++;
     try {
       const out = await this.runner.run(model, data, dims);
-      this.stats.blocks++;
-      this.stats.lastMs = out.ms;
+      mine.blocks++;
+      mine.error = null;
+      this.passes++;
       this.totalMs += out.ms;
-      this.stats.avgMs = this.totalMs / this.stats.blocks;
-      this.stats.provider = this.runner.provider;
-      if (this.stats.blocks === 1 || this.stats.blocks % 10 === 0) {
-        this.setStatus(`running · ${this.stats.blocks} block(s) done · last ${Math.round(out.ms)} ms`);
-      }
+      this.stats.avgMs = this.totalMs / this.passes;
       return out;
+    } catch (e) {
+      mine.error = e instanceof Error ? e.message : String(e);
+      throw e;
     } finally {
-      this.stats.inflight--;
-      this.notify();
+      mine.inflight--;
     }
+  }
+
+  /** The record of model `id`'s passes, started when first asked for. */
+  private runOf(id: string): Omit<ModelRun, "provider"> {
+    let run = this.runs.get(id);
+    if (!run) this.runs.set(id, run = { ...NO_PASSES });
+    return run;
+  }
+
+  /** How the passes of model `id` are going (contracts.ts ModelRun). Where
+   * they run is the runner's word once it has built a session; before that,
+   * a page the browser offers no WebGPU (backend/model-status.ts pageGpu:
+   * navigator.gpu is not there on a page that is neither at localhost nor
+   * on https, nor in a browser without WebGPU) can only get the CPU, which
+   * is said at once rather than after the first, slow, block. */
+  modelRun(id: string): ModelRun {
+    return { ...(this.runs.get(id) ?? NO_PASSES), provider: this.runner.provider ?? (pageGpu().webgpu ? null : "wasm") };
   }
 
   // ------------------------------------------------------------- the device
 
-  async gpuLimits(): Promise<GpuLimits> {
-    const limits = await this.runner.limits();
-    if (this.stats.device === null) {
-      this.stats.device = await this.runner.device();
-      this.notify();
-    }
-    return limits;
+  gpuLimits(): Promise<GpuLimits> {
+    return this.runner.limits();
   }
 
   async reset(): Promise<void> {
     await this.runner.reset();
     this.announcedFirst = false;
-    this.setStatus("reset: sessions released; the next block builds them again");
     this.opts.log("inference reset");
   }
 
-  // ------------------------------------------------------------- the stats
-
-  onStats(listener: (stats: InferenceStats) => void): () => void {
-    this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
-  }
-
-  private setStatus(line: string) {
-    this.stats.status = line;
-    this.notify();
-  }
-
-  private notify() {
-    for (const listener of this.listeners) listener(this.stats);
-  }
-
-  /** The Engine's onChange: its counts moved, and maybe a chunk failed. */
+  /** The Engine's onChange: its counts moved, and maybe a chunk failed. A
+   * chunk that failed is its model's error (modelRun) whatever stage it
+   * failed in (the raw volume's read, a postprocessing step), not only the
+   * forward pass. */
   private engineChanged() {
     const failure = this.engine?.failure;
+    if (failure && failure !== this.seenFailure) {
+      this.seenFailure = failure;
+      const view = failure.view.endsWith(OUTPUT_SUFFIX) ? failure.view.slice(0, -OUTPUT_SUFFIX.length) : failure.view;
+      const served = this.servedList.find((s) => s.view === view) ?? [...this.parked.values()].find((p) => p.served.view === view)?.served;
+      if (served) this.runOf(served.entry.id).error = failure.message;
+    }
     if (failure && failure.message !== this.lastFailure) {
       this.lastFailure = failure.message;
       this.opts.log(`a chunk of ${viewModelName(failure.view)} failed: ${failure.message}`);
     }
-    this.notify();
   }
 }

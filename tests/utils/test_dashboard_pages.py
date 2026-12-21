@@ -24,6 +24,21 @@ def test_rendering_the_index_leaves_the_model_catalog_alone(dashboard):
     assert get_session().model_catalog == catalog_before, "but not added to the catalog everything else reads"
 
 
+def test_the_page_opens_on_models_until_a_model_runs(dashboard):
+    """With nothing running, picking a model is the first thing to do; with
+    one, as from `cellmap_flow yaml`, the page opens on Processing."""
+    def open_tab():
+        html = dashboard.get("/").get_data(as_text=True)
+        return [(tab, pane) for tab, pane in (("model-tab", "models"), ("processing-tab", "processing"))
+                if re.search(rf'class="nav-link active"\s+id="{tab}"', html)
+                and re.search(rf'class="tab-pane fade show active[^"]*"\s+id="{pane}"', html)]
+
+    get_session().jobs = []
+    assert open_tab() == [("model-tab", "models")]
+    get_session().jobs = [_job("mito_server")]
+    assert open_tab() == [("processing-tab", "processing")]
+
+
 class _ViewerAt(SimpleNamespace):
     """A viewer whose address is ``url``."""
 

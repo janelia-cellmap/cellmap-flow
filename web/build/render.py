@@ -105,7 +105,7 @@ def browser_context(app_entry=APP_ENTRY, static_prefix=STATIC_PREFIX, chain=DEFA
     the templates come to need and this context lacks fails the render (and
     tests/web/test_render.py) with its name, rather than rendering blank.
     """
-    from cellmap_flow.dashboard.routes.index_page import chain_items
+    from cellmap_flow.dashboard.routes.index_page import chain_items, step_labels
     from cellmap_flow.norm.input_normalize import get_input_normalizers
     from cellmap_flow.pipeline_spec import PipelineSpec
     from cellmap_flow.portable.publish import DATASET_PARAM
@@ -135,6 +135,9 @@ def browser_context(app_entry=APP_ENTRY, static_prefix=STATIC_PREFIX, chain=DEFA
         # browser runs after it, unticked.
         input_norm_items=chain_items(in_browser(get_input_normalizers()), input_norms),
         postprocess_items=chain_items(in_browser(get_postprocessors_list()), postprocess),
+        # What each step and its parameters are called on the Processing
+        # tab's rows, for every step, as the Flask page has it.
+        step_labels=step_labels(get_input_normalizers(), get_postprocessors_list()),
         # The Local Catalog lists paths on the cluster's file systems, which a
         # browser cannot read; the browser's models come from Hugging Face.
         catalog_groups=[],
@@ -149,6 +152,10 @@ def browser_context(app_entry=APP_ENTRY, static_prefix=STATIC_PREFIX, chain=DEFA
         # LSF settings mean nothing in a browser.
         ask_server_config=False,
         on_cluster=False,
+        # No model is loaded when the page is built: it opens on Models.
+        open_on_models=True,
+        # The Time Limit field's hint; the field is server-only, hidden here.
+        default_time_limit="",
     )
 
 

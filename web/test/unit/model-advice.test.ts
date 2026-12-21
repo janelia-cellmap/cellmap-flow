@@ -2,7 +2,8 @@
 // (cellmap_flow/dashboard/static/js/dashboard/model-advice.js), which both
 // modes run: a suggestion turned down stays down when the chain changes, as
 // it does after every Apply, and advice about something new still shows; a
-// suggestion's Apply applies the chain, through the Apply bar's apply; and
+// suggestion's Apply, which names its steps as the Processing tab does,
+// applies the chain, through the Apply bar's apply; and
 // the advice is asked for until every model's probe has answered, and again
 // when the backend changes the chain itself.
 import { fileURLToPath } from "node:url";
@@ -18,18 +19,27 @@ interface Advice {
   refreshModelAdvice: () => void;
 }
 
+// What the page's data calls the steps suggested below
+// (shared/step-labels.js), as the Processing tab's rows show them.
+const STEP_LABELS = {
+  MinMaxNormalizer: { display_name: "Scale to 0–1", param_labels: {} },
+  SigmoidPostprocessor: { display_name: "Sigmoid", param_labels: {} },
+};
+
 // The page as the advice sees it: one element for both of its boxes (the
-// banner above the tabs, the Processing tab's), and GET /api/model_advice
-// answering `models`, or failing while `failing`. The module is imported
-// once for the file, so each test names its own models: what one test
-// dismissed stays dismissed in the next.
+// banner above the tabs, the Processing tab's), its data (#page-data), and
+// GET /api/model_advice answering `models`, or failing while `failing`. The
+// module is imported once for the file, so each test names its own models:
+// what one test dismissed stays dismissed in the next.
 async function setUp(processing: Record<string, unknown> = { input: {}, postprocess: {}, apply: () => {} }) {
   const box = new FakeElement("div");
+  const pageData = new FakeElement("script");
+  pageData.textContent = JSON.stringify({ mode: "server", step_labels: STEP_LABELS });
   const page = { models: [] as Record<string, unknown>[], failing: false, requests: 0 };
   // The page's events (lib/events.js announces them on document).
   const events = new EventTarget();
   vi.stubGlobal("document", {
-    getElementById: () => box,
+    getElementById: (id: string) => (id === "page-data" ? pageData : box),
     createElement: (tag: string) => new FakeElement(tag),
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),
@@ -117,6 +127,13 @@ it("applies a suggestion in one click, through the Apply bar's apply", async () 
   advice.refreshModelAdvice();
   await new Promise((resolve) => setTimeout(resolve, 0));
   const [inputSuggestion, postSuggestion] = box.children;
+  // Each Apply names its steps as the Processing tab does, and sends their
+  // class names.
+  for (const [suggestion, name] of [[inputSuggestion, "MinMaxNormalizer"], [postSuggestion, "SigmoidPostprocessor"]] as const) {
+    const text = button(suggestion, "btn-primary").textContent;
+    expect(text).toContain(STEP_LABELS[name].display_name);
+    expect(text).not.toContain(name);
+  }
 
   button(inputSuggestion, "btn-primary").onclick!();
   expect(processing.input.apply).toHaveBeenCalledWith(["MinMaxNormalizer"], UINT8);

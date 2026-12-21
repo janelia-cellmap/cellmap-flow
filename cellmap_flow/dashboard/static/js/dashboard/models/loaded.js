@@ -1,5 +1,7 @@
 // Loaded models: every model running or starting, wherever on this tab (or
-// in the YAML, or by a finetune) it was picked, with where it came from. GET
+// in the YAML, or by a finetune) it was picked, under the name every model
+// list shows it by (shared/model-list.js displayName: the name it runs as,
+// its layer's, a zoo model's after its title), with where it came from. GET
 // /api/models/loaded lists them (services/launch.loaded_models; in the
 // browser web/src/backend/routes/models.ts). Each ✕ stops that one model
 // (POST /api/models/remove) and unticks its rows on the tab, so a Submit
@@ -11,7 +13,7 @@
 import { ApiError, getJSON, postJSON } from "../../lib/api.js";
 import { h } from "../../lib/dom.js";
 import { announce, listen, MODELS_CHANGED_EVENT } from "../../lib/events.js";
-import { tag } from "../../shared/model-list.js";
+import { displayName, tag } from "../../shared/model-list.js";
 
 // The sources services/launch.SOURCES names, as the list labels them.
 const SOURCE_LABELS = {
@@ -31,8 +33,36 @@ const SOURCE_TITLES = {
   finetuned: "Made by a finetune on the Finetune tab",
 };
 
+// The statuses the heading counts, in its order, and how it says each.
+// "running" is a model serving its layer; "starting" one whose server (in
+// the browser, its first block) is not up yet. "switching" and "not on this
+// volume" are a server moving to the volume just opened, or one that could
+// not (services/datasets.py), and "ended" a finetune job's model whose job
+// has: only the server dashboard has these. "waiting" (no volume open to
+// run on) and "failed" (its last pass failed) only the browser has.
+const COUNTED_STATUSES = [
+  ["running", "running"],
+  ["starting", "starting"],
+  ["switching", "switching to this volume"],
+  ["not on this volume", "not on this volume"],
+  ["waiting", "waiting for a volume"],
+  ["failed", "failed"],
+  ["ended", "ended"],
+];
+
 // How often the list is asked again while a server is switching datasets.
 const SWITCHING_POLL_MS = 2000;
+
+// The heading's "(2 running, 1 starting)": the models counted by their
+// status, so only those running count as running, in both modes; empty for
+// none.
+export function countLine(models) {
+  const counts = COUNTED_STATUSES
+    .map(([status, words]) => [models.filter((m) => m.status === status).length, words])
+    .filter(([count]) => count)
+    .map(([count, words]) => count + " " + words);
+  return counts.length ? "(" + counts.join(", ") + ")" : "";
+}
 
 // ``untick(model)`` unticks the model's rows wherever they are on the tab;
 // ``log(line)`` writes to the tab's submission log. Returns ``refresh()``,
@@ -53,15 +83,18 @@ export function init({ untick, log }) {
   let switchingTimer = null;
 
   function row(model) {
-    // A name has no spaces: a line may break after each _, - or ., so a long
-    // one wraps between its words.
-    const name = h("span", { class: "loaded-model-name", title: model.name },
-      model.name.split(/(?<=[_.-])/).flatMap((part, i) => (i ? [h("wbr"), part] : [part])));
-    // The browser mode's "waiting": no volume is open to run it on yet,
-    // said as what to do.
-    const status = model.status && model.status !== "running"
-      ? (model.status === "waiting" ? tag("needs a volume", "It runs on the volume you open in the viewer.") : tag(model.status))
-      : null;
+    // A name has few spaces: a line may break after each _, - or ., so a
+    // long one wraps between its words.
+    const shown = displayName(model);
+    const name = h("span", { class: "loaded-model-name", title: shown },
+      shown.split(/(?<=[_.-])/).flatMap((part, i) => (i ? [h("wbr"), part] : [part])));
+    // The tag beside its name: what the browser mode says the model is
+    // doing ("loading", "computing on CPU": its `activity`), or else its
+    // status but "running". The browser mode's "waiting": no volume is
+    // open to run it on yet, said as what to do.
+    const status = model.activity ? tag(model.activity)
+      : model.status === "waiting" ? tag("needs a volume", "It runs on the volume you open in the viewer.")
+        : model.status && model.status !== "running" ? tag(model.status) : null;
     if (status) status.classList.add("loaded-model-status");
     const remove = h("button", {
       type: "button", class: "loaded-model-remove", "aria-label": "Remove " + model.name, disabled: !model.removable,
@@ -91,21 +124,7 @@ export function init({ untick, log }) {
     drawn = key;
     list.replaceChildren(...models.map(row));
     document.getElementById("loadedModelsEmpty").hidden = models.length > 0;
-    const startingCount = models.filter((m) => m.status === "starting").length;
-    const waitingCount = models.filter((m) => m.status === "waiting").length;
-    // A server moving to the volume just opened, or one that could not
-    // (services/datasets.py): running, but not shown here. Only the server
-    // dashboard has these; the browser's models run on whatever is open.
-    const switchingCount = models.filter((m) => m.status === "switching").length;
-    const offVolumeCount = models.filter((m) => m.status === "not on this volume").length;
-    const runningCount = models.length - startingCount - waitingCount - switchingCount - offVolumeCount;
-    const counts = [];
-    if (runningCount) counts.push(runningCount + " running");
-    if (startingCount) counts.push(startingCount + " starting");
-    if (switchingCount) counts.push(switchingCount + " switching to this volume");
-    if (offVolumeCount) counts.push(offVolumeCount + " not on this volume");
-    if (waitingCount) counts.push(waitingCount + " waiting for a volume");
-    document.getElementById("loadedModelsCount").textContent = counts.length ? "(" + counts.join(", ") + ")" : "";
+    document.getElementById("loadedModelsCount").textContent = countLine(models);
     // The Cellpose panel's "N running", after a remove or a Submit as on load.
     const cellposeRunning = models.filter((m) => m.source === "cellpose").length;
     document.getElementById("cellposeRunningCount").textContent = cellposeRunning ? cellposeRunning + " running" : "";

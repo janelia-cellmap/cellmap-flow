@@ -346,10 +346,28 @@ def find_bioimage_model(key: str) -> Optional[dict]:
     Only the cache is read: the Models tab's submit must not wait on the
     network, and a model the tab listed is in it.
     """
-    for model in (_read_cache() or {}).get("models", []):
+    for model in _cached_models():
         if key in (model["id"], model["nickname"], model["key"]):
             return model
     return None
+
+
+_parsed = (None, [])
+
+
+def _cached_models() -> list:
+    """The cache's models, parsed again only when the file has changed (its
+    modification time and size). Loaded models asks for each running zoo
+    model's title each time the page lists them, and the file is 150 KB."""
+    global _parsed
+    try:
+        stat = os.stat(BIOIMAGE_CACHE_FILE)
+    except OSError:
+        return []
+    stamp = (BIOIMAGE_CACHE_FILE, stat.st_mtime_ns, stat.st_size)
+    if _parsed[0] != stamp:
+        _parsed = (stamp, (_read_cache() or {}).get("models", []))
+    return _parsed[1]
 
 
 _declared = {}

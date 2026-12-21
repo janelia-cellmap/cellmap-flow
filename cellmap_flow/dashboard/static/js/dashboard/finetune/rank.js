@@ -15,9 +15,11 @@
 // Face and zoo sections' search bar, Refresh and filters (a server's Hugging
 // Face section showing only the models with a browser copy to start, as the
 // Models tab's does, and both modes' in order of name or size), and its Add
-// a model; each row tagged with what the model is (shared/model-list.js
-// factTags, from the candidate's formats, finetune modes, size and browser
-// copy). The ticks are the ranking's own, not the Models tab's: a ticked
+// a model; each row under the name the model runs as, as the ranking's
+// table and every other list show it (shared/model-list.js displayName),
+// saying what the model finds (whatItFinds) and tagged with what it is
+// (factTags, from the candidate's output, formats, finetune modes, size and
+// browser copy). The ticks are the ranking's own, not the Models tab's: a ticked
 // model stays in view whatever its section's search and filters, and Rank
 // scores every ticked one. Each row of the ranking gives what its score was
 // read at, as the controls it sets take it (portable/rank.py score_row): the
@@ -51,7 +53,8 @@ import { announce, CHAIN_CHANGED_EVENT, listen, MODEL_LIST_CHANGED_EVENT, MODELS
 import { isBrowserMode } from "../../lib/page-data.js";
 import { searchText } from "../../lib/search.js";
 import { readJSON, writeJSON } from "../../lib/stored.js";
-import { addModelField, listControls, modelRow, modelSection, neededField, notice, zooRow } from "../../shared/model-list.js";
+import { addModelField, displayName, factWords, listControls, modelRow, modelSection, neededField, notice, zooRow } from "../../shared/model-list.js";
+import { stepLabel } from "../../shared/step-labels.js";
 import { sessionVolumeChanged } from "./crops.js";
 import { pickModel } from "./models.js";
 import { getAnswer, offerNewVolume, postAnswer } from "./requests.js";
@@ -83,15 +86,13 @@ export function rankResults(answers) {
 
 // The text a section's search reads in `candidate`'s row (lib/search.js,
 // the rule every model list's search follows): the model's name, task,
-// channels and voxel size ("16nm", which "16 nm" finds too), its "2d" or
-// "3d", and "finetuned" for a finetune. A zoo model's row is searched as
+// channels and the words the Models tab's Hugging Face rows are found by too
+// (shared/model-list.js factWords): its voxel size ("16nm", which "16 nm"
+// finds too), its "2d" or "3d", what its output is ("separate objects"), and
+// "finetuned" for a finetune. A zoo model's row is searched as
 // the Models tab's zoo list searches it (shared/model-list.js zooRow).
 export function candidateText(candidate) {
-  return searchText(
-    candidate.name, candidate.task, ...(candidate.channels || []),
-    ...(candidate.voxel_size_nm || []).map((size) => `${size}nm`),
-    candidate.dims && `${candidate.dims}d`, candidate.finetuned && "finetuned",
-  );
+  return searchText(candidate.name, candidate.task, ...(candidate.channels || []), ...factWords(candidate));
 }
 
 function isScored(answer) {
@@ -182,12 +183,12 @@ function runnersUp(row) {
 
 // Normalizer steps in a few words each: a MinMaxNormalizer as the raw's
 // range it reads as 0 to 1, a LambdaNormalizer as its expression, any other
-// by its name.
+// by the name the Processing tab's list shows it by.
 function stepsText(steps) {
   return steps.map((step) => {
     if (step.name === "MinMaxNormalizer") return `${levels([Number(step.min_value ?? 0), Number(step.max_value ?? 255)])} to 0–1`;
     if (step.name === "LambdaNormalizer") return step.expression;
-    return step.name.replace(/Normalizer$/, "");
+    return stepLabel(step.name);
   }).join(" → ");
 }
 
@@ -203,15 +204,6 @@ function percent(value) {
 
 function plural(n, word) {
   return `${n} ${word}${n === 1 ? "" : "s"}`;
-}
-
-// A candidate's line beside its name: what it predicts, at what voxel size,
-// in 2D or 3D, and whether it is a finetune.
-function describe(candidate) {
-  const size = candidate.voxel_size_nm || [];
-  const nm = size.length && size.every((s) => s === size[0]) ? `${size[0]} nm` : `${size.join("×")} nm`;
-  return [candidate.task, size.length && nm, candidate.dims && `${candidate.dims}D`, candidate.finetuned && "finetuned"]
-    .filter(Boolean).join(", ");
 }
 
 // The ranking's sections, one for each group the candidates are under (the
@@ -536,11 +528,18 @@ export function initRank({ form }) {
     return sections.get(group);
   }
 
+  // The name a candidate is shown under, in its row and in the table: the
+  // one every model list shows it by (shared/model-list.js displayName), a
+  // zoo model's with its title.
+  function nameOf(candidate) {
+    return displayName({ name: candidate.name, title: candidate.zoo && candidate.zoo.name });
+  }
+
   // A model's row, as the Models tab's: a zoo model's as its zoo list has it,
   // with why it cannot be ranked under it when nothing says its voxel size;
-  // any other's its name, with what it predicts at what voxel size beside
-  // and what it is as tags (the candidate's facts). The volume's model says
-  // it is the one painted for.
+  // any other's its name, with what it finds at what voxel size beside and
+  // what it is as tags (the candidate's facts, which modelRow reads both
+  // from). The volume's model says it is the one painted for.
   function candidateRow(candidate, id) {
     const paintedFor = candidate.volume_model ? " (painted for)" : "";
     const options = {
@@ -553,12 +552,12 @@ export function initRank({ form }) {
     };
     if (candidate.zoo) {
       return zooRow(candidate.zoo, {
-        ...options, name: candidate.zoo.name + paintedFor,
+        ...options, name: nameOf(candidate) + paintedFor,
         below: candidate.error ? h("div", { class: "zoo-trained" }, candidate.error) : null,
       });
     }
     return modelRow({
-      ...options, value: candidate.name, name: candidate.name + paintedFor, note: describe(candidate),
+      ...options, value: candidate.name, name: nameOf(candidate) + paintedFor,
       title: candidate.source || `${candidate.repo}/${candidate.folder}`, search: candidateText(candidate), facts: candidate,
     });
   }
@@ -695,7 +694,7 @@ export function initRank({ form }) {
     },
       h("div", { class: "d-flex flex-wrap align-items-start gap-2" },
         h("div", { class: "flex-grow-1 text-break" },
-          row.name, candidate && candidate.volume_model ? " (painted for)" : "",
+          candidate ? nameOf(candidate) : row.name, candidate && candidate.volume_model ? " (painted for)" : "",
           row.best && h("span", { class: "badge bg-success ms-1" }, "best"),
           row.tied && h("span", { class: "badge bg-secondary ms-1" }, "about as good"),
           training && training.name === row.name && h("span", { class: "badge bg-info ms-1" }, "training this")),

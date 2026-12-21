@@ -62,6 +62,9 @@
        (finetune/volume-grid.js). #}
     <div class="form-text text-muted d-block mt-2" id="paintGridNote" hidden></div>
     <div class="finetune-note mt-1"><a href="#" class="finetune-quiet" id="resumePaintLink" title="Copy and continue the paint of an earlier session.">Continue earlier paint instead</a></div>
+    {# The other way to begin: labels made elsewhere. server-only, as its
+       dialog is (the label volumes are on the server's disks). #}
+    <div class="finetune-note mt-1 server-only"><a href="#" class="finetune-quiet" id="useAnnotationsLink" title="Train on label volumes you already have, such as annotators' crops: they are copied into the paint.">Use existing annotations instead</a></div>
   </div>
 
   {# What the brush paints (finetune/brush.js): each button sets the paint
@@ -356,7 +359,7 @@
      another layer, earlier paint, where it has been, saving and taking it
      out. Closed until wanted; most sessions never open it. #}
   <details class="finetune-more remember-open mb-1" id="paintLayers">
-    <summary title="Another paint layer, earlier paint, and saving or taking out this one.">Manage paint</summary>
+    <summary title="Another paint layer, earlier paint, annotations made elsewhere, and saving or taking out this one.">Manage paint</summary>
     <div class="finetune-more-body">
   {% if mode == "browser" %}
   <div class="mb-2">
@@ -376,9 +379,15 @@
       <button type="button" class="btn btn-outline-secondary" id="loadExistingVolumeBtn" title="Copy and continue an existing annotation volume from a previous session">
         Resume Existing Volume
       </button>
-      {# server-only: the crops are zarrs on the server's disks. #}
-      <button type="button" class="btn btn-outline-secondary server-only" id="openLoadCropsBtn" title="Bulk-load externally annotated zarr crops from a YAML manifest (paste or load from file)">
-        Load Crops from YAML
+      </div>
+    </div>
+    {# server-only: the crops are zarrs on the server's disks. Start
+       painting's "Use existing annotations instead" opens the same dialog. #}
+    <div class="mb-3 server-only">
+      <label class="form-label fw-bold mb-1">Annotations made elsewhere</label>
+      <div>
+      <button type="button" class="btn btn-outline-secondary" id="openLoadCropsBtn" title="Train on label volumes you already have, such as annotators' crops: they are copied into the paint, beside what you painted.">
+        Use existing annotations
       </button>
       </div>
     </div>
@@ -1002,6 +1011,15 @@
       <p class="mb-1 text-muted small" id="jobPace" hidden></p>
       {# Why a job failed: the line of its log that says so (job-card.js). #}
       <p class="mb-1 text-danger" id="jobFailure" hidden></p>
+      {# After training: how much of the paint the model got right before
+         and how much it does now, by the score the ranking gives a model
+         (paint-score.js), and what that does not say. #}
+      <p class="mb-1" id="jobPaintScore" hidden></p>
+      <p class="mb-1 text-muted small" id="jobPaintScoreNote" hidden>
+        This is the same paint the model just learned from, so it tells you whether training
+        took hold, not whether the model is right elsewhere. Look at its layer away from your
+        paint to judge that.
+      </p>
     </div>
 
     <!-- Progress bar -->
@@ -1190,7 +1208,7 @@
         <label class="form-check-label" for="autoScrollLogs">Auto-scroll</label>
       </div>
       <textarea id="trainingLogs" class="form-control font-monospace mt-1" rows="10" readonly
-                style="font-size: 15px; white-space: pre;">No training job running...
+                style="font-size: 15px; white-space: pre-wrap;">No training job running...
       </textarea>
     </details>
   </div>
@@ -1270,58 +1288,116 @@
     </div>
   </div>
 
-  <!-- Load Crops from YAML Modal (server-only, with its button above) -->
+  <!-- Use existing annotations (server-only, with its button and link above):
+       label volumes on the server's disks, copied into the paint. The form
+       lists them a crop a row (finetune/crop-import.js builds each row from
+       the template below); a YAML listing the same is the other way in, and
+       both are sent to /api/finetune/load-crops, which reads them alike. -->
   <div class="modal fade server-only" id="loadCropsModal" tabindex="-1" aria-labelledby="loadCropsLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
         <div class="modal-header">
-          <h5 class="modal-title" id="loadCropsLabel">Load Annotated Crops from YAML</h5>
+          <h5 class="modal-title" id="loadCropsLabel">Use existing annotations</h5>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
           <div class="text-muted small mb-3">
-            Bulk-load annotated zarr crops to train alongside your paint.
-            <details class="more"><summary aria-label="More">i</summary><span class="more-body">Externally annotated zarr crops become <code>_chunk_*.zarr</code>
-            entries that train alongside painted chunks. Voxel size, ROI offset and
-            shape are auto-read from each zarr's OME-NGFF metadata; the raw read
-            snaps to the closest available scale of the current dataset.</span></details>
+            Train on label volumes you already have, such as annotators' crops. They are copied into the paint, where you can fix them with the brush and paint more.
+            <details class="more"><summary aria-label="More">i</summary><span class="more-body">Each crop is a zarr or N5 volume of whole numbers (one number per kind of structure, or per object), on a file system this dashboard's machine sees. It has to lie over the dataset that is open: where it lies and its voxel size are read from its own metadata, and it is resampled to the paint's voxel size if the two differ. The crop itself is not changed.</span></details>
           </div>
-          <div class="mb-2">
-            <label for="loadCropsYamlPath" class="form-label">YAML file path (optional)</label>
-            <div class="input-group">
-              <input type="text" class="form-control" id="loadCropsYamlPath" placeholder="/path/to/manifest.yaml">
-              <button type="button" class="btn btn-outline-secondary" id="loadCropsYamlReadBtn" title="Read the file into the textarea below">
-                Load File
-              </button>
+          <div id="loadCropsRows"></div>
+          <template id="loadCropsRowTemplate">
+            {# Each caption is its field's label; the help sits beside the
+               label, not in it, so that opening an "i" does not also click
+               the field. #}
+            <fieldset class="crop-row border rounded p-2 mb-2">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="crop-row-title fw-bold"></span>
+                <button type="button" class="btn-close crop-row-remove" aria-label="Remove this crop" title="Remove this crop from the list"></button>
+              </div>
+              <div class="mb-2">
+                <label class="form-label d-block mb-0">Label volume
+                  <input type="text" class="form-control form-control-sm crop-path" spellcheck="false" autocomplete="off" placeholder="/path/to/crop.zarr/labels">
+                </label>
+                <div class="form-text text-muted">The full path of the folder that holds the labels, pasted here.
+                  <details class="more"><summary aria-label="More">i</summary><span class="more-body">Inside a .zarr or .n5, the folder of the label volume itself, for example <code>…/crop_42.zarr/mito</code>. Labels kept as Amira (.am) or TIFF files have to be saved as zarr first.</span></details></div>
+              </div>
+              <div class="row g-2 mb-2">
+                <div class="col-sm-6">
+                  <label class="form-label d-block mb-0">Object labels
+                    <input type="text" class="form-control form-control-sm crop-fg" inputmode="numeric" autocomplete="off" placeholder="every number but 0">
+                  </label>
+                  <div class="form-text text-muted">The numbers that mark the structure to find, such as <code>3</code> or <code>3, 4</code>.
+                    <details class="more"><summary aria-label="More">i</summary><span class="more-body">Blank: every number in the crop except 0 and the background labels. To see which number is which, open the crop in the viewer and point at a structure.</span></details></div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label d-block mb-0">Background labels
+                    <input type="text" class="form-control form-control-sm crop-bg" inputmode="numeric" autocomplete="off" placeholder="none">
+                  </label>
+                  <div class="form-text text-muted">The numbers that mark what is <em>not</em> the structure, such as other organelles. Blank: none.</div>
+                </div>
+              </div>
+              <div class="mb-2">
+                <label class="form-label d-block mb-0">Everything else in the crop is
+                  <select class="form-select form-select-sm crop-mode">
+                    <option value="dense">background: the whole crop was labelled</option>
+                    <option value="sparse">not annotated: only parts of the crop were labelled</option>
+                  </select>
+                </label>
+                <div class="form-text text-muted">What the voxels with any other number, 0 included, count as.
+                  <details class="more"><summary aria-label="More">i</summary><span class="more-body"><em>Background</em> tells the model that nothing is there, which is right when the crop was labelled completely. <em>Not annotated</em> leaves those voxels out of training, which is right for scribbles or a crop labelled only in places; give the background its own numbers above then, as the model needs to see both.</span></details></div>
+              </div>
+              <div>
+                <label class="form-check mb-0">
+                  <input type="checkbox" class="form-check-input crop-cc">
+                  <span class="form-check-label">Give each separate object its own id</span>
+                </label>
+                <div class="form-text text-muted">For a model that tells objects apart, when the crop marks them all with one number.
+                  <details class="more"><summary aria-label="More">i</summary><span class="more-body">Affinity and Cellpose models need an id per object. Ticked, every connected blob of an object label becomes an object of its own. Needs <em>Object labels</em> filled in. Leave unticked when the crop already has a number per object, or for a model that only finds the structure.</span></details></div>
+              </div>
+            </fieldset>
+          </template>
+          <button type="button" class="btn btn-link btn-sm p-0" id="loadCropsAddRowBtn" title="Another label volume, with its own labels.">+ Add another crop</button>
+
+          {# The advanced way in: the same list as a file, which also takes the
+             settings the form leaves at their defaults. #}
+          <details class="mt-3" id="loadCropsYamlSection">
+            <summary class="small" title="For many crops, or a list kept with the data: a YAML file that lists the same things as the form.">Import from a YAML file instead</summary>
+            <div class="form-text text-muted d-block mb-2">While this is open, <em>Import</em> reads the YAML and not the form above.
+              <details class="more"><summary aria-label="More">i</summary><span class="more-body">One entry per crop under <code>crops:</code>, a path alone or a path with settings: <code>fg_ids</code> (object labels), <code>bg_ids</code> (background labels), <code>mode</code> (<code>dense</code>: everything else is background, the default; <code>sparse</code>: not annotated), <code>connected_components</code> (each object its own id), <code>name</code>. At the top level, beside <code>crops:</code>: <code>patches_per_epoch</code>, <code>jitter_voxels</code>, <code>seed</code>, <code>dense_to_sparse_ratio</code>.</span></details>
             </div>
-            <div class="form-text text-muted">
-              Either pick a YAML file here, or paste the manifest below.
-              <details class="more"><summary aria-label="More">i</summary><span class="more-body">If both are filled, the textarea wins.</span></details>
+            <div class="mb-2">
+              <label for="loadCropsYamlPath" class="form-label">YAML file path (optional)</label>
+              <div class="input-group">
+                <input type="text" class="form-control" id="loadCropsYamlPath" spellcheck="false" placeholder="/path/to/crops.yaml">
+                <button type="button" class="btn btn-outline-secondary" id="loadCropsYamlReadBtn" title="Read the file into the box below, to look at or change before importing">
+                  Load File
+                </button>
+              </div>
+              <div class="form-text text-muted">
+                Either name a YAML file here, or paste its text below.
+                <details class="more"><summary aria-label="More">i</summary><span class="more-body">If both are filled, the text below wins.</span></details>
+              </div>
             </div>
-          </div>
-          <div class="mb-2">
-            <label for="loadCropsYaml" class="form-label">YAML manifest</label>
-            <textarea
-              class="form-control font-monospace"
-              id="loadCropsYaml"
-              rows="10"
-              placeholder="crops:&#10;  - /path/to/groundtruth.zarr/crop_42/mito&#10;  - path: /path/to/instances.zarr/labels&#10;    fg_ids: [3]&#10;    connected_components: true&#10;    mode: dense"
-            ></textarea>
-            <div class="form-text text-muted">
-              One crop per entry: a zarr path, or a path with overrides.
-              <details class="more"><summary aria-label="More">i</summary><span class="more-body">Bare strings default to <code>fg_ids=all_nonzero, mode=dense</code>.
-              Per-entry overrides: <code>fg_ids</code>, <code>bg_ids</code>,
-              <code>mode</code> (dense|sparse), <code>connected_components</code> (bool).
-              Top-level: <code>patches_per_epoch</code>, <code>jitter_voxels</code>.
-              Imported crops are written into the session's annotation volume
-              and trained on via FG-anchored random patches.</span></details>
+            <div class="mb-2">
+              <label for="loadCropsYaml" class="form-label">YAML text</label>
+              <textarea
+                class="form-control font-monospace"
+                id="loadCropsYaml"
+                rows="8"
+                spellcheck="false"
+                placeholder="crops:&#10;  - /path/to/groundtruth.zarr/crop_42/mito&#10;  - path: /path/to/instances.zarr/labels&#10;    fg_ids: [3]&#10;    bg_ids: [1, 2]&#10;    mode: sparse"
+              ></textarea>
             </div>
-          </div>
-          <div id="loadCropsStatus" class="text-muted small"></div>
+          </details>
+          {# What the import is doing, then what it came to: how much was
+             imported, and each crop that was not, with why. #}
+          <div id="loadCropsStatus" class="small mt-3" role="status"></div>
+          <ul id="loadCropsProblems" class="small text-danger ps-3 mb-0" role="alert" hidden></ul>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" class="btn btn-primary" id="loadCropsSubmitBtn">Load Crops</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" id="loadCropsCloseBtn">Cancel</button>
+          <button type="button" class="btn btn-primary" id="loadCropsSubmitBtn">Import</button>
         </div>
       </div>
     </div>

@@ -35,7 +35,7 @@ import { createInference } from "./infer";
 import { askToKeepStorage } from "./kept";
 import { installKeptUi } from "./kept/panel";
 import { chainFromHash, linkedHash, type LinkedModels, linkNotes, paintVolumesIn, parseLink, resolveLinkedModels, withoutLink } from "./link";
-import { installLocalFolderUi, restoreLocalFolder } from "./local-folder";
+import { folderNameOf, installLocalFolderUi, localKeyOf, restoreLocalFolder } from "./local-folder";
 import { installOpenFileUi } from "./model-file";
 import { createCatalog } from "./models";
 import { installApiDownloads, installApiRebase } from "./rebase";
@@ -52,12 +52,9 @@ import { decodeState, withHash } from "./viewer/share";
  * in development and /assets/index-<hash>.js in the build. */
 const DASHBOARD_MAIN = new URL("static/js/dashboard/main.js", document.baseURI).href;
 
-const logLines: string[] = [];
+/** The page's log (AppContext.log): the browser's console. */
 function log(line: string) {
-  logLines.push(line);
-  if (logLines.length > 500) logLines.shift();
   console.log(`[cellmap-flow] ${line}`);
-  document.dispatchEvent(new CustomEvent("cellmap-flow:log", { detail: line }));
 }
 
 function showBootError(error: unknown) {
@@ -88,10 +85,13 @@ async function boot() {
   const linked = link.datasetUrl ?? datasetUrlFromPage();
   if (linked && linked !== session.state.datasetUrl) await session.update({ datasetUrl: linked });
   // The connect panel says which volume it is opening (index.html's
-  // #viewerOpening, shown while the viewer is pending).
+  // #viewerOpening, shown while the viewer is pending): its address, or for
+  // a folder on this computer its name, not the page's own URL for it.
   const opening = document.getElementById("viewerOpening");
-  if (opening && session.state.datasetUrl) opening.textContent = `Opening ${session.state.datasetUrl}…`;
-  const events = new EventTarget();
+  if (opening && session.state.datasetUrl) {
+    const localKey = localKeyOf(session.state.datasetUrl);
+    opening.textContent = localKey ? `Opening ${folderNameOf(localKey)} from this computer…` : `Opening ${session.state.datasetUrl}…`;
+  }
   const viewer = createViewer({ session, log });
   const infer = await createInference({ session, log });
   const catalog = createCatalog({ log });
@@ -132,7 +132,7 @@ async function boot() {
     notes.push({ short: `${linkedModels.entries.map((m) => m.name).join(", ")} will run on the volume you open.` });
   }
   showLinkNotice(title, notes, missing ? "warning" : "info");
-  const ctx: AppContext = { session, catalog, infer, viewer, paint, events, log };
+  const ctx: AppContext = { session, catalog, infer, viewer, paint, log };
   const backend = createBackend(ctx);
   listenForApiRequests(backend);
   // A dataset that is a folder on this machine (src/local-folder) before anything

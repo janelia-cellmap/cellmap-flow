@@ -169,13 +169,20 @@ export function createLossPlot(canvas, summary) {
       render();
     },
     // Every epoch summary line of a log, drawn at once (a restored job).
+    // The log of a job trained again goes on in the same file, so an epoch
+    // earlier than the line before's starts a new run, and the run before
+    // is forgotten: kept, the plot showed the new run's first epochs
+    // followed by the old run's last ("Epoch 20" while epoch 14 trained).
     addLog(text) {
+      let lastEpoch = 0;
       for (const line of text.split("\n")) {
         const match = line.match(EPOCH_LOSS);
         if (match) {
           const epoch = parseInt(match[1], 10);
           const loss = parseFloat(match[3]);
           if (Number.isFinite(epoch) && Number.isFinite(loss)) {
+            if (epoch < lastEpoch) lossByEpoch.clear();
+            lastEpoch = epoch;
             lossByEpoch.set(epoch, loss);
           }
         }

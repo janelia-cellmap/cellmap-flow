@@ -6,11 +6,13 @@
 // (one model after the other, so the GPU's turns go to one model's chunks at
 // a time and a cancelled run leaves whole models behind it), the progress
 // across the run, the stop, the provenance put in each zarr's group
-// attributes, and what the log says was written where. The targets (a
+// attributes, what the log says was written where, and what the panel says
+// of each model's zarr once the run has ended (savedSummary). The targets (a
 // folder on this machine, or memory for a zip) are output.ts's, the DOM
 // panel.ts's; one run at a time is the panel's rule.
 import type { DatasetInfo, Inference, RegionStore, RegionWritten } from "../contracts";
-import { count, formatBytes, formatDuration } from "../shared/format";
+import { isSegmentation } from "../infer/post";
+import { count, formatBytes, formatDuration, formatLength } from "../shared/format";
 import { message } from "../shared/message";
 import type { ModelPlan, RegionNm } from "./region";
 
@@ -183,4 +185,63 @@ export function describeProgress(p: RunProgress): string {
   const model = p.models > 1 ? `${p.name} (${p.model} of ${p.models})` : p.name;
   const left = p.remainingMs === null ? "" : `, about ${formatDuration(p.remainingMs)} left`;
   return `${model}: ${count(p.done)} of ${count(p.total)} chunks computed, ${count(p.written)} saved, ${formatBytes(p.runBytes)} in all; ${formatDuration(p.elapsedMs)} so far${left}`;
+}
+
+// ---------------------------------------------------------------------------
+// What was saved
+// ---------------------------------------------------------------------------
+
+/** One model's zarr, as the panel says it once a run has ended: where it
+ * is, the array (its voxels along z, y, x, their size and the box's in nm,
+ * the channels and dtype of a voxel), whether it holds object labels rather
+ * than predictions, what it takes on disk (the chunks' bytes as stored, the
+ * few kB of metadata aside), its chunks stored and left out as empty, and
+ * whether every chunk of the box was got to (false for the model a cancel
+ * or a failure stopped in).
+ *
+ * All of it is what the plan and the engine's answer already hold. The
+ * number of objects in a saved segmentation and their volume are not: the
+ * engine counts chunks and bytes, not labels, and an object crossing the
+ * model's chunks has one id on each side in the file (the viewer joins them
+ * on screen: infer/merger.ts), so counting them is a pass over the saved
+ * labels that joins those ids first, which is the engine's to offer. */
+export interface SavedModel {
+  name: string;
+  where: string;
+  voxels: number[];
+  voxelNm: number[];
+  sizeNm: number[];
+  channels: number;
+  dtype: string;
+  labels: boolean;
+  bytes: number;
+  chunks: number;
+  stored: number;
+  empty: number;
+  complete: boolean;
+}
+
+/** Each model of `outcome` as a SavedModel, in the run's order. */
+export function savedSummary(outcome: RunOutcome): SavedModel[] {
+  return outcome.results.map(({ plan, where, written }) => {
+    const voxels = plan.hi.map((h, a) => h - plan.lo[a]);
+    return {
+      name: plan.name, where, voxels, voxelNm: [...plan.level.voxel], sizeNm: voxels.map((n, a) => n * plan.level.voxel[a]),
+      channels: plan.channels, dtype: plan.dtype, labels: isSegmentation(plan.chain.postprocess) === true,
+      bytes: written.bytes, chunks: written.chunks, stored: written.written, empty: written.skipped,
+      complete: !written.aborted && written.written + written.skipped >= written.chunks,
+    };
+  });
+}
+
+/** A SavedModel in a sentence or two, for the panel. */
+export function describeSaved(s: SavedModel): string {
+  const what = s.labels ? `object labels (${s.dtype})` : `predictions (${s.channels === 1 ? "" : `${s.channels} channels, `}${s.dtype})`;
+  const array = `${s.voxels.join(" × ")} voxels of ${s.voxelNm.join(" × ")} nm (z, y, x), ${s.sizeNm.map(formatLength).join(" × ")} in all`;
+  const lines = [`${s.name}: ${what} saved to ${s.where}, ${formatBytes(s.bytes)} on disk. ${array}.`];
+  if (!s.complete) lines.push(`Not finished: ${count(s.stored + s.empty)} of its ${count(s.chunks)} chunks were got to before the run stopped; the rest read as 0.`);
+  else if (!s.stored) lines.push("Every chunk was empty (all 0): nothing was found in this region, and only the image's description was saved.");
+  else if (s.empty) lines.push(`${count(s.empty)} of its ${count(s.chunks)} chunks were empty (all 0) and take no space.`);
+  if (s.labels && s.stored) lines.push("An object that crosses the model's chunks has a different id in each chunk in the file; the viewer joins them on screen only.");
+  return lines.join(" ");
 }

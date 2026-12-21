@@ -81,6 +81,12 @@ def test_a_binary_model_answers_its_best_channel_by_index_and_an_affinity_model_
     # Every channel's match, the best first, to say why that one.
     assert [(c["channel"], c["channel_index"]) for c in binary["channel_matches"]][0] == ("mito", 1)
     assert len(binary["channel_matches"]) == 3
+    # One channel alone, in place of the best: what a finetune's before and
+    # after are read on, the same score as that channel's among them all.
+    all_mem = rank.rank_score(tallies, ["all_mem", "mito", "er"], False, only=0)
+    assert (all_mem["channel"], all_mem["channel_index"]) == ("all_mem", 0)
+    assert all_mem["matches"] == next(c["matches"] for c in binary["channel_matches"] if c["channel_index"] == 0)
+    assert rank.rank_score(tallies, ["all_mem", "mito", "er"], False, only=7) is None
     affinity = rank.rank_score(tallies, ["z", "y", "x"], True)
     assert (affinity["channel"], affinity["channel_index"]) == (None, None)
 
@@ -236,6 +242,47 @@ def test_a_model_is_scored_on_the_paint(dashboard, painted, monkeypatch, running
     assert (body["object_voxels"], body["background_voxels"]) == (64, 64)
     assert {host for host, _ in painted.reads} == {"http://gpu:8000" if running else "http://gpu:9000"}
     assert killed == ([] if running else ["model"]) and ("note" in body) != running
+
+
+def test_a_finetunes_before_and_after_are_the_rankings_score_of_each_model_as_it_is_served(dashboard, painted, monkeypatch):
+    """The Training Status card's before and after (as_served): the model a
+    finetune started from and the one it made, each scored on the same paint
+    by the ranking's own score, through the session's input normalization
+    alone, with nothing started or remembered."""
+    session = _serve_model()
+    session.models_config.append(_model("model_finetuned_1"))
+    session.jobs.append(SimpleNamespace(model_name="model_finetuned_1", host="http://gpu:8001"))
+    monkeypatch.setattr("cellmap_flow.jobs.launch.start_hosts", lambda *args, **kwargs: pytest.fail("a model was started"))
+    # The model it started from finds half of the painted object (z 2..3 of 2..5).
+    before = painted.logits.copy()
+    before[:, 4:6] = -4.0
+    after = painted.logits
+
+    def read_prediction(host, name, volume, lo, hi, info, postprocess=(), input_norm=None):
+        painted.reads.append((host, input_norm))
+        out = before if name == "model" else after
+        return out[(slice(None),) + tuple(slice(a, b) for a, b in zip(lo, hi))], lo, hi
+
+    monkeypatch.setattr(view_labels, "read_prediction", read_prediction)
+    ranked = dashboard.post("/api/finetune/rank/score", json={"name": "model"}).get_json()
+    session.rank_fits.clear()
+    painted.reads.clear()
+
+    scores = [dashboard.post("/api/finetune/rank/score", json={"name": name, "as_served": True, "select_channel": 0}).get_json()
+              for name in ("model", "model_finetuned_1")]
+
+    assert all(s["success"] for s in scores), scores
+    # The same function as the ranking's row of that model, on the same paint.
+    assert {k: scores[0][k] for k in ("objects_found", "background_right", "cutoff")} == {
+        k: ranked[k] for k in ("objects_found", "background_right", "cutoff")}
+    assert scores[0]["objects_found"] < scores[1]["objects_found"] == 1
+    assert [(s["object_voxels"], s["background_voxels"]) for s in scores] == [(64, 64)] * 2
+    # Each read as served (the session's normalization) under its two painted chunks, and nothing remembered of it.
+    assert painted.reads == [("http://gpu:8000", None)] * 2 + [("http://gpu:8001", None)] * 2
+    assert session.rank_fits == {}
+    # A model that is not running has no score, and is not started for one.
+    stopped = dashboard.post("/api/finetune/rank/score", json={"name": "gone", "as_served": True})
+    assert stopped.status_code == 400 and not stopped.get_json()["success"]
 
 
 def test_an_affinity_models_row_shows_what_was_scored_and_the_advice_cuts_its_objects_there(dashboard, painted, monkeypatch):
@@ -460,6 +507,14 @@ def test_the_candidates_are_the_models_tabs_in_its_groups_from_the_lists_it_cach
     assert rows["nuc_model"]["entry"] == {"type": "huggingface", "repo": "org/nuc-model", "name": "nuc_model"}
     # What its row shows of it, as the Models tab's list cached it.
     assert {key: rows["nuc_model"][key] for key in copy} == copy
+    # The Models tab's list names it as it is ranked and run, and says the
+    # same of what it finds: one model reads the same on both tabs.
+    from cellmap_flow.dashboard.routes.models import _listed
+    from cellmap_flow.models.hf_catalog import cached_huggingface_models
+
+    said = {"name": "nuc_model", "channels": ["nuc"], "output_type": "binary", "voxel_size_nm": [8, 8, 8]}
+    listed = _listed(cached_huggingface_models())["org/nuc-model"]
+    assert {key: listed[key] for key in said} == {key: rows["nuc_model"][key] for key in said} == said
     # Each zoo model with the entry the Models tab's Submit starts it from,
     # its voxel size blank: the one it was trained at, or its description's
     # left to its server; with neither, none, and why.

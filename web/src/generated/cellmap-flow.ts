@@ -122,12 +122,15 @@ export interface ResolveModel {
 }
 /**
  * A model entry to run: ``type``, its parameters and ``name``, as resolve
- * answers them with what ``needs`` asked filled in.
+ * answers them with what ``needs`` asked filled in. ``install_envs``: the
+ * pixi environments, not installed yet, that the person agreed to install
+ * (as a Submit's, dashboard/requests.py).
  */
 export interface AddModel {
   entry: {
     [k: string]: unknown;
   };
+  install_envs?: string[];
 }
 /**
  * The body of PUT /api/pipeline.
@@ -450,15 +453,21 @@ export interface CreateVolume {
   output_path?: unknown;
 }
 /**
- * Crops imported into the session's annotation volume: ``yaml`` is the
- * YAML's text or its path, ``output_path`` as for CreateVolume, and
- * ``load_id`` names the import's progress. ``model_name``, the model
- * picked, is only asked for when the session has no volume yet, to lay a
- * new one on its grid; without one the new volume is painted before any
- * model, as Start painting makes one.
+ * Crops imported into the session's annotation volume. Which crops, one
+ * of two ways: ``crops``, the form's rows, each an entry of
+ * ``finetune.crop_loader.CropEntry`` (``path``, ``fg_ids``, ``bg_ids``,
+ * ``mode``, ``connected_components``), or ``yaml``, a YAML's text or its
+ * path, which lists the same entries under ``crops:``; both are read by
+ * ``crop_loader.parse_crops``, which refuses what is wrong in them.
+ * ``output_path`` is as for CreateVolume, and ``load_id`` names the
+ * import's progress. ``model_name``, the model picked, is only asked for
+ * when the session has no volume yet, to lay a new one on its grid;
+ * without one the new volume is painted before any model, as Start
+ * painting makes one.
  */
 export interface LoadCrops {
-  yaml?: string;
+  crops?: unknown[] | null;
+  yaml?: string | null;
   model_name?: string | null;
   output_path?: unknown;
   load_id?: unknown;
