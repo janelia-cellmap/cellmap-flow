@@ -32,6 +32,7 @@ import { type Catalog, type FinetunedRecord, type ModelEntry, type SessionStore,
 import { headOf } from "./finetune/onnx-head";
 import { modelVoxelSizes, sameVoxelSize } from "./infer/geometry";
 import { DATASET_PARAM, finetunedRef, MODEL_PARAM, paintVolumesIn, runAtRef } from "./link";
+import { folderNameOf, localKeyOf } from "./local-folder";
 import { isFinetuned, lineage, publishedRef } from "./models/finetuned";
 import { HF_REPO } from "./models/hf";
 import { type Hint, hint, hintText } from "./shared/hint";
@@ -147,15 +148,23 @@ async function hubBase(base: FinetunedRecord["base"], catalog: Pick<Catalog, "re
 }
 
 /** What the sender is told about a link beside its having been copied: a
- * line for each paint volume its view shows, which stays here, each
- * finetuned model rebuilt where it opens, and each one that could not be
- * put in it, the why under an "i"; none for a link that opens elsewhere as
- * it is here. */
-export function shareNotes(paint: readonly string[], refs: Pick<LinkRefs, "rebuilt" | "unlinked">): Hint[] {
-  const notes: Hint[] = paint.map((volume) => ({
+ * line for a volume that is a folder on this computer (`localFolder`, its
+ * name), which no link carries, for each paint volume its view shows, which
+ * stays here, each finetuned model rebuilt where it opens, and each one
+ * that could not be put in it, the why under an "i"; none for a link that
+ * opens elsewhere as it is here. */
+export function shareNotes(paint: readonly string[], refs: Pick<LinkRefs, "rebuilt" | "unlinked">, localFolder: string | null = null): Hint[] {
+  const notes: Hint[] = [];
+  if (localFolder !== null) {
+    notes.push({
+      short: `${localFolder} is a folder on this computer: the link opens it only in this browser.`,
+      more: "A link carries the volume's address, not the image. For someone else to open it, the image must be at a web address they can reach (a public bucket, say); open it from there and share again.",
+    });
+  }
+  notes.push(...paint.map((volume) => ({
     short: `The paint in ${volume} stays in this browser.`,
     more: "Someone else opening the link will not see it. The Finetune tab's Download paint (zarr) saves it as a .zarr.zip to send with the link.",
-  }));
+  })));
   for (const { name, base } of refs.rebuilt) notes.push({ short: `${name}'s last layer is in the link.`, more: `It is rebuilt from ${base} where the link opens.` });
   for (const { name, why } of refs.unlinked) notes.push({ short: `${name} opens only in this browser.`, more: `It could not be put in the link as a finetuned model (${why}).` });
   return notes;
@@ -166,7 +175,7 @@ export function shareNotes(paint: readonly string[], refs: Pick<LinkRefs, "rebui
  * with the rest under an "i", until its close button is pressed or the next
  * notice takes its place; no notes clears it. Where the page tells the
  * sender what a link leaves behind and the recipient what it could not
- * open: the log goes to the console, and the button's own word lasts two
+ * open: the log bar shows only its latest line, and the button's own word lasts two
  * seconds, too short to read this by. */
 export function showLinkNotice(title: string, notes: readonly Hint[], tone: "info" | "warning" = "info"): void {
   document.getElementById(LINK_NOTICE_ID)?.remove();
@@ -226,7 +235,8 @@ export function installShareUi(opts: {
     // moment's wait; the rest is at hand.
     const refs = await linkRefs(models, opts.catalog);
     const link = shareLink(location.href, datasetUrl, refs.refs, viewerUrl)!;
-    const notes = shareNotes(paintVolumesIn(decodeState(viewerUrl?.replace(/^[^#]*/, "") ?? "")), refs);
+    const localKey = localKeyOf(datasetUrl);
+    const notes = shareNotes(paintVolumesIn(decodeState(viewerUrl?.replace(/^[^#]*/, "") ?? "")), refs, localKey && folderNameOf(localKey));
     let copied = true;
     try {
       await navigator.clipboard.writeText(link);

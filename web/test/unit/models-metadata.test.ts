@@ -35,9 +35,12 @@ describe("metadataFor", () => {
 });
 
 describe("listFacts", () => {
-  it("gives a model's format, its ways to finetune, its size and each precision's file size, a finetuned one's its own", () => {
+  it("gives a model's name, what it finds, its format, its ways to finetune, its size and each precision's file size, a finetuned one's its own", () => {
     const entry = entryFixture("setup_53_2d");
     expect(listFacts(entry)).toEqual({
+      // The name it runs as, not its folder's; affinities read one slice at a time at 16 nm.
+      name: entry.name, channels: ["mito_aff_z", "mito_aff_y", "mito_aff_x"], output_type: "affinities",
+      voxel_size_nm: [16, 16, 16], input_voxel_size_nm: [16, 16, 16], dims: 2,
       formats: ["ONNX"], finetune_modes: ["head", "full"], size_mb: 7.75, browser_copy: entry.id,
       variants: [{ variant: "fp32", file_mb: 7.75 }, { variant: "fp16", file_mb: 3.9 }], params: 1927907, last_modified: null,
     });

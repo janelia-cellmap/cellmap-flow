@@ -184,8 +184,6 @@ def build_corrections(
         "resample": geometry.resample,
     }
     cfg = parse_crops_yaml(crops_yaml)
-    if not cfg.crops:
-        raise ValueError(f"{crops_yaml} lists no crops")
     imported = []
     for entry in cfg.crops:
         n_fg = write_crop_into_volume(volume_meta, entry)["n_fg_voxels"]

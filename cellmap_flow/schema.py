@@ -116,7 +116,7 @@ AVAILABILITY: dict[str, Availability] = {
     "GET /api/gpu-queues": "stub",
     "GET /api/job-logs": "stub",
     "GET /api/export-config": "both",
-    "GET /api/logs/stream": "server",
+    "GET /api/logs/stream": "both",
     # The pipeline builder
     "GET /api/blockwise-config": "server",
     "POST /api/blockwise-config": "server",

@@ -35,6 +35,7 @@ from cellmap_flow.finetune.adaptation import strategy_for
 from cellmap_flow.finetune.cli import apply_restart_params, build_target_transform, options_of, update_run_metadata
 from cellmap_flow.finetune.data import create_dataloader
 from cellmap_flow.finetune.data.loader import patch_refusal, training_patch_voxels
+from cellmap_flow.finetune.data.sampler import NothingPainted
 from cellmap_flow.finetune.trainer import Finetuner
 from cellmap_flow.finetune.trainer.supervised import output_class_of
 from cellmap_flow.jobs.spec import exists_now
@@ -96,6 +97,26 @@ class JobControl:
         with self._lock:
             signal_data, self._stop = self._stop, None
         return signal_data
+
+
+def failure_cause(error) -> Optional[str]:
+    """Which of markers.FAILURE_CAUSES ``error`` is, or None for any other error."""
+    if isinstance(error, NothingPainted):
+        return markers.NOTHING_PAINTED
+    if isinstance(error, torch.cuda.OutOfMemoryError):
+        return markers.OUT_OF_GPU_MEMORY
+    return None
+
+
+def say_why_failed(cause: Optional[str]) -> None:
+    """Print ``cause`` (one of markers.FAILURE_CAUSES) as the failing job's last word.
+
+    The finetune tab's card shows the last line of the log that says what
+    went wrong, so this goes after the error and its traceback; with no
+    cause known nothing is printed, and the card shows the error's own line.
+    """
+    if cause:
+        markers.emit(markers.FAILURE_CAUSE, cause)
 
 
 def _wait_for_port_ready(host: str, port: int, timeout_s: float = 30.0, interval_s: float = 0.1) -> bool:
@@ -377,6 +398,7 @@ class TrainingSession:
                     logger.warning("Training diverged — skipping model save.")
                     self.model_holds = f"the weights of training iteration {self.iteration}, which diverged"
                     if not args.auto_serve:
+                        say_why_failed(stats.get('cause'))
                         return 1
                     if not self.server_started:
                         # No iteration has completed, so there is no model to
@@ -390,6 +412,7 @@ class TrainingSession:
                             "server is running to receive a restart. Exiting; "
                             "resubmit with other settings (e.g. a lower learning rate)."
                         )
+                        say_why_failed(stats.get('cause'))
                         return 1
                 else:
                     if not args.auto_serve:
@@ -434,6 +457,7 @@ class TrainingSession:
         fails.
         """
         if not (self.args.auto_serve and self.server_started):
+            say_why_failed(failure_cause(error))
             return False
         markers.emit(markers.RESTART_FAILED, error)
         # What the model holds depends on where the iteration failed: the

@@ -446,7 +446,7 @@ def set_declared_input_norm(model_configs) -> Optional[str]:
             continue
         name = getattr(model_config, "name", None)
         what = "declared input normalization" if declared else "input normalization by convention"
-        named = " → ".join(step["name"] for step in steps)
+        named = _shown_steps(steps, get_input_normalizers())
         unknown = _unknown_op("normalizer", [step["name"] for step in steps])
         if unknown:
             logger.warning(f"{name}'s {what} is not used: {unknown}")
@@ -590,7 +590,7 @@ def _start_choice(jobs, facts):
     for name, steps, declared in candidates:
         if not steps:
             continue
-        named = " → ".join(step["name"] for step in steps)
+        named = _shown_steps(steps, get_postprocessors_list())
         what = f"{name}'s metadata declares {named} after it" if declared else f"{name}'s output is logits, which want {named}"
         wrong = [job.model_name for job in jobs if rank.needed_postprocess(facts[job.host][0], steps) is not None]
         if wrong:
@@ -672,10 +672,18 @@ def set_start_postprocess() -> bool:
         _set_chain_and_redraw(spec, None, built=built)
         steps = spec.to_json_data()["postprocess"]
         session.start_postprocess = {"model": name, "postprocess": steps, "declared": declared}
-        named = " → ".join(step["name"] for step in steps)
+        named = _shown_steps(steps, get_postprocessors_list())
         logger.info(f"Postprocessing set from {name}'s metadata, which declares it is applied after the model: {named}"
                     if declared else f"Postprocessing set for {name}, whose output is logits: {named}")
         return True
+
+
+def _shown_steps(steps, available) -> str:
+    """``steps`` in the order they run, for a log line, under the names the
+    Processing tab shows them by (``available``: the registry's entries); a
+    step it does not list keeps its own name."""
+    shown = {op["name"]: op["display_name"] for op in available}
+    return " → ".join(shown.get(step["name"], step["name"]) for step in steps)
 
 
 def postprocess_set_by(model_names):

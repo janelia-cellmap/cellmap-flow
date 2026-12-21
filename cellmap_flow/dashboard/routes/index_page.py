@@ -8,6 +8,7 @@ from cellmap_flow.post.postprocessors import get_postprocessors_list
 from cellmap_flow.dashboard.requests import SetData, parse
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.jobs.lsf import available as bsub_available
+from cellmap_flow.jobs.site import current_site
 from cellmap_flow.viewer.bootstrap import new_viewer, viewer_url
 
 logger = logging.getLogger(__name__)
@@ -58,10 +59,25 @@ def chain_items(available, configured):
     ticked rows in display order, so rendering the configured chain in
     registry order instead would reorder it on the next submit.
 
+    Each row also carries what the tab shows for its step, from the registry
+    entry (input_normalize.op_listing): ``display_name``, ``description`` and
+    ``param_labels``. ``name`` stays the class name, the value the row's
+    checkbox holds and Apply sends. A configured step the registry does not
+    list is shown by that name, with no description.
+
     ``available`` is get_input_normalizers() / get_postprocessors_list();
     ``configured`` is the live chain (the session's input_norms / postprocess).
     """
     defaults = {op["name"]: op.get("params", {}) for op in available}
+    shown = {
+        op["name"]: {key: op[key] for key in ("display_name", "description", "param_labels")}
+        for op in available
+    }
+
+    def row(name, checked, params):
+        return {"display_name": name, "description": "", "param_labels": {}, **shown.get(name, {}),
+                "name": name, "checked": checked, "params": params}
+
     items = []
     configured_names = set()
     for step in configured or []:
@@ -79,12 +95,29 @@ def chain_items(available, configured):
         else:
             params = {k: v for k, v in step_dict.items() if k != "name"}
         params = {k: _form_value(v) for k, v in params.items()}
-        items.append({"name": name, "checked": True, "params": params})
+        items.append(row(name, True, params))
     for op in available:
         if op["name"] not in configured_names:
             params = {k: _form_value(v) for k, v in op.get("params", {}).items()}
-            items.append({"name": op["name"], "checked": False, "params": params})
+            items.append(row(op["name"], False, params))
     return items
+
+
+def step_labels(*listings):
+    """What the page's scripts call each step and its parameters
+    (static/js/shared/step-labels.js), where a step reaches them by its class
+    name alone (the model advice, the Processing tab's notices, the ranking's
+    rows): ``{class name: {"display_name", "param_labels"}}``, from the same
+    registry entries (input_normalize.op_listing) as the Processing tab's rows
+    (chain_items), so a step is named the same everywhere.
+
+    ``listings`` are get_input_normalizers() and get_postprocessors_list().
+    """
+    return {
+        op["name"]: {"display_name": op["display_name"], "param_labels": op["param_labels"]}
+        for listing in listings
+        for op in listing
+    }
 
 
 def cellpose_panel_data(models_config, running_job_names):
@@ -123,8 +156,9 @@ def cellpose_panel_names(models_config):
 def index():
     # Render the main page with tabs
     session = get_session()
-    input_norm_items = chain_items(get_input_normalizers(), session.input_norms)
-    postprocess_items = chain_items(get_postprocessors_list(), session.postprocess)
+    input_normalizers, postprocessors = get_input_normalizers(), get_postprocessors_list()
+    input_norm_items = chain_items(input_normalizers, session.input_norms)
+    postprocess_items = chain_items(postprocessors, session.postprocess)
     # A copy: the "User" group lists this session's running models for the
     # Models tab only. Written into the session's catalog it outlived the request,
     # and everything else that walks the catalog (update_run_models, the
@@ -157,6 +191,9 @@ def index():
         neuroglancer_url=viewer_url_for(session.neuroglancer_url, request.headers, request.scheme),
         input_norm_items=input_norm_items,
         postprocess_items=postprocess_items,
+        # What each step and its parameters are called on those rows, for the
+        # scripts that get a step by its class name alone (the page's data).
+        step_labels=step_labels(input_normalizers, postprocessors),
         # The Local Catalog's groups for the Models tab's script to list
         # (js/dashboard/models/catalog.js), each with its models' names, in
         # order: lists, as tojson sorts a mapping's keys; and what each
@@ -178,9 +215,18 @@ def index():
         # The first-run dialog asks for LSF settings (queue, charge group,
         # workers), which nothing reads where there is no bsub: a laptop
         # runs every server on itself (jobs.launch). It cannot be closed
-        # without saving, so it is not shown there at all.
+        # without saving, so it is not shown there at all. Nor once the
+        # settings are saved: `cellmap_flow yaml` and `infer` save theirs,
+        # so it is `cellmap_flow view`'s first run that shows it (the
+        # Fileglancer app's Browse a Dataset).
         ask_server_config=not session.server_config_cached and on_cluster,
+        # What the dialog's fields start at: the settings as they stand.
+        server_config=session.server_config,
         on_cluster=on_cluster,
+        # What a blank Time Limit means, said next to the field
+        # (_models_tab.html): jobs.launch falls back to it.
+        default_time_limit=current_site().default_walltime,
+        startup_notices=session.startup_notices,
     )
 
 
@@ -194,12 +240,22 @@ def set_data():
     layer appears on the new viewer as its own server has. The answer does
     not wait for them; one that cannot switch is listed on the Models tab
     as not on this volume, and Submit starts it again on it. A viewer that
-    cannot be made changes nothing.
+    cannot be made changes nothing; a path that is not an image is a 400
+    that says what to give instead (io.check.check_dataset).
     """
     body, error = parse(SetData, request.get_json(silent=True))
     if error:
         return error
     dataset_path = body.dataset_path
+    # Checked before anything changes: a path that cannot be shown (not
+    # there, a folder a level too high) answers what to give instead, which
+    # the connect panel shows under the field.
+    from cellmap_flow.io.check import DatasetProblem, check_dataset
+
+    try:
+        check_dataset(dataset_path)
+    except DatasetProblem as e:
+        return jsonify({"error": str(e)}), 400
     try:
         from cellmap_flow.dashboard.routes.pipeline import _save_shaders_from_viewer, forget_prediction_ranges
         from cellmap_flow.dashboard.services import datasets

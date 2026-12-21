@@ -48,6 +48,8 @@ rather than being stored beside the real one:
   tab's ``review``.
 - The log panel's ``log_buffer``, ``log_ids`` and ``log_clients``; the box
   tool's ``bbx_generator_state``.
+- ``startup_notices``, what went wrong while starting without stopping the
+  dashboard, which its page says (``notify()`` adds one).
 
 Read the session through ``get_session()`` when it is needed, never into a
 module global: tests/conftest.py installs a fresh Session for every test.
@@ -85,7 +87,7 @@ class Session:
                  "builder_model_configs",
                  "tmp_dir", "blockwise_tasks_dir", "minio_state", "annotation_volumes", "output_sessions", "rank_added",
                  "rank_fits", "review", "_finetune_job_manager", "restart_key", "label_undo", "ai_annotate",
-                 "huggingface", "log_buffer", "log_ids", "log_clients", "bbx_generator_state")
+                 "huggingface", "log_buffer", "log_ids", "log_clients", "bbx_generator_state", "startup_notices")
 
     def __init__(self):
         # The data and the viewer
@@ -147,6 +149,11 @@ class Session:
         # /api/models/loaded answers so the Models tab unticks their rows,
         # as a ✕ does.
         self.deleted_in_viewer = []
+        # [{"title", "text"}]: what went wrong while starting that did not
+        # stop the dashboard (a YAML's model that did not start, an extra
+        # layer that could not be opened), for the page to say above its
+        # tabs (``notify``; index.html draws them).
+        self.startup_notices = []
 
         # The pipeline builder's last apply
         self._builder_state = {key: [] for key in _BUILDER_KEYS}
@@ -363,6 +370,12 @@ class Session:
     @builder_state.setter
     def builder_state(self, state):
         self._builder_state = {key: state[key] for key in _BUILDER_KEYS}
+
+    def notify(self, title: str, text: str) -> None:
+        """Put a start-up problem on the dashboard's page (``startup_notices``):
+        ``title`` says what is wrong, ``text`` why and what to do. For what a
+        person would otherwise have to find in a log they do not know of."""
+        self.startup_notices.append({"title": title, "text": text})
 
     # The job settings (one attribute per key is added below the class)
     @property

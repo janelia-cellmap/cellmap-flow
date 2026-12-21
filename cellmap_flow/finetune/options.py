@@ -34,12 +34,12 @@ __all__ = [
 ]
 
 # What --loss-type, --output-type, --mode and --output-class take, here once.
-LOSS_TYPES = ("dice", "bce", "combined", "mse", "margin", "interval", "flow")
+LOSS_TYPES = ("auto", "dice", "bce", "combined", "mse", "margin", "interval", "flow")
 OUTPUT_TYPES = ("binary", "binary_broadcast", "affinities", "distance", "flows")
 MODES = ("lora", "full", "head")
 OUTPUT_CLASSES = (UNIT, SIGNED_UNIT, UNBOUNDED)
 
-LossType = Literal["dice", "bce", "combined", "mse", "margin", "interval", "flow"]
+LossType = Literal["auto", "dice", "bce", "combined", "mse", "margin", "interval", "flow"]
 OutputType = Literal["binary", "binary_broadcast", "affinities", "distance", "flows"]
 Mode = Literal["lora", "full", "head"]
 OutputClass = Literal["unit", "signed_unit", "unbounded"]
@@ -121,8 +121,11 @@ class TrainingOptions(BaseModel):
     gradient_accumulation_steps: int = Field(1, ge=1, description=(
         "Batches to accumulate gradients over before each optimizer step."
     ))
-    loss_type: LossType = Field("margin", description=(
-        "The supervised loss. 'interval' is for a distance model (output_type distance) on "
+    loss_type: LossType = Field("auto", description=(
+        "The supervised loss. 'auto', the default, is the one that goes with the model's target: "
+        "'flow' for a flow model, else 'bce', which a distance model on scribbles trades for "
+        "'interval' (for_session); it is replaced by that loss when the options are made, so "
+        "nothing downstream meets it. 'interval' is for a distance model (output_type distance) on "
         "scribbles: each painted voxel is held between the bounds the paint implies on its "
         "distance to the boundary, exact where the paint is dense, and the field's slope is "
         "limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): "
@@ -235,6 +238,13 @@ class TrainingOptions(BaseModel):
         if not (isinstance(offsets, list) and offsets and all(_is_offset(o) for o in offsets)):
             raise ValueError("offsets must be a list of [z, y, x] integer offsets")
         return json.dumps(offsets)
+
+    @model_validator(mode="after")
+    def _auto_loss_is_the_targets(self):
+        """``loss_type`` "auto" becomes the loss that goes with ``output_type``."""
+        if self.loss_type == "auto":
+            self.__dict__["loss_type"] = "flow" if self.output_type == "flows" else "bce"
+        return self
 
     @model_validator(mode="after")
     def _mode_and_rank_agree(self):

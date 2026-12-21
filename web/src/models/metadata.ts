@@ -16,13 +16,15 @@
 // the repo's owner.
 //
 // listFacts is what every model list's row says the model is without
-// downloading it (its formats, its ways to finetune, its size, its
-// precisions), added by the routes that list models, the Models tab's and
+// downloading it (the name it runs as, what it finds at what voxel size,
+// whether its output leads to separate objects, its formats, its ways to
+// finetune, its size, its precisions), added by the routes that list models, the Models tab's and
 // the ranking's (backend/routes/models.ts listModels, rank.ts listingOf), so
 // the two say the same of a model, as the server's do.
 import { FINETUNED_REPO } from "../contracts";
 import type { FinetunedRecord, ModelEntry, VariantName } from "../contracts";
-import { type FinetuneMode, finetuneModes } from "../finetune/modes";
+import { type FinetuneMode, finetuneModes, type OutputType, outputTypeOf, readsOneSlice } from "../finetune/modes";
+import { modelVoxelSizes } from "../infer/geometry";
 
 import { HF_REPO, HF_REVISION } from "./hf";
 import { voxelLabel } from "./manifest";
@@ -83,12 +85,27 @@ export function metadataFor(entry: ModelEntry, record?: FinetunedRecord): Record
   };
 }
 
-/** What a model list's row shows of a model, as its tags, and what its
- * Sort by size, Sort by newest and Runs in the browser read
- * (static/js/shared/model-list.js), under the names the server's listing
- * gives them (models/hf_catalog.py, routes/finetune/rank_routes.py
- * candidates), so one page reads both. */
+/** What a model list's row shows of a model, as its name, the words beside
+ * it and its tags, and what its Sort by size, Sort by newest and Runs in
+ * the browser read (static/js/shared/model-list.js), under the names the
+ * server's listing gives them (models/hf_catalog.py FACTS and what_it_is,
+ * routes/models.py, routes/finetune/rank_routes.py candidates), so one page
+ * reads both. */
 export interface ListFacts {
+  /** The name it runs as: its layer's, which every list shows it under
+   * (model-list.js displayName), not its folder's. */
+  name: string;
+  /** Its output channels' names, which say what it finds. */
+  channels: string[];
+  /** The voxel size of its output and the one it reads the data at, nm,
+   * as it runs (modelVoxelSizes: its own, or scaled to its run voxel size). */
+  voxel_size_nm: number[];
+  input_voxel_size_nm: number[];
+  /** 2 for a model that reads one slice, else 3. */
+  dims: 2 | 3;
+  /** Whether its output leads to separate objects ("affinities") or is a
+   * score for each voxel ("binary"): outputTypeOf. */
+  output_type: OutputType;
   /** The files it comes as: here always the ONNX export, which is all the
    * browser runs; the server's lists TorchScript and torch.export too. */
   formats: string[];
@@ -125,7 +142,14 @@ export function listFacts(entry: ModelEntry): ListFacts {
   const sizes = new Map<VariantName, number>();
   for (const v of entry.manifest.variants) sizes.set(v.variant, v.file_mb);
   const largest = Math.max(0, ...sizes.values());
+  const voxel = modelVoxelSizes(entry);
   return {
+    name: entry.name,
+    channels: entry.manifest.channels.slice(),
+    voxel_size_nm: voxel.output,
+    input_voxel_size_nm: voxel.input,
+    dims: readsOneSlice(entry) ? 2 : 3,
+    output_type: outputTypeOf(entry),
     formats: ["ONNX"],
     finetune_modes: finetuneModes(entry),
     size_mb: largest > 0 ? largest : null,

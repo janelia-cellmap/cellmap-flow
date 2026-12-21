@@ -115,7 +115,7 @@ def submit(client, trainable_session, monkeypatch):
 
 
 @pytest.mark.parametrize("volume, request_data, sent", [
-    pytest.param(CROPPED, {}, dict(mask_unannotated=False, loss_type="margin"), id="imported crops are dense"),
+    pytest.param(CROPPED, {}, dict(mask_unannotated=False, loss_type="bce"), id="imported crops are dense"),
     # A distance target needs 3D boundaries, which scribbles do not have; they
     # bound the distance instead. The form's distillation of 0.01 held nothing
     # else in place.
@@ -296,7 +296,7 @@ def test_the_model_list_takes_what_a_model_declares_and_never_builds_it(client, 
     models = {m["name"]: m for m in client.get("/api/finetune/models").get_json()["models"]}
     assert {k: models["onnx"][k] for k in declared} == declared
     # Without a geometry, why not: its server is not up yet, or it is not running.
-    assert set(models["starting"]) == set(models["stopped"]) == {"name", "status", "finetune_modes"}
+    assert set(models["starting"]) == set(models["stopped"]) == {"name", "status", "output_type", "finetune_modes"}
     assert models["starting"]["status"] != models["stopped"]["status"]
 
 
@@ -326,11 +326,23 @@ def test_the_model_list_says_which_models_train_one_channel_at_a_time(client, mo
     assert models["organelles"]["channels"] == ORGANELLES
 
 
+@pytest.mark.parametrize("listed", [pytest.param(True, id="its sizes listed"),
+                                    pytest.param(False, id="its server not up: the geometry cache's")])
 @pytest.mark.parametrize("pick, refused", [pytest.param({}, True, id="no channel: refused"),
                                            pytest.param({"select_channel": 2}, False, id="a channel: trained")])
-def test_submit_asks_which_channel_a_model_of_classes_trains(submit, monkeypatch, pick, refused):
-    """Without one, each of the eight was taught the paint: er and nucleus learned "mito"."""
-    monkeypatch.setattr(get_session(), "models_config", [_Organelles("organelles")])
+def test_submit_asks_which_channel_a_model_of_classes_trains(submit, monkeypatch, pick, refused, listed):
+    """Without one, each of the eight was taught the paint: er and nucleus
+    learned "mito"; with BCE the job failed at its first step. A model whose
+    server is not up is listed without its sizes, so without a Channel, and
+    its job started all the same, built it and failed: the geometry cache
+    knows its eight."""
+    from cellmap_flow.models import geometry_cache
+
+    cached = SimpleNamespace(read_shape=[540] * 3, write_shape=[448] * 3, input_voxel_size=[8] * 3,
+                             output_voxel_size=[8] * 3, output_channels=8)
+    monkeypatch.setattr(geometry_cache, "load_cached_geometry", lambda config: cached)
+    model = _Organelles("organelles") if listed else _Declares("organelles")
+    monkeypatch.setattr(get_session(), "models_config", [model])
     job = submit(model_name="organelles", **pick)
     assert (job.status, job.sent is None) == ((400, True) if refused else (200, False))
     if not refused:

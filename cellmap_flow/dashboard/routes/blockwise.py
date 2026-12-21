@@ -229,18 +229,22 @@ def _write_task(tasks_dir, task):
     return path
 
 
+def _output_path(pipeline):
+    """The zarr a task of ``pipeline`` writes: the Output node's path without
+    a trailing slash, and with .zarr added when the path has none."""
+    output_path = pipeline.outputs[0].params["dataset_path"].rstrip("/\\")
+    if ".zarr" not in output_path:
+        output_path += ".zarr"
+    return output_path
+
+
 def _generate(pipeline, job_name):
     """Write the task YAML for ``pipeline`` (a requests.BlockwisePipeline);
     generate's answer. A task named after ``job_name`` and the time."""
     settings = pipeline.blockwise_config[0].params
     input_params = pipeline.inputs[0].params
     output_params = pipeline.outputs[0].params
-
-    # The output is a zarr: without a trailing slash, and with .zarr added
-    # when the path has none.
-    output_path = output_params["dataset_path"].rstrip("/\\")
-    if ".zarr" not in output_path:
-        output_path += ".zarr"
+    output_path = _output_path(pipeline)
 
     # The job name the user typed, if any, names the task: the YAML, the
     # master job, the daisy task, the workers and the logs.
@@ -357,9 +361,11 @@ def precheck_blockwise_task():
 def submit_blockwise_task():
     """Submit the task's master to LSF, which runs the task's workers.
 
-    {"success": True, "job_id", "task_name", "task_paths", "log_path",
-    "command", "message"}, or {"success": False, "error"}; "job_id" is
-    "unknown" when bsub accepted the job without naming it.
+    {"success": True, "job_id", "task_name", "task_paths", "output_path",
+    "log_path", "command", "message"}, or {"success": False, "error"};
+    "job_id" is "unknown" when bsub accepted the job without naming it.
+    "output_path" is the zarr the pipeline's Output node names, where the
+    predictions go, for the page to say where to look once the job is done.
     """
     body, refused = _read(BlockwiseSubmit, "success")
     if refused:
@@ -427,6 +433,7 @@ def submit_blockwise_task():
             "job_id": job_id,
             "task_name": job_name,
             "task_paths": yaml_paths,
+            "output_path": _output_path(body.pipeline),
             "log_path": log_pattern.replace("%J", job_id),
             "command": " ".join(bsub_cmd),
             "message": f"Task {job_name} submitted as job {job_id}"

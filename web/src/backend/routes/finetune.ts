@@ -62,14 +62,14 @@ import { defaultTile, is3d, tileChoices } from "../../finetune/full/graph";
 import { BLOCK_COSTS, checkTileSide, writableBlocks } from "../../finetune/full/run-full";
 import { webgpuMissing } from "../../finetune/full/tfjs";
 import { loadGoodRegions, saveGoodRegions } from "../../finetune/good-regions";
-import { finetuneModes, MODE_NOUN, readsOneSlice, refuseMode, sourceOf } from "../../finetune/modes";
+import { finetuneModes, hasAffinityChannels, MODE_NOUN, outputTypeOf, readsOneSlice, refuseMode, sourceOf } from "../../finetune/modes";
 import { withMetadata } from "../../finetune/onnx-proto";
 import { runFinetune } from "../../finetune/run";
 import { HEAD_LOSSES } from "../../finetune/head-trainer";
 import { channelChoice } from "../../finetune/target-call";
 import type { DistillationScope, FinetuneOptions, HeadLoss, RunFinetune } from "../../finetune/types";
 import { DEFAULT_OPTIONS, FULL_LEARNING_RATE } from "../../finetune/types";
-import { CHUNK_DIR, chunkBoxes, chunkKey, createVolume, currentVolume, hasAffinityChannels, paintedChunkIndices, planPaintVolume, plannedFor, planVolume, readPaintedChunk, readVolume, supersedeVolume, viewPixelNm, VOLUME_CALLS } from "../../finetune/volume";
+import { CHUNK_DIR, chunkBoxes, chunkKey, createVolume, currentVolume, paintedChunkIndices, planPaintVolume, plannedFor, planVolume, readPaintedChunk, readVolume, supersedeVolume, viewPixelNm, VOLUME_CALLS } from "../../finetune/volume";
 import { volumeZip, VOLUME_ZIP_SUFFIX } from "../../finetune/zip";
 import { parseVoxelSize } from "../../infer/geometry";
 import { inTab, volumeGroups } from "../../kept";
@@ -224,6 +224,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
         output_voxel_size: s.info.output_voxel_size,
         output_channels: s.info.output_channels,
         channels: s.entry.manifest.channels.length ? [...s.entry.manifest.channels] : null,
+        output_type: outputTypeOf(s.entry),
         channel_choice: channelChoice(s.entry),
         finetune_modes: modes,
         ...(modes.includes("full") ? { full_training: await fullTraining(s.entry) } : {}),
@@ -499,7 +500,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
       }
     }
     const autoServe = body.auto_serve !== false;
-    const outputType = hasAffinityChannels(model.entry) ? "affinities" : "binary";
+    const outputType = outputTypeOf(model.entry);
     const job = jobs.submit({
       ctx,
       entry: model.entry,
@@ -706,7 +707,7 @@ async function showAnnotatedRegions(ctx: AppContext): Promise<number> {
  * voxels are not, and "interval" and "flow" need targets the browser does
  * not make (a distance model's bounds, Cellpose's flows). */
 function refuseLoss(loss: unknown): string | null {
-  if (loss === undefined || loss === null || loss === "" || HEAD_LOSSES.includes(loss as HeadLoss)) return null;
+  if (loss === undefined || loss === null || loss === "" || loss === "auto" || HEAD_LOSSES.includes(loss as HeadLoss)) return null;
   const why = loss === "dice" || loss === "combined"
     ? "Dice is an overlap over each training patch as a whole, and the browser trains the head on voxels drawn from every painted chunk at once, not on patches"
     : "the browser makes only the binary and affinity targets";
@@ -871,7 +872,9 @@ type LossFields = Pick<FinetuneOptions, "lossType" | "margin" | "balanceClasses"
  * its margin, label smoothing (0 with the margin loss), class balance and
  * the distillation term's λ and scope. */
 function readLoss(body: Record<string, unknown>): { options: LossFields; params: Record<string, unknown> } | { error: string } {
-  const lossType = body.loss_type === undefined || body.loss_type === null || body.loss_type === "" ? DEFAULT_OPTIONS.lossType : (body.loss_type as HeadLoss);
+  // "auto", the server's default (its form's Auto), is the browser's own default here.
+  const lossType = body.loss_type === undefined || body.loss_type === null || body.loss_type === "" || body.loss_type === "auto"
+    ? DEFAULT_OPTIONS.lossType : (body.loss_type as HeadLoss);
   if (!HEAD_LOSSES.includes(lossType)) return { error: refuseLoss(lossType)! };
   const margin = numberOr(body.margin, DEFAULT_OPTIONS.margin);
   if (!(margin >= 0 && margin <= 0.5)) return { error: "margin: expected a number from 0 to 0.5" };

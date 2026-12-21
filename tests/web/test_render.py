@@ -46,7 +46,8 @@ def test_the_page_renders_in_both_modes(page, dashboard):
     assert 'href="./static/css/dark.css"' in page
     assert not re.search(r"\burl_for\(|{[{%#]", page), "Jinja left in the page"
     assert "serverConfigModal" not in page, "the LSF first-run dialog is not on the page"
-    assert 'id="log-panel"' not in page, "no server logs: its stream is a route the browser cannot answer"
+    assert 'id="log-panel"' in page and "js/shared/log-panel.js" not in page, \
+        "the page's own log, its script loaded by the entry once the backend answers its stream"
     # What only a server can serve is marked for browser.css to hide: the
     # Pipeline Builder, and the Local Catalog of cluster paths, say.
     assert re.search(r'<a class="[^"]*server-only[^"]*" href="/pipeline-builder"', page)
@@ -62,9 +63,20 @@ def test_the_page_renders_in_both_modes(page, dashboard):
     assert viewport in page and viewport in html
 
 
-def test_the_page_data_island_parses(page):
+def test_the_page_data_island_parses(page, dashboard):
+    from cellmap_flow.norm.input_normalize import get_input_normalizers
+    from cellmap_flow.post.postprocessors import get_postprocessors_list
+
+    data = _page_data(page)
+    labels = {"browser": data.pop("step_labels"),
+              "server": _page_data(dashboard.get("/").get_data(as_text=True))["step_labels"]}
     # mode is what the finetune tab's scripts ask (lib/page-data isBrowserMode).
-    assert _page_data(page) == {"default_hf_repos": [], "hf_orgs": ["cellmap"], "default_bioimage_models": [], "resample": False, "mode": "browser"}
+    assert data == {"default_hf_repos": [], "hf_orgs": ["cellmap"], "default_bioimage_models": [], "resample": False, "mode": "browser"}
+    # A script that gets a step by its class name (shared/step-labels.js)
+    # shows it, in both modes, by the names its Processing tab row shows.
+    for op in get_input_normalizers() + get_postprocessors_list():
+        shown = {"display_name": op["display_name"], "param_labels": op["param_labels"]}
+        assert labels["browser"][op["name"]] == labels["server"][op["name"]] == shown
 
 
 def _rows(html, row_class, checkbox_class):

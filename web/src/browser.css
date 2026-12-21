@@ -114,6 +114,16 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  /* A folder of many images lists a button for each (panel.ts chooseImage). */
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* Under the Browse button: what to pick, and that the data stays on this
+   computer (templates/index.html), smaller than the panel's description. */
+#localFolderHelp {
+  font-size: 13px;
+  max-width: 440px;
 }
 
 /* The link's notice (src/share-link.ts showLinkNotice): on Share, what the

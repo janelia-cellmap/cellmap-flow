@@ -52,16 +52,17 @@ import type {
 import { AIAnnotateError, PLANE_NAMES, STAGE_LABELS } from "../ai-annotate/types";
 import type { Usage } from "../ai-annotate/usage";
 import type { AppContext, PaintStore, PaintVolume } from "../contracts";
-import { hasAffinityChannels, readVolume } from "../finetune/volume";
+import { hasAffinityChannels } from "../finetune/modes";
+import { readVolume } from "../finetune/volume";
 import { selectedChannel } from "../infer/norms";
 import { paintLayerName } from "../viewer/layers";
 import { message } from "./router";
 
 /** What the page is told when the job fails for a reason that is not an
  * AIAnnotateError's (a bug, a store that would not write): the server says
- * "see the server log"; the browser's log is the dashboard's status area
- * and the console (ctx.log). */
-export const GENERIC_FAILURE = "AI annotation failed; see the dashboard log.";
+ * "see the server log"; here the why is in the page's log (ctx.log), whose
+ * bar is at the foot of the page. */
+export const GENERIC_FAILURE = "AI annotation failed; the log bar at the bottom of the page says why.";
 
 /** Failures that happen before the model sees the request (signing in, the
  * config): the call costs nothing, so it is not counted against the day's limit. */

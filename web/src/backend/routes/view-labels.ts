@@ -67,8 +67,9 @@
 // the page keys on `needs_volume` and `needs_confirmation`.
 import { pushUndo, readBox, writeBox } from "../../ai-annotate/fill";
 import type { Labels, UndoEntry } from "../../ai-annotate/types";
-import type { AppContext, ModelEntry, PaintVolume, ServedModel } from "../../contracts";
-import { hasAffinityChannels, readVolume, viewPixelNm } from "../../finetune/volume";
+import type { AppContext, PaintVolume, ServedModel } from "../../contracts";
+import { type OutputType, outputTypeOf } from "../../finetune/modes";
+import { readVolume, viewPixelNm } from "../../finetune/volume";
 import { PYTHON } from "../../generated/python-data";
 import { asConnectivity, asBoolLike } from "../../infer/label";
 import { type Placement, placementArgs, readRegion, servedLevel } from "../../label-it/prediction";
@@ -469,15 +470,6 @@ interface SeedPlan {
   channels: [number, number] | null;
   offsets: number[][] | null;
   placement: Placement | null;
-}
-
-/** What a model is trained on, as the browser tells it (the server's
- * autodetect_output_type, by its channel-name test): "affinities" for a
- * model with a channel named `*_aff*`, else "binary". */
-type OutputType = "affinities" | "binary";
-
-function outputTypeOf(entry: ModelEntry): OutputType {
-  return hasAffinityChannels(entry) ? "affinities" : "binary";
 }
 
 /** The seed methods that fit a model's output, the best fit first

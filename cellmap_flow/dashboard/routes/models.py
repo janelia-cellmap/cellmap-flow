@@ -5,8 +5,8 @@ from flask import Blueprint, request, jsonify, Response
 
 from cellmap_flow.dashboard.requests import CreateModelConfig, RemoveModel, ServerConfigUpdate, SubmitModels, parse
 from cellmap_flow.dashboard.services.launch import (
-    EnvsNotInstalled, NotRemovable, configs_by_name, listed_repo, loaded_models, remove_model,
-    served_at_run_voxel_size, update_run_models,
+    EnvsNotInstalled, NotRemovable, bioimage_job_name, configs_by_name, huggingface_job_names, listed_repo,
+    loaded_models, remove_model, served_at_run_voxel_size, update_run_models,
 )
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.jobs import lsf
@@ -59,14 +59,24 @@ def create_model_config():
     })
 
 
-def _with_run_voxel_sizes(hf_models: dict) -> dict:
-    """The Hugging Face listing, {repo: metadata}, with ``run_voxel_size``
-    ([z, y, x]) on each repo a model is running or starting from at a voxel
-    size not its own (services.launch.served_at_run_voxel_size), for its
-    row's Run at (nm). The browser's listing (web/src/backend/routes/models.ts)
-    answers the same key."""
+def _listed(hf_models: dict) -> dict:
+    """The Hugging Face listing, {repo: metadata}, as the Models tab's rows
+    read it. Each model has, beside its metadata: ``name``, the name it runs
+    as (services.launch.huggingface_job_names), which its row shows, as the
+    ranking, Loaded models and its layer do; what its metadata says it is
+    (models/hf_catalog.py what_it_is: its channels, voxel sizes, 2D or 3D,
+    and whether its output leads to separate objects), for its row's words
+    and tags; and ``run_voxel_size`` ([z, y, x]) when a model is running or
+    starting from it at a voxel size not its own
+    (services.launch.served_at_run_voxel_size), for its row's Run at (nm).
+    The browser's listing (web/src/backend/routes/models.ts) answers the
+    same keys. Added here rather than cached, so a list cached before a key
+    was listed has it too."""
+    from cellmap_flow.models.hf_catalog import what_it_is
+
     served = {listed_repo(mc): list(mc.run_voxel_size) for mc in served_at_run_voxel_size() if listed_repo(mc)}
-    return {repo: {**meta, "run_voxel_size": served[repo]} if repo in served else meta
+    names = huggingface_job_names(hf_models)
+    return {repo: {**meta, **what_it_is(meta), "name": names[repo], **({"run_voxel_size": served[repo]} if repo in served else {})}
             for repo, meta in hf_models.items()}
 
 
@@ -78,7 +88,7 @@ def get_huggingface_models():
     try:
         hf_models = list_huggingface_models()
         logger.info(f"Hugging Face models: {list(hf_models.keys())}")
-        return jsonify(_with_run_voxel_sizes(hf_models))
+        return jsonify(_listed(hf_models))
     except Exception as e:
         logger.error(f"Error fetching Hugging Face models: {str(e)}")
         return jsonify({'error': str(e)}), 500
@@ -92,7 +102,7 @@ def refresh_huggingface_models_route():
     try:
         hf_models = refresh_huggingface_models()
         logger.info(f"Refreshed Hugging Face models: {list(hf_models.keys())}")
-        return jsonify(_with_run_voxel_sizes(hf_models))
+        return jsonify(_listed(hf_models))
     except Exception as e:
         logger.error(f"Error refreshing Hugging Face models: {str(e)}")
         return jsonify({'error': str(e)}), 500
@@ -104,7 +114,9 @@ def _bioimage_answer(read):
     from cellmap_flow.models.bioimage_catalog import ZooIndexError
 
     try:
-        return jsonify(read())
+        listed = read()
+        # Each with the name it runs as, which its row shows beside its title.
+        return jsonify({**listed, "models": [{**model, "run_name": bioimage_job_name(model["key"])} for model in listed.get("models", [])]})
     except ZooIndexError as e:
         logger.error(str(e))
         return jsonify({"error": str(e)}), 502
@@ -163,8 +175,7 @@ def submit_models():
                                        body.run_voxel_sizes, body.install_envs)
     except EnvsNotInstalled as e:
         session.resample = resample_before
-        needs = [{"env": env, "models": names} for env, names in e.missing.items()]
-        return jsonify({"success": False, "error": str(e), "needs_install": needs}), 409
+        return jsonify({"success": False, "error": str(e), "needs_install": e.needs}), 409
     except ValueError as e:
         session.resample = resample_before
         return jsonify({"success": False, "error": str(e)}), 400

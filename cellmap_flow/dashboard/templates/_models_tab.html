@@ -88,8 +88,12 @@
     <script type="application/json" id="model-catalog-data">{{ {"groups": catalog_groups, "ticked": default_models, "run_voxel_sizes": run_voxel_sizes} | tojson }}</script>
     <div class="accordion server-only" id="modelAccordion"></div>
 
-    <!-- Hugging Face Section: loaded when it opens. -->
-    <h5>Hugging Face</h5>
+    <!-- Hugging Face Section: loaded when it opens; where the page has no
+         Local Catalog, with the page, its first section open
+         (js/dashboard/models/huggingface.js listedAtStart). In the browser
+         mode it is the only list, so its heading says what it is for rather
+         than where the models are kept. -->
+    <h5>{% if mode == "browser" %}Models to choose from{% else %}Hugging Face{% endif %}</h5>
     <div class="accordion" id="hfModelAccordion"></div>
 
     {# Browser mode only: the finetuned models and paint volumes this browser
@@ -158,6 +162,7 @@
     </div>
 
     <!-- Server Config Section. server-only: LSF settings. -->
+    {% import "_server_config_help.html" as config_help %}
     <h5 class="server-only">Server Config</h5>
     <div class="accordion server-only" id="serverConfigAccordion">
       <div class="accordion-item">
@@ -190,14 +195,24 @@
             <div class="mb-2">
               <label class="form-label" for="cfg_charge_group">Charge Group</label>
               <input type="text" class="form-control form-control-sm" id="cfg_charge_group" />
+              <div class="form-text">{{ config_help.charge_group() }}</div>
             </div>
             <div class="mb-2">
               <label class="form-label" for="cfg_walltime">Time Limit</label>
-              <input type="text" class="form-control form-control-sm" id="cfg_walltime" placeholder="08:00" />
+              {# The placeholder says what blank means, so it cannot be read as a
+                 value already set; default_time_limit is the site's
+                 default_walltime (jobs/site.py), which jobs.launch uses for a
+                 blank one. #}
+              <input type="text" class="form-control form-control-sm" id="cfg_walltime" placeholder="blank: {{ default_time_limit }}" />
               <div class="form-text">
-                <code>HH:MM</code> or minutes; blank for the queue default.
-                <details class="more"><summary aria-label="More">i</summary><span class="more-body">LSF run limit: jobs are killed at
-                this point. The queue default is 2 hours.</span></details>
+                How long a model runs after it starts, as <code>HH:MM</code>
+                (hours:minutes) or minutes. Blank means {{ default_time_limit }}.
+                <details class="more"><summary aria-label="More">i</summary><span class="more-body">When the time is up the model
+                stops by itself and its layer in the viewer stops updating:
+                Submit the model again to carry on. The limit is counted from
+                when each model starts, and applies to models started after
+                you change it; finetuning and the Pipeline Builder's tasks
+                get the same limit.</span></details>
               </div>
             </div>
             <div class="mb-2 form-check">
@@ -207,17 +222,20 @@
                 Tries the next queue ticked if a job waits 3 minutes.
                 <details class="more"><summary aria-label="More">i</summary><span class="more-body">A job goes to the queue ticked above with the most free GPUs;
                 if it has not started there in 3 minutes, it moves to the next
-                one ticked. Uncheck to always use the first queue ticked,
-                however long it takes to start.</span></details>
+                one ticked. Uncheck to always use the first queue ticked. Either
+                way, a job that has not started on the last queue it tries
+                within 5 minutes is withdrawn: Submit the model again.</span></details>
               </div>
             </div>
             <div class="mb-2">
               <label class="form-label" for="cfg_nb_cores_worker">Cores per Worker</label>
               <input type="number" class="form-control form-control-sm" id="cfg_nb_cores_worker" />
+              <div class="form-text">{{ config_help.cores_per_worker() }}</div>
             </div>
             <div class="mb-2">
               <label class="form-label" for="cfg_nb_workers">Number of Workers</label>
               <input type="number" class="form-control form-control-sm" id="cfg_nb_workers" />
+              <div class="form-text">{{ config_help.workers() }}</div>
             </div>
             <button type="button" class="btn btn-sm btn-primary" id="updateServerConfigBtn">Update</button>
             <span id="serverConfigStatus" class="ms-2" style="font-size: 0.85rem;"></span>
@@ -238,7 +256,7 @@
 
     <!-- Inference job output. Lives on a cluster node, so without this the
          only way to read a server that died on startup is bpeek over ssh.
-         server-only: the browser has no job logs (its log is the console). -->
+         server-only: the browser has no job logs (its own log is the log bar). -->
     <div class="mt-3 server-only">
       <div class="d-flex align-items-center gap-2">
         <button type="button" class="btn btn-sm btn-outline-secondary" id="jobLogsBtn">

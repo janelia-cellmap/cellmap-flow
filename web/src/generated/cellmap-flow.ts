@@ -122,12 +122,15 @@ export interface ResolveModel {
 }
 /**
  * A model entry to run: ``type``, its parameters and ``name``, as resolve
- * answers them with what ``needs`` asked filled in.
+ * answers them with what ``needs`` asked filled in. ``install_envs``: the
+ * pixi environments, not installed yet, that the person agreed to install
+ * (as a Submit's, dashboard/requests.py).
  */
 export interface AddModel {
   entry: {
     [k: string]: unknown;
   };
+  install_envs?: string[];
 }
 /**
  * The body of PUT /api/pipeline.
@@ -450,15 +453,21 @@ export interface CreateVolume {
   output_path?: unknown;
 }
 /**
- * Crops imported into the session's annotation volume: ``yaml`` is the
- * YAML's text or its path, ``output_path`` as for CreateVolume, and
- * ``load_id`` names the import's progress. ``model_name``, the model
- * picked, is only asked for when the session has no volume yet, to lay a
- * new one on its grid; without one the new volume is painted before any
- * model, as Start painting makes one.
+ * Crops imported into the session's annotation volume. Which crops, one
+ * of two ways: ``crops``, the form's rows, each an entry of
+ * ``finetune.crop_loader.CropEntry`` (``path``, ``fg_ids``, ``bg_ids``,
+ * ``mode``, ``connected_components``), or ``yaml``, a YAML's text or its
+ * path, which lists the same entries under ``crops:``; both are read by
+ * ``crop_loader.parse_crops``, which refuses what is wrong in them.
+ * ``output_path`` is as for CreateVolume, and ``load_id`` names the
+ * import's progress. ``model_name``, the model picked, is only asked for
+ * when the session has no volume yet, to lay a new one on its grid;
+ * without one the new volume is painted before any model, as Start
+ * painting makes one.
  */
 export interface LoadCrops {
-  yaml?: string;
+  crops?: unknown[] | null;
+  yaml?: string | null;
   model_name?: string | null;
   output_path?: unknown;
   load_id?: unknown;
@@ -515,9 +524,9 @@ export interface FinetuneSubmit {
    */
   gradient_accumulation_steps?: number;
   /**
-   * The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
+   * The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
    */
-  loss_type?: "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
+  loss_type?: "auto" | "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
   /**
    * s moves the targets from 0 and 1 to s/2 and 1 - s/2, which keeps the model from being pushed to extreme outputs and preserves gradual, distance-like predictions. The margin, interval and flow losses take none.
    */
@@ -646,9 +655,9 @@ export interface FinetuneRestart {
    */
   gradient_accumulation_steps?: number;
   /**
-   * The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
+   * The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.
    */
-  loss_type?: "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
+  loss_type?: "auto" | "dice" | "bce" | "combined" | "mse" | "margin" | "interval" | "flow";
   /**
    * s moves the targets from 0 and 1 to s/2 and 1 - s/2, which keeps the model from being pushed to extreme outputs and preserves gradual, distance-like predictions. The margin, interval and flow losses take none.
    */
@@ -848,7 +857,7 @@ export const PROMPT_MAX_CHARS = 4000;
 /** The longest provider or model id and target name the AI-annotation routes take (requests.py). */
 export const LABEL_MAX_CHARS = 100;
 /** The Finetune tab's form at its defaults: what a blank field trains with (finetune/options.py TrainingOptions). */
-export const FINETUNE_DEFAULTS = { lora_r: 64, num_epochs: 20, batch_size: 8, learning_rate: 0.0001, learning_rate_schedule: "cosine", loss_type: "margin", margin: 0.3, label_smoothing: 0.1, distillation_lambda: 0.01, distillation_scope: "unlabeled", balance_classes: true, augment: false } as const;
+export const FINETUNE_DEFAULTS = { lora_r: 64, num_epochs: 20, batch_size: 8, learning_rate: 0.0001, learning_rate_schedule: "cosine", loss_type: "auto", margin: 0.3, label_smoothing: 0.1, distillation_lambda: 0.01, distillation_scope: "unlabeled", balance_classes: true, augment: false } as const;
 
 export type Availability = Route["availability"];
 /** Every route of the dashboard and where it is answered (schema.py AVAILABILITY). */
@@ -877,7 +886,7 @@ export const ROUTES: readonly Route[] = [
   { method: "GET", path: "/api/gpu-queues", availability: "stub", request: null },
   { method: "GET", path: "/api/job-logs", availability: "stub", request: null },
   { method: "GET", path: "/api/export-config", availability: "both", request: null },
-  { method: "GET", path: "/api/logs/stream", availability: "server", request: null },
+  { method: "GET", path: "/api/logs/stream", availability: "both", request: null },
   { method: "GET", path: "/api/blockwise-config", availability: "server", request: null },
   { method: "POST", path: "/api/blockwise-config", availability: "server", request: "BlockwiseSettings" },
   { method: "POST", path: "/api/blockwise/validate", availability: "server", request: "BlockwiseValidate" },

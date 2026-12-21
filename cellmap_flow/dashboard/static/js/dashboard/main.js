@@ -9,6 +9,7 @@ import { CHAIN_CHANGED_EVENT, listen, MODELS_CHANGED_EVENT } from "../lib/events
 import { createQueuePicker, subscribeGpuQueues } from "../shared/gpu-queues.js";
 import { chainChanges, mountOpChain } from "../shared/op-chain.js";
 import { readCount, saveServerConfig } from "../shared/server-config.js";
+import { stepLabel } from "../shared/step-labels.js";
 import { initConnect } from "./connect.js";
 import { initFinetuneTab } from "./finetune/index.js";
 import { initModelAdvice, refreshModelAdvice } from "./model-advice.js";
@@ -53,9 +54,10 @@ function applyOnEnter(event, apply) {
   apply();
 }
 
-// Postprocessing steps in a few words: "Sigmoid → Threshold 0.076".
+// Postprocessing steps in a few words, as the tab's list names them, with a
+// threshold's cut-off: "Sigmoid → Threshold 0.076".
 function postText(steps) {
-  return steps.map((step) => step.name.replace(/Postprocessor$/, "")
+  return steps.map((step) => stepLabel(step.name)
     + (step.name === "ThresholdPostprocessor" && step.threshold !== undefined ? ` ${step.threshold}` : "")).join(" → ");
 }
 

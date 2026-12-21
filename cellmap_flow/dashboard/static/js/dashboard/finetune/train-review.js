@@ -27,13 +27,18 @@ export function summaryOf(doc = document) {
   const whole = mode === "full" || (!mode && value("loraRank") === "0");
   const what = mode === "head" ? "last layer" : whole ? "whole network" : `LoRA ${value("loraRank")}`;
   const rate = mode === "full" ? value("learningRateFull") : value("learningRate");
-  return [`${value("numEpochs")} epochs`, `rate ${rate}`, what, `${value("lossType")} loss`].join(" · ");
+  // The loss Auto stands for (training-form.js keeps it on the field).
+  const lossField = doc.getElementById("lossType");
+  const loss = (lossField && lossField.dataset.loss) || value("lossType");
+  return [`${value("numEpochs")} epochs`, `rate ${rate}`, what, `${loss} loss`].join(" · ");
 }
 
 // picker: the model picker (the model Train is for). train(): start
 // training, as a click on Train does once the settings are approved.
-// Returns { needed() }: whether Train should open the dialog first; it has
-// opened by the time this returns true.
+// Returns { needed(), open() }: needed(), whether Train should open the
+// dialog first (it has opened by the time this returns true); open(), the
+// dialog opened, as the gear opens it, for Train to show a setting it needs
+// (job-monitor.js: the Channel, when none is picked).
 export function initTrainReview({ picker, train }) {
   const element = document.getElementById("trainSettingsModal");
   const confirmBtn = document.getElementById("trainConfirmBtn");
@@ -49,7 +54,17 @@ export function initTrainReview({ picker, train }) {
   const showSummary = () => {
     summary.textContent = summaryOf();
   };
+  // Whether the dialog is closing now. Its own Train closes it and starts
+  // training, which can ask for it again (a Channel to pick) before it has
+  // finished closing, and Bootstrap ignores a show then: it opens once closed.
+  let closing = false;
+  element.addEventListener("hide.bs.modal", () => { closing = true; });
+  element.addEventListener("hidden.bs.modal", () => { closing = false; });
   function open() {
+    if (closing) {
+      element.addEventListener("hidden.bs.modal", open, { once: true });
+      return;
+    }
     if (!modal) modal = new bootstrap.Modal(element);
     // The dialog's button does what Train would: Train, or Train again.
     confirmBtn.textContent = trainBtn.disabled ? "Train" : trainBtn.textContent.trim();
@@ -84,5 +99,6 @@ export function initTrainReview({ picker, train }) {
       open();
       return true;
     },
+    open,
   };
 }

@@ -36,7 +36,7 @@ const runner = {
   run: async () => { throw new Error("no forward pass in these tests"); },
   retain() {}, release: async () => {}, reset: async () => {},
   limits: async () => ({ maxBufferSize: null, maxStorageBufferBindingSize: null, shaderF16: false }),
-  device: async () => "fake", provider: null,
+  provider: null,
 } as unknown as ModelRunner;
 const SIGMOID: Chain = { input_norm: [], postprocess: [{ name: "SigmoidPostprocessor" }] };
 const THRESHOLD: Chain = { input_norm: [], postprocess: [{ name: "ThresholdPostprocessor", threshold: "0.5" }] };

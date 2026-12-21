@@ -183,7 +183,7 @@
     {
       "method": "GET",
       "path": "/api/logs/stream",
-      "availability": "server",
+      "availability": "both",
       "request": null
     },
     {
@@ -750,7 +750,7 @@
       "batch_size": 8,
       "learning_rate": 0.0001,
       "learning_rate_schedule": "cosine",
-      "loss_type": "margin",
+      "loss_type": "auto",
       "margin": 0.3,
       "label_smoothing": 0.1,
       "distillation_lambda": 0.01,
@@ -1063,11 +1063,18 @@
       "type": "object"
     },
     "AddModel": {
-      "description": "A model entry to run: ``type``, its parameters and ``name``, as resolve\nanswers them with what ``needs`` asked filled in.",
+      "description": "A model entry to run: ``type``, its parameters and ``name``, as resolve\nanswers them with what ``needs`` asked filled in. ``install_envs``: the\npixi environments, not installed yet, that the person agreed to install\n(as a Submit's, dashboard/requests.py).",
       "properties": {
         "entry": {
           "additionalProperties": true,
           "type": "object"
+        },
+        "install_envs": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -1661,9 +1668,10 @@
           "type": "integer"
         },
         "loss_type": {
-          "default": "margin",
-          "description": "The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
+          "default": "auto",
+          "description": "The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
           "enum": [
+            "auto",
             "dice",
             "bce",
             "combined",
@@ -1924,9 +1932,10 @@
           "type": "integer"
         },
         "loss_type": {
-          "default": "margin",
-          "description": "The supervised loss. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
+          "default": "auto",
+          "description": "The supervised loss. 'auto', the default, is the one that goes with the model's target: 'flow' for a flow model, else 'bce', which a distance model on scribbles trades for 'interval' (for_session); it is replaced by that loss when the options are made, so nothing downstream meets it. 'interval' is for a distance model (output_type distance) on scribbles: each painted voxel is held between the bounds the paint implies on its distance to the boundary, exact where the paint is dense, and the field's slope is limited (slope_weight). 'flow' is for a flow model such as Cellpose (output_type flows): MSE of the flows, halved, plus BCE of the foreground, each over the voxels it can be known at.",
           "enum": [
+            "auto",
             "dice",
             "bce",
             "combined",
@@ -2179,11 +2188,30 @@
       "type": "object"
     },
     "LoadCrops": {
-      "description": "Crops imported into the session's annotation volume: ``yaml`` is the\nYAML's text or its path, ``output_path`` as for CreateVolume, and\n``load_id`` names the import's progress. ``model_name``, the model\npicked, is only asked for when the session has no volume yet, to lay a\nnew one on its grid; without one the new volume is painted before any\nmodel, as Start painting makes one.",
+      "description": "Crops imported into the session's annotation volume. Which crops, one\nof two ways: ``crops``, the form's rows, each an entry of\n``finetune.crop_loader.CropEntry`` (``path``, ``fg_ids``, ``bg_ids``,\n``mode``, ``connected_components``), or ``yaml``, a YAML's text or its\npath, which lists the same entries under ``crops:``; both are read by\n``crop_loader.parse_crops``, which refuses what is wrong in them.\n``output_path`` is as for CreateVolume, and ``load_id`` names the\nimport's progress. ``model_name``, the model picked, is only asked for\nwhen the session has no volume yet, to lay a new one on its grid;\nwithout one the new volume is painted before any model, as Start\npainting makes one.",
       "properties": {
+        "crops": {
+          "anyOf": [
+            {
+              "items": {},
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "yaml": {
-          "default": null,
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "model_name": {
           "anyOf": [

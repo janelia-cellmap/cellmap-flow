@@ -12,7 +12,7 @@
 import { setHint } from "../shared/hint";
 import { message } from "../shared/message";
 import { forgetState, withHash } from "../viewer/share";
-import type { PickedDirectory } from "./index";
+import type { PickedDirectory, VolumeFolder } from "./index";
 
 /** The panel's ids in templates/index.html: the dashboard's own (connect.js
  * looks them up) and the browser-only block's. */
@@ -22,6 +22,12 @@ const CONNECT_ID = "setDataBtn";
 const STATUS_ID = "setDataStatus";
 const BROWSE_ID = "browseLocalBtn";
 const HINT_ID = "localFolderHint";
+/** What to pick, under the button: said only where there is a picker. */
+const PICK_HELP_ID = "localPickHelp";
+/** What a prompt put on the panel stands in place of while the user answers
+ * it (askAgain, chooseImage): the panel's description, URL field, Browse
+ * button and the help under it. */
+const PROMPT_REPLACES = ".no-data-desc, .no-data-input-group, #localFolderGroup, #localFolderHelp";
 /** On a drop target while a folder from the file manager is over it (browser.css). */
 const DROP_CLASS = "local-drop-target";
 
@@ -40,6 +46,11 @@ export interface LocalPanel {
    * when they choose to open something else. `refused` words it for a
    * permission Chrome did not grant the last time it was asked. */
   askAgain(folderName: string, refused: boolean): Promise<boolean>;
+  /** The folder `folderName` holds several images (their paths within it,
+   * find-image.ts's): resolves with the one the user picks, or null when
+   * they pick none. `more`: the search stopped before it had looked
+   * everywhere, so there may be others. */
+  chooseImage(folderName: string, paths: readonly string[], more: boolean): Promise<string | null>;
   /** Drop the viewer state the tab keeps and any the page's URL carries (a
    * link's), so the viewer does not restore the forgotten folder from it. */
   forgetPageState(): void;
@@ -52,7 +63,7 @@ export interface LocalPanel {
   /** A folder dropped on the panel, as its handle. Anything else dropped (a
    * file, several things, a browser without handles for drops) is answered
    * on the status line. */
-  onDropDirectory(handler: (handle: PickedDirectory) => void): void;
+  onDropDirectory(handler: (handle: VolumeFolder) => void): void;
 }
 
 function byId<T extends HTMLElement>(id: string): T | null {
@@ -116,11 +127,43 @@ export function dropDirectory<T extends PickedDirectory = PickedDirectory>(zone:
 }
 
 const VOLUME_DROP: DropWording = {
-  notOne: "Drop one folder: the volume's .zarr or .n5 directory.",
-  noHandle: "This browser gives no handle for a dropped folder; use Chrome or Edge.",
-  notFolder: (name) => (name === null ? "Nothing that can be opened was dropped." : `${name} is a file. Drop the volume's folder (the .zarr or .n5 directory).`),
+  notOne: "Drop one folder: the image's .zarr or .n5 folder, or a folder that holds it.",
+  noHandle: "This browser cannot open a dropped folder; use Chrome or Edge.",
+  notFolder: (name) => (name === null ? "Nothing that can be opened was dropped." : `${name} is a file. A zarr or N5 image is a folder: drop the folder whose name ends in .zarr or .n5.`),
   failed: (reason) => `Could not read what was dropped: ${reason}`,
 };
+
+/** A question put on the connect panel: `text`, then a button per answer;
+ * resolves with the answer of the one clicked. In place of the panel's
+ * description, URL field and Browse button while the user chooses: the
+ * description is for a page with nothing open, and after a reload the
+ * dashboard's script, which listens on Connect, loads only once boot has
+ * the answer. Hidden through style: the `hidden` attribute loses to the
+ * dashboard's display rules. */
+function ask<T>(text: HTMLElement, answers: readonly (readonly [HTMLButtonElement, T])[]): Promise<T> {
+  return new Promise<T>((resolve) => {
+    const panel = byId(PANEL_ID);
+    const box = document.createElement("div");
+    box.className = "local-permission";
+    const actions = document.createElement("div");
+    actions.className = "local-permission-actions";
+    actions.append(...answers.map(([el]) => el));
+    box.append(text, actions);
+    const replaced = panel ? Array.from(panel.querySelectorAll<HTMLElement>(PROMPT_REPLACES)) : [];
+    const displays = replaced.map((el) => el.style.display);
+    for (const el of replaced) el.style.display = "none";
+    if (replaced.length) replaced[0].before(box);
+    else (panel ?? document.body).prepend(box);
+    for (const [el, answer] of answers) {
+      el.addEventListener("click", () => {
+        box.remove();
+        replaced.forEach((was, i) => (was.style.display = displays[i]));
+        resolve(answer);
+      });
+    }
+    answers[0]?.[0].focus();
+  });
+}
 
 export function connectPanel(): LocalPanel {
   const status: LocalPanel["status"] = (text, tone) => {
@@ -138,44 +181,28 @@ export function connectPanel(): LocalPanel {
     status,
 
     askAgain(folderName, refused) {
-      return new Promise<boolean>((resolve) => {
-        const panel = byId(PANEL_ID);
-        const box = document.createElement("div");
-        box.className = "local-permission";
-        const text = document.createElement("div");
-        text.className = "local-permission-text";
-        if (refused) {
-          setHint(text, `Chrome did not grant access to ${folderName}. Try again, or open another volume.`,
-            "If it does not ask, allow file access for this site in the site settings behind the icon left of the address bar.");
-        } else {
-          setHint(text, `The browser needs your permission to read ${folderName} again.`,
-            `The open volume is the folder ${folderName} on this machine.`);
-        }
-        const actions = document.createElement("div");
-        actions.className = "local-permission-actions";
-        const allow = button("btn btn-primary", `Allow access to ${folderName}`);
-        const other = button("btn btn-outline-secondary", "Open another volume");
-        actions.append(allow, other);
-        box.append(text, actions);
-        // In place of the panel's description, URL field and Browse button
-        // while the user chooses: the description is for a page with nothing
-        // open, and the dashboard's script, which listens on Connect, loads
-        // only after boot has this answer. Hidden through style: the
-        // `hidden` attribute loses to the dashboard's display rules.
-        const replaced = panel ? Array.from(panel.querySelectorAll<HTMLElement>(".no-data-desc, .no-data-input-group, #localFolderGroup")) : [];
-        const displays = replaced.map((el) => el.style.display);
-        for (const el of replaced) el.style.display = "none";
-        if (replaced.length) replaced[0].before(box);
-        else (panel ?? document.body).prepend(box);
-        const choose = (allowed: boolean) => {
-          box.remove();
-          replaced.forEach((el, i) => (el.style.display = displays[i]));
-          resolve(allowed);
-        };
-        allow.addEventListener("click", () => choose(true));
-        other.addEventListener("click", () => choose(false));
-        allow.focus();
-      });
+      const text = document.createElement("div");
+      text.className = "local-permission-text";
+      if (refused) {
+        setHint(text, `Chrome did not grant access to ${folderName}. Try again, or open another volume.`,
+          "If it does not ask, allow file access for this site in the site settings behind the icon left of the address bar.");
+      } else {
+        setHint(text, `The browser needs your permission to read ${folderName} again.`,
+          `The open volume is the folder ${folderName} on this computer. The page only reads it; nothing is uploaded.`);
+      }
+      const allow = button("btn btn-primary", `Allow access to ${folderName}`);
+      const other = button("btn btn-outline-secondary", "Open another volume");
+      return ask<boolean>(text, [[allow, true], [other, false]]);
+    },
+
+    chooseImage(folderName, paths, more) {
+      const text = document.createElement("div");
+      text.className = "local-permission-text";
+      setHint(text, `${folderName} holds ${paths.length} images. Which one do you want to open?`,
+        "Each is a folder inside the one you picked. The models run on the image you open, so pick the microscope image, not a segmentation of it."
+        + (more ? " The folder holds more than this page looks through: if the image is not listed, pick a folder closer to it." : ""));
+      const choices = paths.map((path): [HTMLButtonElement, string | null] => [button("btn btn-outline-secondary btn-sm", path), path]);
+      return ask<string | null>(text, [...choices, [button("btn btn-link btn-sm", "Cancel"), null]]);
     },
 
     forgetPageState() {
@@ -198,6 +225,8 @@ export function connectPanel(): LocalPanel {
       if (browse) browse.style.display = "none";
       const hint = byId(HINT_ID);
       if (hint) hint.textContent = note;
+      const pickHelp = byId(PICK_HELP_ID);
+      if (pickHelp) pickHelp.style.display = "none";
     },
 
     onBrowse(handler) {

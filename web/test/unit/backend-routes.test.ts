@@ -310,7 +310,11 @@ describe("POST /api/models", () => {
 
 describe("the Loaded models list: GET /api/models/loaded and POST /api/models/remove", () => {
   function loaded(name: string, folder: string, id: string) {
-    return { name, source: "huggingface", detail: folder, status: "running", removable: true, note: null, hf_id: id, zoo_id: null, cellpose: null };
+    // The note is the line saying how the model is doing (model-status.ts).
+    return {
+      name, source: "huggingface", detail: folder, status: "running", activity: null, removable: true, note: expect.any(String),
+      hf_id: id, zoo_id: null, cellpose: null,
+    };
   }
 
   it("lists the served models in order, each with where it came from and the Hugging Face row that ticks it", async () => {
@@ -702,7 +706,6 @@ describe("everything else under /api/", () => {
       ["POST", "/api/finetune/load-crops"],
       ["GET", "/api/review/status"],
       ["POST", "/api/blockwise/validate"],
-      ["GET", "/api/logs/stream"],
     ]) {
       const res = await backend.handle(request(method, path));
       expect(res.status).toBe(503);

@@ -22,10 +22,11 @@ import { sessionVolumeChanged } from "./crops.js";
 import { TERMINAL, createJobCard } from "./job-card.js";
 import { createJobLog } from "./log-stream.js";
 import { createLossPlot } from "./loss-plot.js";
+import { scoreOnPaint } from "./paint-score.js";
 import { initPublish } from "./publish.js";
 import { getAnswer, getAnswerIfFound, postAnswer } from "./requests.js";
 import { initTrainReview } from "./train-review.js";
-import { channelLabel, channelUnpicked, fillChannel } from "./training-form.js";
+import { askForChannel, channelLabel, channelUnpicked, fillChannel } from "./training-form.js";
 
 // Shift+R on this page, as Neuroglancer reads it over the viewer
 // ("shift+keyr": the key, whatever the keyboard layout types with it):
@@ -192,6 +193,26 @@ export function initJobMonitor({ picker, form, log }) {
     announce(MODELS_CHANGED_EVENT);
   }
 
+  // The card's before and after on the paint (paint-score.js), asked for
+  // once for each model a job makes, when its status first says that model
+  // is served: a restart's model has another name, so each run is scored on
+  // the paint as it is when it ends. An answer that comes after the next
+  // run began, or for another job, is dropped. A job whose model is not
+  // served (Auto-load off, a run that failed or was cancelled) has no line.
+  let scored = null;
+  function showPaintScore(job) {
+    const name = !TERMINAL.includes(job.status) && job.inference_server_ready && job.finetuned_model_name;
+    const key = name ? `${job.job_id}|${name}` : null;
+    if (key === scored) return;
+    scored = key;
+    if (!key) return;
+    card.showPaintScore({ pending: true });
+    scoreOnPaint({ base: job.model_name, finetuned: name, channel: (job.params || {}).select_channel })
+      .then((result) => {
+        if (scored === key) card.showPaintScore(result);
+      });
+  }
+
   // Train button
   const startFinetuningBtn = document.getElementById("startFinetuningBtn");
   const review = initTrainReview({ picker, train: () => startFinetuningBtn.click() });
@@ -245,8 +266,10 @@ export function initJobMonitor({ picker, form, log }) {
 
     // A model of several channels trains the one the paint is for. With none
     // picked, the one that matches the paint best, as Rank scores it (the
-    // score's channel_index); a score that fails leaves it unpicked, and the
-    // submit route's refusal says to pick one.
+    // score's channel_index). Without that either (the score failed, or
+    // named no channel), nothing is submitted: the Train settings open with
+    // the Channel asking for one. The job would train every channel on the
+    // paint, or fail at its first step with BCE; the submit routes refuse it.
     if (channelUnpicked(selectedModel.name)) {
       setBusy(startFinetuningBtn, true, "Finding the channel your paint is for...");
       const scored = await postAnswer("/api/finetune/rank/score", { name: selectedModel.name })
@@ -256,6 +279,11 @@ export function initJobMonitor({ picker, form, log }) {
         appendLog(`Channel: ${channelLabel(scored.channel, scored.channel_index)}, the one that matches your paint best (${Math.round(scored.matches * 100)}% match). Pick another in the training form to train that one instead.`);
       } else if (!scored.success) {
         appendLog(`Could not find the channel your paint is for: ${scored.error}`);
+      }
+      if (channelUnpicked(selectedModel.name)) {
+        askForChannel();
+        review.open();
+        return;
       }
     }
 
@@ -380,6 +408,7 @@ export function initJobMonitor({ picker, form, log }) {
         }
         card.polled(data);
         showFinetunedModel(data);
+        showPaintScore(data);
         noteServed(data);
         if (data.log_file) jobLog.setLogFile(data.log_file);
         // Server mode's Shift+R over the viewer: the card has just taken
@@ -496,6 +525,7 @@ export function initJobMonitor({ picker, form, log }) {
         appendLog('Restart request sent - training will restart on same GPU...\n');
         card.restarted();
         showFinetunedModel(null);
+        scored = null;  // the new run's model is scored when it is served
         // A card restored after a reload has no poller running, so start
         // one (this replaces the poller if one is already running).
         startStatusPolling(jobId);
@@ -572,6 +602,7 @@ export function initJobMonitor({ picker, form, log }) {
       keyPressed(jobId, activeJob.restart_requests);  // where its count starts
       card.restored(activeJob);
       showFinetunedModel(activeJob);
+      showPaintScore(activeJob);
       noteServed(activeJob);
       jobLog.setLogFile(activeJob.log_file || null);
 

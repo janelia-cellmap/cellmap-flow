@@ -32,7 +32,7 @@
 // server's (0, c, z, y, x) once the batch is gone.
 import type { Inference, ModelEntry } from "../contracts";
 import type { PaintedChunk, Targets, TargetTransform } from "./types";
-import { hasAffinityChannels } from "./volume";
+import { hasAffinityChannels } from "./modes";
 
 /** The portable Python's entry point for targets, by module path and name. */
 const TARGETS = "cellmap_flow.portable.targets_calls:targets";

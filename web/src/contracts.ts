@@ -619,14 +619,30 @@ export interface ServedModel {
 
 export type Provider = "webgpu" | "wasm";
 
+/** How the page's forward passes go, of every model together. */
 export interface InferenceStats {
-  provider: Provider | null;
-  device: string | null;
-  blocks: number;
-  inflight: number;
-  lastMs: number | null;
+  /** Their average time in ms, null before the first is done: what Run on a
+   * region guesses a large run's time from (run-region/region.ts). */
   avgMs: number | null;
-  status: string;
+}
+
+/** How one loaded model's forward passes are going, for the Loaded models
+ * list's line about it (backend/model-status.ts). Kept by the inference
+ * from the passes it is asked for, per model (ModelEntry.id). */
+export interface ModelRun {
+  /** Where the passes run: "webgpu" (the GPU) or "wasm" (the CPU). The
+   * runner's, which is that of the first session built on the page, so a
+   * later model is taken to run where the first one does; before any
+   * session it is "wasm" when the browser offers the page no WebGPU (the
+   * runner then has nowhere else to build one), else null. */
+  provider: Provider | null;
+  /** Passes asked for and not answered yet: running, or waiting their turn. */
+  inflight: number;
+  /** Passes done since the model was served. */
+  blocks: number;
+  /** What the model's last pass or chunk failed with; null once a pass has
+   * succeeded since. */
+  error: string | null;
 }
 
 export interface Inference {
@@ -647,7 +663,8 @@ export interface Inference {
   served(): ServedModel[];
   gpuLimits(): Promise<GpuLimits>;
   readonly stats: InferenceStats;
-  onStats(listener: (stats: InferenceStats) => void): () => void;
+  /** How the passes of the model with ModelEntry.id `id` are going. */
+  modelRun(id: string): ModelRun;
   /** Ids a served layer's merging step has joined so far, as sets of
    * decimal uint64 strings, each set the ids that are one object, whenever
    * they grow: the viewer shows them as the segmentation layer's
@@ -763,10 +780,10 @@ export interface AppContext {
   viewer: ViewerController;
   /** The paint: the annotation volumes' files, shared with the service worker (IndexedDB). */
   paint: PaintStore;
-  /** In-page events the backend turns into server-sent events: "log" (a
-   * CustomEvent whose detail is a line) and "status". */
-  events: EventTarget;
-  /** Append a line to the page's log (shown in the dashboard's status area and the console). */
+  /** Write a line to the page's log: the log bar at the foot of the page
+   * (backend/page-log.ts) and the browser's console, prefixed
+   * "[cellmap-flow]". The bar shows only its latest line until opened, so
+   * what a person must see is said where they are looking too. */
   log(line: string): void;
 }
 
