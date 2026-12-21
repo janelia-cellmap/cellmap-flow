@@ -1,10 +1,11 @@
-// What the Loaded models list says about a model served in the page: the
-// tag beside its name and the line under it (routes/models.ts loadedModels;
-// drawn by the dashboard's models/loaded.js, which shows any `status` but
-// "running" as a tag and `note` as a line). On the server a model's job says
-// how it is doing in Job Logs; here the model runs in the page, and without
-// this an empty layer looks the same whether the model is loading, computing
-// on a slow CPU, or has failed.
+// What the Loaded models list says about a model served in the page: its
+// status, the tag beside its name and the line under it (routes/models.ts
+// loadedModels; drawn by the dashboard's models/loaded.js, which counts the
+// models by `status`, shows `activity` as the tag, or else any `status` but
+// "running", and `note` as a line). On the server a model's job says how it
+// is doing in Job Logs; here the model runs in the page, and without this an
+// empty layer looks the same whether the model is loading, computing on a
+// slow CPU, or has failed.
 //
 // It says what the inference knows of the model's forward passes
 // (contracts.ts ModelRun) and nothing more: whether any is asked for, whether
@@ -29,10 +30,18 @@ export function pageGpu(): PageGpu {
   };
 }
 
-/** The Loaded models list's `status` of a served model. "running" draws no
- * tag: the model is on the GPU, or has not been asked for a block yet, and
- * nothing needs saying beside its name. */
-export type ServedStatus = "running" | "loading" | "computing" | "on CPU" | "loading on CPU" | "computing on CPU" | "failed";
+/** The Loaded models list's `status` of a served model, which the list's
+ * heading counts it by: "starting" while it loads and computes its first
+ * block, as a server's model is until its server has loaded it
+ * (services/launch.loaded_models); "failed" while its last pass failed, the
+ * browser's own, since a server's failure is in Job Logs; else "running". */
+export type ServedStatus = "running" | "starting" | "failed";
+
+/** The Loaded models list's `activity` of a served model: what its passes
+ * are doing and where, the tag beside its name. Null draws no tag but its
+ * status's, which "running" has none of: the model is on the GPU, idle or
+ * not asked for a block yet, and nothing needs saying beside its name. */
+export type ServedActivity = "loading" | "computing" | "on CPU" | "loading on CPU" | "computing on CPU";
 
 /** Why the model is on the CPU and what to do about it, most likely first. */
 function cpuAdvice(page: PageGpu): string {
@@ -42,15 +51,16 @@ function cpuAdvice(page: PageGpu): string {
   return `${slow} The browser offered no GPU that could run it: a recent Chrome or Edge on a computer with a GPU is what it needs.`;
 }
 
-/** The tag and the line for a served model whose passes go as `run` says.
- * A failure comes first, since the passes asked for after it may well fail
- * too; then whether it is loading (asked for its first block, which waits
- * for the model's file and its session), computing, or idle; and where it
- * runs, with what to do when that is the CPU. */
-export function servedStatus(run: ModelRun, page: PageGpu): { status: ServedStatus; note: string } {
+/** The status, the tag and the line for a served model whose passes go as
+ * `run` says. A failure comes first, since the passes asked for after it may
+ * well fail too; then whether it is loading (asked for its first block,
+ * which waits for the model's file and its session), computing, or idle;
+ * and where it runs, with what to do when that is the CPU. */
+export function servedStatus(run: ModelRun, page: PageGpu): { status: ServedStatus; activity: ServedActivity | null; note: string } {
   if (run.error) {
     return {
       status: "failed",
+      activity: null,
       note: `${run.blocks ? "It failed on its last block" : "It failed before computing a block"}: ${run.error}`,
     };
   }
@@ -63,9 +73,12 @@ export function servedStatus(run: ModelRun, page: PageGpu): { status: ServedStat
     : activity === "computing"
       ? "Computing: its layer fills in block by block."
       : "Not computing now: it computes what the viewer shows of its layer.";
-  const status: ServedStatus = cpu ? (activity ? `${activity} on CPU` : "on CPU") : (activity ?? "running");
-  return { status, note: where ? `${doing} ${where}` : doing };
+  return {
+    status: activity === "loading" ? "starting" : "running",
+    activity: cpu ? (activity ? `${activity} on CPU` : "on CPU") : activity,
+    note: where ? `${doing} ${where}` : doing,
+  };
 }
 
-/** The line for a model the list shows as "starting": not served yet. */
+/** The line for a model not served yet, which the list shows as "starting". */
 export const STARTING_NOTE = "Getting the model ready: its file is downloaded the first time, then kept in this browser.";
