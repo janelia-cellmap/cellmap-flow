@@ -1,6 +1,6 @@
 # The dashboard's routes
 
-Generated from `cellmap_flow/schema.py` by `npm run gen` in web/ (or `python -m cellmap_flow.schema --docs docs/api.md`); do not edit. The method and path are the Flask app's; *answered by* says which mode answers the route: **both** (55) the server dashboard and the browser app, **stub** (6) both, the browser with a fixed or empty answer in the server's shape, **server** (41) the server dashboard only (the browser answers `{success: false, available: false, error}`), **browser** (6) the browser app only. *Body* names the pydantic model of `cellmap_flow/dashboard/requests.py` (or the route's file) the body is parsed with; the generated `web/src/generated/cellmap-flow.ts` has its type.
+Generated from `cellmap_flow/schema.py` by `npm run gen` in web/ (or `python -m cellmap_flow.schema --docs docs/api.md`); do not edit. The method and path are the Flask app's; *answered by* says which mode answers the route: **both** (56) the server dashboard and the browser app, **stub** (6) both, the browser with a fixed or empty answer in the server's shape, **server** (40) the server dashboard only (the browser answers `{success: false, available: false, error}`), **browser** (6) the browser app only. *Body* names the pydantic model of `cellmap_flow/dashboard/requests.py` (or the route's file) the body is parsed with; the generated `web/src/generated/cellmap-flow.ts` has its type.
 
 | Method | Path | Answered by | Body |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Generated from `cellmap_flow/schema.py` by `npm run gen` in web/ (or `python -m 
 | GET | `/api/gpu-queues` | stub |  |
 | GET | `/api/job-logs` | stub |  |
 | GET | `/api/export-config` | both |  |
-| GET | `/api/logs/stream` | server |  |
+| GET | `/api/logs/stream` | both |  |
 | GET | `/api/blockwise-config` | server |  |
 | POST | `/api/blockwise-config` | server | `BlockwiseSettings` |
 | POST | `/api/blockwise/validate` | server | `BlockwiseValidate` |

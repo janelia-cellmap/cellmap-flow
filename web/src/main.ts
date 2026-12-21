@@ -10,7 +10,9 @@
 //      the viewer controller exist; a link's models are in the session (a
 //      finetuned one it carries rebuilt into the catalog: src/link.ts), and
 //      its `#!` view has lost the layers this browser cannot show;
-//   3. the backend listens for the relayed requests;
+//   3. the backend listens for the relayed requests, and the two page scripts
+//      that Flask's page loads beside main.js (the log bar's, the opening
+//      tab's) are loaded now that someone answers them;
 //   4. the dashboard's own main.js loads, unchanged, so its controls work at
 //      once; its first requests are answered by the backend;
 //   5. meanwhile the session is restored: the dataset reopened in the engine
@@ -28,6 +30,7 @@
 // Chrome sends a download link's request past the service worker.
 import "./browser.css";
 import { createBackend, restoreSession } from "./backend";
+import { pageLog } from "./backend/page-log";
 import { listenForApiRequests, registerServiceWorker } from "./backend/relay";
 import type { AppContext, Chain } from "./contracts";
 import { countVisit } from "./count";
@@ -51,10 +54,16 @@ import { decodeState, withHash } from "./viewer/share";
  * import() resolves against the importing module's URL, which is /src/main.ts
  * in development and /assets/index-<hash>.js in the build. */
 const DASHBOARD_MAIN = new URL("static/js/dashboard/main.js", document.baseURI).href;
+/** The page scripts the Flask page loads itself (templates/_log_panel.html,
+ * _dashboard.html), and the browser's page leaves to this entry: run at
+ * parse time they would ask /api/... before the backend listens. */
+const PAGE_SCRIPTS = ["static/js/shared/log-panel.js", "static/js/dashboard/opening-tab.js"].map((path) => new URL(path, document.baseURI).href);
 
-/** The page's log (AppContext.log): the browser's console. */
+/** The page's log (AppContext.log): the log bar at the foot of the page
+ * (backend/page-log.ts) and the browser's console. */
 function log(line: string) {
   console.log(`[cellmap-flow] ${line}`);
+  pageLog.write(line);
 }
 
 function showBootError(error: unknown) {
@@ -135,6 +144,9 @@ async function boot() {
   const ctx: AppContext = { session, catalog, infer, viewer, paint, log };
   const backend = createBackend(ctx);
   listenForApiRequests(backend);
+  // The log bar and the opening tab, which ask the backend as they load. The
+  // bar still shows every line since the page started: the page's log keeps them.
+  await Promise.all(PAGE_SCRIPTS.map((url) => import(/* @vite-ignore */ url)));
   // A dataset that is a folder on this machine (src/local-folder) before anything
   // reads it: its read permission is gone after a reload and only a click
   // gets it back, so this may show a prompt on the connect panel and wait.

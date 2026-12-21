@@ -202,10 +202,6 @@ def index():
         # What the dialog's fields start at: the settings as they stand.
         server_config=session.server_config,
         on_cluster=on_cluster,
-        # The tab the page opens on (_dashboard.html): Models while no model
-        # is running or starting, since picking one is the first thing to do;
-        # Processing once there is one, as from `cellmap_flow yaml`.
-        open_on_models=not loaded,
         # What a blank Time Limit means, said next to the field
         # (_models_tab.html): jobs.launch falls back to it.
         default_time_limit=current_site().default_walltime,
