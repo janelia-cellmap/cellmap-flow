@@ -26,7 +26,7 @@ import { scoreOnPaint } from "./paint-score.js";
 import { initPublish } from "./publish.js";
 import { getAnswer, getAnswerIfFound, postAnswer } from "./requests.js";
 import { initTrainReview } from "./train-review.js";
-import { channelLabel, channelUnpicked, fillChannel } from "./training-form.js";
+import { askForChannel, channelLabel, channelUnpicked, fillChannel } from "./training-form.js";
 
 // Shift+R on this page, as Neuroglancer reads it over the viewer
 // ("shift+keyr": the key, whatever the keyboard layout types with it):
@@ -266,8 +266,10 @@ export function initJobMonitor({ picker, form, log }) {
 
     // A model of several channels trains the one the paint is for. With none
     // picked, the one that matches the paint best, as Rank scores it (the
-    // score's channel_index); a score that fails leaves it unpicked, and the
-    // submit route's refusal says to pick one.
+    // score's channel_index). Without that either (the score failed, or
+    // named no channel), nothing is submitted: the Train settings open with
+    // the Channel asking for one. The job would train every channel on the
+    // paint, or fail at its first step with BCE; the submit routes refuse it.
     if (channelUnpicked(selectedModel.name)) {
       setBusy(startFinetuningBtn, true, "Finding the channel your paint is for...");
       const scored = await postAnswer("/api/finetune/rank/score", { name: selectedModel.name })
@@ -277,6 +279,11 @@ export function initJobMonitor({ picker, form, log }) {
         appendLog(`Channel: ${channelLabel(scored.channel, scored.channel_index)}, the one that matches your paint best (${Math.round(scored.matches * 100)}% match). Pick another in the training form to train that one instead.`);
       } else if (!scored.success) {
         appendLog(`Could not find the channel your paint is for: ${scored.error}`);
+      }
+      if (channelUnpicked(selectedModel.name)) {
+        askForChannel();
+        review.open();
+        return;
       }
     }
 

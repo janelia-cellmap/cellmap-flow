@@ -614,12 +614,15 @@
        model sets it to the channel that matched the paint best, and Rank,
        Fit to Paint and Train fill that in only when nothing is picked: Train
        scores the model on the paint first (job-monitor.js). Left unpicked
-       still, the submit route refuses, saying so. #}
+       still, Train submits nothing and opens these settings, where
+       trainChannelAsk asks for a channel until one is picked
+       (training-form.js askForChannel); the submit routes refuse it too. #}
     <div class="mb-3" id="trainChannelGroup" hidden>
       <label for="trainChannel" class="form-label" title="This model has several output channels, and trains one at a time on your paint: the one your paint is for. Left on the best match, Train (and Rank, and Fit to Paint) picks the channel that matches your paint best and says which. That channel learns the paint; every other channel is held to what the model predicted before, so the channels that were already good stay as they were. Seed from Prediction reads the channel picked too.">Channel</label>
       <select id="trainChannel" class="form-select">
         <option value="" selected>Best match for your paint</option>
       </select>
+      <div id="trainChannelAsk" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden>Pick the channel to train.</div>
       <div class="form-text text-muted d-block">The channel picked learns your paint. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The others are held to what the model predicted.</span></details></div>
     </div>
     {% if mode == "browser" %}

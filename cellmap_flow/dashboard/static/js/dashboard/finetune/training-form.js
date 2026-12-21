@@ -237,8 +237,9 @@ function trainingParams() {
     if (Number.isFinite(margin)) params.margin = margin;
   }
   // Nothing when the Channel is hidden (the model trains its channels
-  // together), and nothing when it is shown but not picked: the submit
-  // route refuses that, saying why, in both modes.
+  // together), and nothing when it is shown but not picked: Train does not
+  // submit that (job-monitor.js asks for a channel), and the submit route
+  // refuses it, saying why, in both modes.
   const channel = pickedChannel();
   if (channel !== null) params.select_channel = channel;
   return params;
@@ -364,6 +365,7 @@ export function setChannelChoice(model) {
   group.hidden = !choice;
   if (!choice) {
     delete select.dataset.model;
+    askForChannel(false);
     return;
   }
   channelPlaceholder = channelPlaceholder ?? select.options[0];
@@ -372,6 +374,7 @@ export function setChannelChoice(model) {
   const options = [channelPlaceholder, ...names.map((name, i) => new Option(name, String(i)))];
   const key = (opts) => opts.map((o) => `${o.value}|${o.text}`).join(",");
   if (select.dataset.model === model.name && key(Array.from(select.options)) === key(options)) return;
+  askForChannel(false);  // it asked for the model the Channel was filled for before
   select.replaceChildren(...options);
   select.dataset.model = model.name;
   const kept = String(keptChannels()[model.name] ?? "");
@@ -401,8 +404,19 @@ function showChannel(name, index) {
 export function pickChannel(name, index) {
   writeJSON(FINETUNE_STATE_KEY, { ...(restoreFinetuneState() || {}), channelByModel: keptChannels(name, String(index)) }, formStorage());
   const select = document.getElementById("trainChannel");
-  if (select.dataset.model === name) select.value = String(index);
+  if (select.dataset.model === name) {
+    select.value = String(index);
+    askForChannel(false);
+  }
   showChannel(name, index);
+}
+
+// The line under the Channel that asks for one to be picked (the template's
+// trainChannelAsk), shown (`ask`) or hidden. job-monitor.js shows it when
+// Train finds nothing picked and no best match either, and submits nothing;
+// it goes once a channel is picked, or the Channel is for another model.
+export function askForChannel(ask = true) {
+  document.getElementById("trainChannelAsk").hidden = !ask;
 }
 
 // Whether the Channel is shown for model `name` with nothing picked.
@@ -727,10 +741,14 @@ export function initTrainingForm() {
     showRatePreset(id);
   }
 
-  // A Channel picked by hand is the one the viewer shows too.
+  // A Channel picked by hand is the one the viewer shows too, and answers
+  // the line asking for one.
   const channel = document.getElementById("trainChannel");
   channel.addEventListener("change", () => {
-    if (channel.dataset.model && channel.value !== "") showChannel(channel.dataset.model, Number(channel.value));
+    if (channel.dataset.model && channel.value !== "") {
+      showChannel(channel.dataset.model, Number(channel.value));
+      askForChannel(false);
+    }
   });
 
   const rank = document.getElementById("loraRank");

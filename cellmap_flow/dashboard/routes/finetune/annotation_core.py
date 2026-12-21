@@ -245,19 +245,33 @@ def channel_pick_refusal(model_name, model_config, output_type, select_channel):
     target that is not one per channel (common.trains_one_channel, of the
     ``output_type`` submit resolved): the models list says
     ``channel_choice`` for it, and the training form then asks for the
-    channel: without one, the job would train every channel on the paint.
-    None when a channel is picked, or the model trains every channel at
-    once, or the list has no geometry for it (the form shows no pick then,
-    and the job trains as the command line does).
+    channel. Without one, the job trains every channel on the paint (the
+    margin and Dice losses), or fails at its first step (BCE, Auto's, which
+    cannot compare the one-channel target with every channel).
+
+    Its channels are counted as the list counts them, else by what its
+    server or the geometry cache knows (known_geometry, never the model
+    built here): a model whose server is not up yet, or that was stopped,
+    is listed without its sizes and so without a Channel, and its job
+    builds it all the same. The form shows its Channel once its server
+    answers, which the refusal then says to wait for. None when a channel
+    is picked, or the model trains every channel at once, or nothing knows
+    its channels (the job then trains as the command line does).
     """
     if select_channel is not None:
         return None
-    geometry = listed_geometry(model_name, model_config)
-    if not geometry or not trains_one_channel(output_type, geometry["output_channels"]):
+    listed = listed_geometry(model_name, model_config)
+    if listed is not None:
+        channels = listed["output_channels"]
+    else:
+        channels = getattr(known_geometry(model_name, model_config), "output_channels", None)
+    if channels is None or not trains_one_channel(output_type, channels):
         return None
+    pick = "pick the channel your paint is for (Channel, in the training form)."
+    if listed is None:
+        pick = f"wait until {model_name} is running (the Models tab), then {pick}"
     return jsonify({"success": False, "error": (
-        f"{model_name} has {geometry['output_channels']} output channels and trains one at a time: "
-        "pick the channel your paint is for (Channel, in the training form)."
+        f"{model_name} has {channels} output channels and trains one at a time: {pick}"
     )}), 400
 
 
