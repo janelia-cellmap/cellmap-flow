@@ -8,6 +8,7 @@ import { announce, MODELS_CHANGED_EVENT } from "../../lib/events.js";
 import { isBrowserMode } from "../../lib/page-data.js";
 import { addModelField, neededField } from "../../shared/model-list.js";
 import { addedBox } from "./catalog.js";
+import { agreedToInstall } from "./install-envs.js";
 
 // A typed value as the entry wants it: numbers and lists of numbers as
 // such, a JSON object (a finetune's base_model) parsed, else the text.
@@ -83,7 +84,13 @@ export function init({ log }) {
       alert("Still needed: " + missing.join(", "));
       return;
     }
-    postJSON("/api/models/add", { entry })
+    add(entry);
+  }
+
+  // Start `entry`'s server; when its pixi environment is not installed yet,
+  // ask, and send it again agreeing to install it (install-envs.js).
+  function add(entry, installEnvs = []) {
+    postJSON("/api/models/add", { entry, install_envs: installEnvs })
       .then((d) => {
         addedBox(d.name);
         field.hide();
@@ -91,6 +98,13 @@ export function init({ log }) {
         log(`Added ${d.name}: starting its server`);
         announce(MODELS_CHANGED_EVENT);
       })
-      .catch((err) => alert("Could not add that model: " + (err instanceof ApiError ? err.message : err)));
+      .catch((err) => {
+        const agreed = agreedToInstall(err);
+        if (agreed) return add(entry, agreed);
+        // Declining the install is an answer, not an error to show.
+        if (!(err instanceof ApiError && err.body?.needs_install?.length)) {
+          alert("Could not add that model: " + (err instanceof ApiError ? err.message : err));
+        }
+      });
   }
 }

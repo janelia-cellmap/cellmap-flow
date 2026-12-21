@@ -808,7 +808,7 @@ class ChunkmirageServer:
             self._server, self.port = server, server.port
             self.address = f"{'https' if tls else 'http'}://{this_machine_ip()}:{server.port}"
             output = f"{IP_PATTERN[0]}{self.address}{IP_PATTERN[1]}"
-            logger.error(output)
+            logger.info(output)
             print(output, flush=True)
             write_ready_file(self.address)
 

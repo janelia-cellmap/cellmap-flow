@@ -11,7 +11,9 @@ import torch
 import yaml
 from torch.utils.data import DataLoader, TensorDataset
 
+from cellmap_flow.finetune import markers
 from cellmap_flow.finetune.adaptation import cpu_state_copy
+from cellmap_flow.finetune.data.sampler import NothingPainted
 
 
 def _yamls(cli):
@@ -48,14 +50,30 @@ NAN_PATCHES = DataLoader(TensorDataset(torch.full((2, 1, 4, 4, 4), float("nan"))
 
 @pytest.mark.parametrize("options, marker", [
     pytest.param(dict(server=_no_port), "INFERENCE_SERVER_FAILED: address in use", id="the server cannot start"),
-    pytest.param(dict(loaders=[NAN_PATCHES]), "TRAINING_DIVERGED", id="the first iteration diverges"),
+    pytest.param(dict(loaders=[NAN_PATCHES]), "FAILURE_CAUSE: loss_not_finite", id="the first iteration diverges"),
+    pytest.param(dict(loaders=[NothingPainted("no annotated voxels")]), "FAILURE_CAUSE: nothing_painted",
+                 id="nothing is painted"),
 ])
 def test_a_served_run_that_cannot_serve_fails(run_cli, tmp_path, options, marker):
     """A server that would not start ended the job with 0, so it showed as
     COMPLETED; a first iteration that diverged waited, until walltime, for a
-    restart that only the server it never started could have delivered."""
+    restart that only the server it never started could have delivered.
+
+    A failure whose cause the trainer knows ends on that cause, after the
+    error itself, for the finetune tab's card to say in words (each cause
+    has its sentence there: test_every_failure_cause_has_its_sentence)."""
     cli = run_cli("--auto-serve", "--serve-data-path", str(tmp_path), **options)
     assert (cli.code, cli.markers[-1], cli.waited) == (1, marker, 0)
+
+
+def test_every_failure_cause_has_its_sentence():
+    """The card's table (failure-causes.js) knows each cause the trainer can print."""
+    import cellmap_flow.dashboard as dashboard
+    from pathlib import Path
+
+    table = Path(dashboard.__file__).parent / "static/js/dashboard/finetune/failure-causes.js"
+    text = table.read_text()
+    assert all(f'cause: "{cause}"' in text for cause in markers.FAILURE_CAUSES)
 
 
 @pytest.mark.parametrize("flags, trains", [

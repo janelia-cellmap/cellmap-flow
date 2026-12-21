@@ -9,10 +9,11 @@ function handleDragStart(e) {
   e.dataTransfer.setData("name", e.target.dataset.name);
 }
 
-// A palette entry for a node of this type and name, at the end of its section.
-export function addPaletteItem(sectionId, type, name) {
+// A palette entry for a node of this type and name, at the end of its
+// section, showing `label` (by default the name). The drag carries the name.
+export function addPaletteItem(sectionId, type, name, label = name) {
   document.getElementById(`${sectionId}-items`).appendChild(
-    h("div", { class: "library-item", draggable: "true", dataset: { type, name }, onDragstart: handleDragStart }, name),
+    h("div", { class: "library-item", draggable: "true", dataset: { type, name }, onDragstart: handleDragStart }, label),
   );
 }
 
@@ -37,10 +38,16 @@ export function showSection(sectionId) {
 export function initPalette() {
   // INPUT, OUTPUT and the blockwise config are in the page's markup.
   document.querySelectorAll("#io-items .library-item").forEach((item) => item.addEventListener("dragstart", handleDragStart));
-  const nameOf = (item) => (typeof item === "string" ? item : item.name);
-  palette.normalizer.forEach((item) => addPaletteItem("normalizers", "normalizer", nameOf(item)));
+  // A step is shown by the name the Processing tab gives it (its registry
+  // entry's display_name, input_normalize.op_listing), and dragged by its
+  // class name, which its node and the pipeline keep.
+  const addStep = (sectionId, type, item) => {
+    if (typeof item === "string") addPaletteItem(sectionId, type, item);
+    else addPaletteItem(sectionId, type, item.name, item.display_name || item.name);
+  };
+  palette.normalizer.forEach((item) => addStep("normalizers", "normalizer", item));
   palette.model.forEach((item) => addPaletteItem("models", "model", typeof item === "string" ? item : item.name || item));
-  palette.postprocessor.forEach((item) => addPaletteItem("postprocessors", "postprocessor", nameOf(item)));
+  palette.postprocessor.forEach((item) => addStep("postprocessors", "postprocessor", item));
   document.querySelectorAll("#config-items .library-item").forEach((item) => item.addEventListener("dragstart", handleDragStart));
   document.querySelectorAll(".section-toggle[data-section]").forEach((btn) => {
     btn.addEventListener("click", () => toggleSection(btn, btn.dataset.section));

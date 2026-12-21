@@ -11,6 +11,7 @@ import { getJSON } from "../lib/api.js";
 import { esc } from "../lib/dom.js";
 import { announce, CHAIN_CHANGED_EVENT, listen, MODELS_CHANGED_EVENT } from "../lib/events.js";
 import { poll } from "../lib/poll.js";
+import { paramLabel, stepLabel } from "../shared/step-labels.js";
 
 // A confirmation needs no decision from anyone, so it should not sit at the
 // top of the page indefinitely the way an actionable suggestion does.
@@ -112,6 +113,13 @@ function more(html) {
     + html + "</span></details>" : "";
 }
 
+// Steps in the order they run, as the Processing tab names them: "Sigmoid →
+// Threshold". The advice gets them by class name, which is what an Apply
+// still sends.
+function stepsText(names) {
+  return names.map(stepLabel).join(" → ");
+}
+
 function adviceButton(className, text, onclick) {
   const btn = document.createElement("button");
   btn.className = className;
@@ -149,7 +157,7 @@ function renderInputNormAdvice(m, box, wanted) {
       const div = document.createElement("div");
       div.className = "alert alert-success py-1 px-2";
       div.innerHTML = "<small><strong>Input normalization fitted to your paint</strong> for <code>"
-                    + esc(m.model || "model") + "</code> by the ranking: " + esc(configured.join(" → ")) + ".</small>";
+                    + esc(m.model || "model") + "</code> by the ranking: " + esc(stepsText(configured)) + ".</small>";
       setTimeout(function () { hideAdvice(key); }, CONFIRM_BANNER_MS);
       return div;
     });
@@ -166,7 +174,7 @@ function renderInputNormAdvice(m, box, wanted) {
       div.innerHTML = "<small><strong>Input normalization "
                     + (assumed ? "matches the assumed range" : "matches what the model declares")
                     + "</strong> for <code>" + esc(m.model || "model") + "</code>: "
-                    + esc(names.join(" → ")) + ".</small>" + more(sug.reason && "<small>" + esc(sug.reason) + "</small>");
+                    + esc(stepsText(names)) + ".</small>" + more(sug.reason && "<small>" + esc(sug.reason) + "</small>");
       setTimeout(function () { hideAdvice(key); }, CONFIRM_BANNER_MS);
       return div;
     });
@@ -185,7 +193,8 @@ function renderInputNormAdvice(m, box, wanted) {
       div.innerHTML = "<strong>Input normalization differs from what <code>"
                     + esc(m.model || "model") + "</code> declares</strong>"
                     + more(differences.map(function (d) {
-                        return esc(d.step) + " " + esc(d.param) + " is " + esc(String(d.configured))
+                        return esc(stepLabel(d.step)) + ": " + esc(paramLabel(d.step, d.param))
+                             + " is " + esc(String(d.configured))
                              + ", declared " + esc(String(d.declared));
                       }).join("<br>")
                     + "<br><small>" + esc(sug.reason || "") + "</small>");
@@ -196,12 +205,12 @@ function renderInputNormAdvice(m, box, wanted) {
                     + more(esc(sug.reason || "")
                     + "<br><small>confidence: " + esc(sug.confidence || "unknown")
                     + "; currently set: "
-                    + esc((m.configured_input_norm || []).join(" → ") || "none")
+                    + esc(stepsText(m.configured_input_norm || []) || "none")
                     + "</small>");
     }
     div.appendChild(document.createElement("br"));
     div.appendChild(adviceButton("btn btn-sm btn-primary mt-2 me-2",
-      differences.length ? "Apply the declared values" : "Apply: " + names.join(" → "),
+      differences.length ? "Apply the declared values" : "Apply: " + stepsText(names),
       function () { applySuggestion(processing.input, names, sug.input_norm); hideAdvice(key); }));
     div.appendChild(adviceButton("btn btn-sm btn-link mt-2", "Dismiss",
       function () { hideAdvice(key); }));
@@ -221,7 +230,7 @@ function renderOptionalPostprocess(m, rev, box, wanted) {
     const div = document.createElement("div");
     div.className = "small text-muted mb-2";
     div.innerHTML = "Optional for <code>" + esc(m.model || "model") + "</code>:" + more(esc(rev.message)) + " ";
-    div.appendChild(adviceButton("btn btn-link btn-sm p-0 align-baseline me-2", "Apply: " + suggest.join(" → "),
+    div.appendChild(adviceButton("btn btn-link btn-sm p-0 align-baseline me-2", "Apply: " + stepsText(suggest),
       function () { applySuggestion(processing.postprocess, suggest, rev.params); hideAdvice(key); }));
     div.appendChild(adviceButton("btn btn-link btn-sm p-0 align-baseline text-muted", "Dismiss",
       function () { hideAdvice(key); }));
@@ -271,19 +280,22 @@ function renderPostprocessAdvice(m, box, wanted) {
     let why = esc(rev.message);
     const tuned = Object.keys(rev.params || {});
     if (tuned.length) {
+      // "with Threshold (Cut-off: 0.731)": each step's values under its
+      // fields' labels in the tab, "; " between them, as a label can hold a
+      // comma.
       why += "<br><small>with " + tuned.map(function (name) {
         const v = rev.params[name];
-        return "<code>" + esc(name) + "</code> " + Object.keys(v).map(function (k) {
-          return esc(k) + "=" + esc(v[k]);
-        }).join(", ");
-      }).join("; ") + "</small>";
+        return esc(stepLabel(name)) + " (" + Object.keys(v).map(function (k) {
+          return esc(paramLabel(name, k)) + ": " + esc(v[k]);
+        }).join("; ") + ")";
+      }).join(", ") + "</small>";
     }
     div.innerHTML = "<strong>" + (warn ? "Check postprocessing" : "Suggested postprocessing")
                   + "</strong> for <code>" + esc(m.model || "model") + "</code>" + more(why);
     if ((rev.suggest || []).length) {
       div.appendChild(document.createElement("br"));
       div.appendChild(adviceButton("btn btn-sm btn-primary mt-2 me-2",
-        "Apply: " + rev.suggest.join(" → "),
+        "Apply: " + stepsText(rev.suggest),
         function () { applySuggestion(processing.postprocess, rev.suggest, rev.params); hideAdvice(key); }));
     }
     div.appendChild(adviceButton("btn btn-sm btn-link mt-2", "Dismiss",

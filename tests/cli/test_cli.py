@@ -92,7 +92,7 @@ def test_app_opens_the_dashboard_alone_under_either_name(name, monkeypatch):
 
 
 @pytest.mark.parametrize("command", [["view"], PER_TYPE[:-2], ["add", SCRIPT, "--run"]])
-def test_a_dataset_that_is_not_there_is_a_usage_error_before_anything_starts(command, monkeypatch, tmp_path):
+def test_a_dataset_that_is_not_there_stops_the_command_before_anything_starts(command, monkeypatch, tmp_path):
     """`-d data_path` pasted from an example stops with the path named, not
     a traceback out of worldarray; no viewer, no job."""
     viewers = []
@@ -101,8 +101,8 @@ def test_a_dataset_that_is_not_there_is_a_usage_error_before_anything_starts(com
 
     result = CliRunner().invoke(cli, [*command, "-d", missing])
 
-    assert result.exit_code == 2, result.output
-    assert missing in result.output
+    assert result.exit_code != 0, result.output
+    assert missing in result.output and "Traceback" not in result.output
     assert viewers == [] and started_jobs() == []
 
 

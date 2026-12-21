@@ -26,32 +26,46 @@
 {# One list. `items` is the configured chain in the order it runs (a step used
    twice appears twice), then every other op unticked; element ids carry the
    row index because the same op can have two rows. shared/op-chain.js finds
-   the rows by `row_class` and their boxes by `checkbox_class`. #}
+   the rows by `row_class` and their boxes by `checkbox_class`.
+
+   A row shows its step's plain name, one line on what it does and, under
+   the "i", the class name a saved config calls it by; a parameter is shown
+   by its label where the step gives one. Those texts are set on the step's
+   class (norm/input_normalize.py, post/postprocessors.py) and are for
+   reading only: the checkbox's value stays the class name and a field's
+   data-param the parameter's name, which is what Apply sends. #}
 {% macro op_list(form_id, list_id, row_prefix, row_class, checkbox_class, items) %}
 <form id="{{ form_id }}">
   <div id="{{ list_id }}">
   {% for item in items %}
     {% set row_id = row_prefix ~ loop.index0 %}
     <div class="{{ row_class }} mb-3 p-2 border rounded">
-      <div class="form-check mb-2 d-flex align-items-center">
+      {# The row shows the step's name; what it does opens under the "i"
+         beside it, so the list of steps fits on a screen. #}
+      <div class="form-check mb-2 d-flex align-items-baseline">
         <span class="drag-handle me-2">⋮⋮</span>
         <input
-          class="form-check-input {{ checkbox_class }}"
+          class="form-check-input {{ checkbox_class }}" style="flex-shrink: 0"
           type="checkbox"
           id="{{ row_id }}_enabled"
           name="{{ row_id }}_enabled"
           value="{{ item.name }}"
           {% if item.checked %}checked{% endif %}
         />
-        <label class="form-check-label ms-2" for="{{ row_id }}_enabled">
-          {{ item.name }}
-        </label>
+        <div class="ms-2 flex-grow-1">
+          {# The name's last word and the "i" do not part, so the "i" is
+             never on a line of its own; what it opens wraps as usual. #}
+          {% set words = item.display_name.rsplit(" ", 1) %}
+          {% if words|length > 1 %}<label class="form-check-label" for="{{ row_id }}_enabled">{{ words[0] }}</label>{% endif %}
+          <span class="text-nowrap"><label class="form-check-label" for="{{ row_id }}_enabled">{{ words[-1] }}</label>
+          <details class="more"><summary aria-label="What it does">i</summary><span class="more-body form-text text-wrap">{{ item.description }} In a saved configuration this step is named <code>{{ item.name }}</code>.</span></details></span>
+        </div>
       </div>
       <div class="ps-4 step-params" style="display: {{ 'block' if item.checked else 'none' }};">
       {% for param_name, param_val in item.params.items() %}
         <div class="mb-3">
-          <label for="{{ row_id }}_param_{{ param_name }}" class="form-label">
-            {{ param_name }}
+          <label for="{{ row_id }}_param_{{ param_name }}" class="form-label" title="{{ param_name }} in a saved configuration">
+            {{ item.param_labels.get(param_name, param_name) }}
           </label>
           <input
             type="text"

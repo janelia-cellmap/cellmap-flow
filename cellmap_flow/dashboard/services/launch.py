@@ -602,6 +602,18 @@ def huggingface_job_name(repo: str, taken=()) -> str:
     return base
 
 
+def huggingface_job_names(repos) -> dict:
+    """``{repo: name}`` for ``repos`` in their order, each named
+    ``huggingface_job_name`` after those before it: the name each model of a
+    Hugging Face list runs as, which the Models tab's list and the
+    ranking's show it under, so a model reads the same in both, in Loaded
+    models and as its layer."""
+    names = {}
+    for repo in repos:
+        names[repo] = huggingface_job_name(repo, set(names.values()))
+    return names
+
+
 def _picked(names, hf_repos, bioimage_models, cellpose_models, run_voxel_sizes) -> list:
     """``[(name, config)]`` for everything ticked, in the order the tab lists
     them: the catalog's models, Hugging Face's, the zoo's, the Cellpose
@@ -669,10 +681,30 @@ class EnvsNotInstalled(Exception):
 
     def __init__(self, missing: dict):
         self.missing = missing
+        # As the 409's ``needs_install`` lists them.
+        self.needs = [{"env": env, "models": names} for env, names in missing.items()]
         super().__init__("; ".join(
             f"{', '.join(names)} {'runs' if len(names) == 1 else 'run'} in the pixi environment {env!r}, "
             "which is not installed yet" for env, names in missing.items()
         ))
+
+
+def agree_to_install(configs, install_envs) -> List[str]:
+    """The pixi environments ``configs`` (model configs about to start) run
+    in that are not installed yet (envs.to_install), now agreed to be
+    installed before their first job, sorted. Raises EnvsNotInstalled, with
+    nothing agreed, when one of them is neither named in ``install_envs``
+    (the request's agreement) nor agreed to earlier: what the Models tab's
+    Submit and its Add a model both ask with."""
+    from cellmap_flow.models import envs
+
+    to_install = envs.to_install(configs)
+    agreed = set(install_envs or ())
+    unagreed = {env: names for env, names in to_install.items() if env not in agreed and not install_allowed(env)}
+    if unagreed:
+        raise EnvsNotInstalled(unagreed)
+    allow_install(to_install)
+    return sorted(to_install)
 
 
 def update_run_models(names: List[str], hf_repos: List[str] = None, bioimage_models: List[dict] = None,
@@ -720,8 +752,6 @@ _submit_lock = threading.Lock()
 
 
 def _update_run_models(names, hf_repos, bioimage_models, cellpose_models, run_voxel_sizes, install_envs):
-    from cellmap_flow.models import envs
-
     session = get_session()
     picked = _picked(names, hf_repos or [], bioimage_models or [], cellpose_models or [], run_voxel_sizes or {})
 
@@ -743,12 +773,7 @@ def _update_run_models(names, hf_repos, bioimage_models, cellpose_models, run_vo
     names_running = running_names() - {j.model_name for j in to_be_killed}
     starting = [(name, config) for name, config in picked if name not in names_running]
 
-    to_install = envs.to_install([config for _, config in starting])
-    agreed = set(install_envs or ())
-    unagreed = {env: names for env, names in to_install.items() if env not in agreed and not install_allowed(env)}
-    if unagreed:
-        raise EnvsNotInstalled(unagreed)
-    allow_install(to_install)
+    installing = agree_to_install([config for _, config in starting], install_envs)
 
     # The models that were running and still are once this Submit's stops and
     # starts are done, one started again with other settings among them.
@@ -771,7 +796,7 @@ def _update_run_models(names, hf_repos, bioimage_models, cellpose_models, run_vo
         # launch_entry, not to_dict(): a Hugging Face model's to_dict() fetches its metadata.
         logger.info(f"To be submitted: {name} ({config.launch_entry})")
         _launch(name, run_model, config, st_data)
-    return sorted(to_install)
+    return installing
 
 
 def listed_repo(config):
@@ -826,7 +851,7 @@ def _finetune_note(training):
 
 def _loaded_entry(name, job, config, catalog_group):
     """One model's entry of ``loaded_models``."""
-    entry = {"name": name, "status": "running" if job is not None else "starting", "removable": True,
+    entry = {"name": name, "title": None, "status": "running" if job is not None else "starting", "removable": True,
              "note": None, "confirm": None, "hf_id": None, "zoo_id": None, "cellpose": None}
     if _owned_by_finetune(job) or isinstance(config, FinetuneModelConfig):
         from cellmap_flow.dashboard.finetune_layers import training_job_of
@@ -840,7 +865,9 @@ def _loaded_entry(name, job, config, catalog_group):
     elif listed_repo(config):
         entry.update(source="huggingface", detail=config.repo, hf_id=config.repo)
     elif isinstance(config, BioModelConfig):
-        entry.update(source="bioimage", detail=config.model, zoo_id=config.model)
+        # Its title in the zoo's list, as its row there shows it, when the list is cached.
+        listed = bioimage_catalog.find_bioimage_model(config.model)
+        entry.update(source="bioimage", detail=config.model, zoo_id=config.model, title=listed["name"] if listed else None)
     elif isinstance(config, CellposeModelConfig):
         output = config.output + (", 3D" if config.do_3d else "")
         entry.update(source="cellpose", detail=f"{config.pretrained_model}, {output}")
@@ -870,7 +897,9 @@ def loaded_models() -> list:
     """The models running and starting, for the Models tab's Loaded models
     list: the session's jobs in order, then the launches not returned yet.
 
-    Each is ``{"name", "source"`` (one of SOURCES), ``"detail"`` (the
+    Each is ``{"name"`` (the name it runs as, its layer's), ``"title"`` (a
+    zoo model's title in the zoo's list, shown with its name; else None),
+    ``"source"`` (one of SOURCES), ``"detail"`` (the
     catalog group, the repo, the zoo id, the Cellpose model and output, the
     model type, or the base a finetune started from), ``"status"``
     ("running", "starting", "ended" for a finetune job's model whose job

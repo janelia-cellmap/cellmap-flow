@@ -215,8 +215,8 @@ def build_model(entry: Dict[str, Any], name: str = None, base_dir: str = None):
     config_class = _match_type(str(mtype), types)
     if config_class is None:
         raise ConfigError(
-            f"Model '{model_name}' has unrecognized type '{mtype}'. "
-            f"Valid types are: {', '.join(sorted(types))}"
+            f"Model '{model_name}' has type '{mtype}', which is not a model type. "
+            f"The types are: {', '.join(sorted(types))}"
         )
 
     kwargs = {YAML_ALIASES.get(key, key): value for key, value in entry.items() if key not in ("type", *ENTRY_KEYS)}
@@ -313,6 +313,37 @@ def build_models(model_entries, base_dir: str = None) -> list:
         model_entries = entries
 
     return [build_model(entry, model_name, base_dir) for model_name, entry in model_entries.items()]
+
+
+def missing_files(model) -> list:
+    """``[(parameter, path)]`` for each file or folder ``model``, a built
+    config, names on this machine's disks that is not there: its attributes
+    called ``*_path`` (a script's ``script_path``, a fly model's
+    ``checkpoint_path``, a finetuned model's ``lora_adapter_path``) and its
+    type's ``config_relative_paths``.
+
+    For a launcher to refuse the model before its job is submitted
+    (``cellmap_flow yaml``): the constructors of these types do not open the
+    file, so a mistyped path used to cost a wait for a GPU, and then showed
+    only in that job's log.
+
+    Each of these names a local file (a Hugging Face file's name is in
+    ``file``, which is not looked at), so a relative path is looked for too:
+    from the working directory, where the model's job starts as well. One of
+    the type's ``config_relative_paths`` is by then the YAML's folder's
+    (``build_model`` joined it on). A URL is not looked for.
+    """
+    names = {name for name in vars(model) if name.endswith("_path") and not name.startswith("_")}
+    names.update(getattr(type(model), "config_relative_paths", ()))
+    missing = []
+    for name in sorted(names):
+        value = getattr(model, name, None)
+        if not isinstance(value, (str, os.PathLike)) or not str(value) or "://" in str(value):
+            continue
+        path = os.path.expanduser(str(value))
+        if not os.path.exists(path):
+            missing.append((name, path))
+    return missing
 
 
 # --- click's strings -----------------------------------------------------------

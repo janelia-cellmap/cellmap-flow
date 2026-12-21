@@ -1,27 +1,11 @@
 // The Finetune tab's work on a session's annotations: a new
-// annotation volume, crops loaded from a YAML manifest, the annotated-region
-// boxes, and saving the annotations to disk. In the browser mode (lib/page-data
+// annotation volume, the annotated-region boxes, and saving the annotations
+// to disk (existing annotations are imported by crop-import.js). In the browser mode (lib/page-data
 // isBrowserMode) the volume needs no output path, and in place of the save
 // the paint can be downloaded as a zarr or deleted.
 import { esc, setBusy } from "../../lib/dom.js";
 import { isBrowserMode } from "../../lib/page-data.js";
-import { readText, writeText } from "../../lib/stored.js";
-import { VOLUME_CREATED, getAnswer, postAnswer, watchProgress } from "./requests.js";
-
-// A crop import's progress, as the status line shows it.
-function describeCropImport(p) {
-  if (p.phase === "starting" || p.phase === "setup") {
-    return p.message || "Starting...";
-  } else if (p.phase === "crop_start") {
-    return `Crop ${p.crop_index + 1}/${p.n_crops}: opening ${p.current_path}`;
-  } else if (p.phase === "tile") {
-    const pct = p.tile_total ? ((p.tile_done / p.tile_total) * 100).toFixed(0) : 0;
-    return `Crop ${p.crop_index + 1}/${p.n_crops}: writing slab ${p.tile_done}/${p.tile_total} (${pct}%) — ${p.current_path}`;
-  } else if (p.phase === "done") {
-    return `Finishing... ${p.n_crops_imported || 0} crop(s) imported`;
-  }
-  return p.message || JSON.stringify(p);
-}
+import { VOLUME_CREATED, getAnswer, postAnswer } from "./requests.js";
 
 // sessionVolumeChanged's way to volumeReady, once initCrops has run.
 let volumeReadyHook = null;
@@ -37,8 +21,8 @@ export function sessionVolumeChanged(volumeId) {
 // for a volume painted before any model (volume-grid.js).
 // Returns { addToViewer(cropId, neuroglancerUrl), volumeReady(volumeId) }.
 // addToViewer shows an annotation volume in the viewer, as the layer
-// annotation_<cropId>: the server names it, so that Load Crops, which looks
-// for that layer before adding its own, finds this one. The tab used to name
+// annotation_<cropId>: the server names it, so that Use existing annotations,
+// which looks for that layer before adding its own, finds this one. The tab used to name
 // it sparse_annotation_<id>, and an import into the volume then added a
 // second writable layer over the same data. volumeReady says which volume the
 // browser mode's Download paint and Delete volume act on (nothing elsewhere).
@@ -242,117 +226,6 @@ export function initCrops({ log, picker, form, grid, brushes }) {
         made(false);
       })
       .finally(() => setBusy(createVolumeBtn, false));
-  });
-
-  // Load crops from a YAML manifest (modal-driven, mirrors Resume Existing Volume)
-  const loadCropsYamlPath = document.getElementById("loadCropsYamlPath");
-  const loadCropsYaml = document.getElementById("loadCropsYaml");
-  const loadCropsStatus = document.getElementById("loadCropsStatus");
-  let loadCropsModal = null;
-  document.getElementById("openLoadCropsBtn").addEventListener("click", function() {
-    if (!picker.selected()) {
-      alert("No model selected");
-      return;
-    }
-    if (!loadCropsModal) {
-      loadCropsModal = new bootstrap.Modal(document.getElementById("loadCropsModal"));
-    }
-    // Restore the last-used path so users don't retype it.
-    const saved = readText("loadCropsYamlPath", "");
-    if (saved) loadCropsYamlPath.value = saved;
-    loadCropsStatus.textContent = "";
-    loadCropsModal.show();
-  });
-
-  // "Load File" reads the file server-side and fills the textarea so the user
-  // can preview/edit before submitting.
-  document.getElementById("loadCropsYamlReadBtn").addEventListener("click", async function() {
-    const path = loadCropsYamlPath.value.trim();
-    const status = loadCropsStatus;
-    if (!path) {
-      status.textContent = "Enter a path first.";
-      return;
-    }
-    status.textContent = "Reading...";
-    try {
-      const data = await getAnswer(`/api/finetune/read-yaml?path=${encodeURIComponent(path)}`);
-      if (data.success) {
-        loadCropsYaml.value = data.text;
-        status.textContent = `Loaded ${data.text.length} chars from ${path}`;
-        writeText("loadCropsYamlPath", path);
-      } else {
-        status.textContent = `Read failed: ${data.error}`;
-      }
-    } catch (err) {
-      status.textContent = `Read failed: ${err}`;
-    }
-  });
-
-  // Submit: send pasted YAML if present, else send the path (server parses
-  // both). The model picked, if any, is sent too: the route needs one only to
-  // lay a new volume on its grid when the session has none (with none
-  // picked, it makes the volume painted before any model, as Start painting
-  // does).
-  const loadCropsSubmitBtn = document.getElementById("loadCropsSubmitBtn");
-  loadCropsSubmitBtn.addEventListener("click", function() {
-    const selectedModel = picker.selected();
-    const yamlText = loadCropsYaml.value.trim();
-    const yamlPath = loadCropsYamlPath.value.trim();
-    const yamlPayload = yamlText || yamlPath;
-    if (!yamlPayload) {
-      loadCropsStatus.textContent =
-        "Paste YAML or enter a file path first.";
-      return;
-    }
-    if (yamlPath) writeText("loadCropsYamlPath", yamlPath);
-    const outputPath = outputPathInput.value.trim();
-    const status = loadCropsStatus;
-    status.textContent = "Starting...";
-    setBusy(loadCropsSubmitBtn, true);
-
-    const progress = watchProgress("/api/finetune/load-crops-progress", (p) => {
-      status.textContent = describeCropImport(p);
-    });
-
-    postAnswer("/api/finetune/load-crops", {
-      ...(selectedModel ? { model_name: selectedModel.name } : {}),
-      output_path: outputPath,
-      yaml: yamlPayload,
-      load_id: progress.loadId,
-    })
-      .then(data => {
-        progress.stop();
-        setBusy(loadCropsSubmitBtn, false);
-        if (!data.success) {
-          status.textContent = `Error: ${data.error || "load failed"}`;
-          log.add(`✗ Load crops error: ${data.error}`);
-          if (data.details) {
-            log.add(`  details: ${JSON.stringify(data.details)}`);
-          }
-          return;
-        }
-        // Crops are written into one sparse annotation volume, not into
-        // per-crop chunk zarrs, so the server reports crops and voxels.
-        const fgVoxels = Number(data.fg_voxels_written || 0).toLocaleString();
-        status.textContent =
-          `Imported ${data.n_crops_imported} of ${data.n_crops_requested} crop(s) ` +
-          `(${fgVoxels} foreground voxels); ${data.n_errors} error(s).`;
-        log.add(
-          `✓ Imported ${data.n_crops_imported} of ${data.n_crops_requested} crop(s) into ` +
-          `volume ${data.volume_id}: ${fgVoxels} foreground voxels written, ${data.n_errors} error(s)`);
-        if (data.errors && data.errors.length) {
-          for (const err of data.errors) {
-            log.add(`  ✗ ${err.path}: ${err.error}`);
-          }
-        }
-        if (loadCropsModal) loadCropsModal.hide();
-      })
-      .catch(err => {
-        progress.stop();
-        setBusy(loadCropsSubmitBtn, false);
-        status.textContent = `Request failed: ${err}`;
-        log.add(`✗ Load crops request failed: ${err}`);
-      });
   });
 
   // Redraw the annotated-region boxes, on request only (the button's note

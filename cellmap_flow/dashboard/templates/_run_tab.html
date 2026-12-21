@@ -87,5 +87,8 @@
   <div class="progress-bar" id="runProgressBar" style="width: 0%"></div>
 </div>
 <div class="small text-muted mb-2" id="runProgressText"></div>
+{# What was saved, once a run has ended: each model's zarr, where it is and
+   how big, then what to do with it (run-region/panel.ts showSaved). #}
+<div class="small mb-2" id="runSaved" role="status" aria-live="polite"></div>
 <div class="d-flex align-items-center gap-2 flex-wrap mb-2" id="runResults"></div>
 <textarea id="runLog" class="form-control" rows="5" readonly aria-label="Run log"></textarea>

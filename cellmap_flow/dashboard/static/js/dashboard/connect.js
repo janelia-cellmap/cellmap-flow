@@ -1,6 +1,6 @@
 // The connect panel: point the dashboard at a dataset through /api/set-data,
 // then reload the page, which then has the viewer. It is shown instead of
-// Neuroglancer when no viewer is set ("No Viewer Connected"), and in the
+// Neuroglancer when no dataset is open, and in the
 // viewer's place when the header's Open Dataset asks for it, to open another
 // one; the running models carry over to it (routes/index_page.set_data, in
 // the browser web/src/backend/routes/data.ts).
@@ -91,13 +91,14 @@ export function initConnect() {
   btn.addEventListener("click", function () {
     const datasetPath = document.getElementById("datasetPathInput").value.trim();
     if (!datasetPath) {
-      statusEl.textContent = "Please enter a dataset path.";
+      statusEl.textContent = "Enter the dataset's path or address first.";
       return;
     }
     const label = btn.textContent;  // restored if this fails
     btn.disabled = true;
     btn.textContent = "Loading...";
-    statusEl.textContent = "Setting up neuroglancer viewer...";
+    statusEl.style.color = "var(--text-muted)";  // not an earlier failure's red
+    statusEl.textContent = "Opening it in the viewer...";
 
     function fail(message) {
       statusEl.style.color = "#f87171";
@@ -115,7 +116,7 @@ export function initConnect() {
         // Only a dataset that opened is offered again.
         rememberDataset(datasetPath);
         statusEl.style.color = "#4ade80";
-        statusEl.textContent = "Success! Reloading...";
+        statusEl.textContent = "Opened. Reloading the page...";
         setTimeout(function () { window.location.reload(); }, 1000);
       })
       // The route answers a bad path with {"error": ...} and a 400 or 500.

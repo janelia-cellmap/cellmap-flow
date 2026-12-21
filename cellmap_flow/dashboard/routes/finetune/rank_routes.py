@@ -46,6 +46,13 @@ tab's ranking (static/js/dashboard/finetune/rank.js) works the same in both.
   ``postprocess`` (portable/rank.py needed_postprocess: the sigmoid added
   or taken away, and the threshold fitted to the paint, an affinity
   model's too), or null when the session's shows it right.
+  With ``as_served`` (and ``select_channel?``) the model is scored as it is
+  served and nothing else: through the session's input normalization
+  alone, on that channel when one is given (else its best), and only if it
+  is running. The answer is the score itself (portable/rank.py rank_score),
+  and nothing is started, stretched or remembered. The Training Status card
+  asks it of the model a finetune started from and of the one it made, for
+  its before and after (static/js/dashboard/finetune/paint-score.js).
 - POST /api/finetune/rank/use {name, entry?, input_norm?, postprocess?,
   select_channel?, queue?}: the one picked made the model to finetune.
   ``input_norm`` and ``postprocess`` (the row's) are made the dashboard's
@@ -76,7 +83,7 @@ from cellmap_flow.dashboard.finetune_utils import sync_annotation_volume_from_mi
 from cellmap_flow.dashboard.routes.finetune.blueprint import finetune_bp
 from cellmap_flow.dashboard.routes.finetune.channel import channel_refusal
 from cellmap_flow.dashboard.routes.finetune.common import (
-    autodetect_output_type, declared_output_type, find_model_config, session_store,
+    autodetect_output_type, declared_output_type, find_model_config, model_target, session_store,
 )
 from cellmap_flow.dashboard.state import get_session
 from cellmap_flow.portable import rank
@@ -115,37 +122,10 @@ FLOWS = "flows"
 VOXEL_NEEDS = {"voxel_size", "input_voxel_size"}
 
 
-def _dims(input_shape):
-    """2 for a model that reads one slice (its input shape's z, the first of
-    its last three entries, is 1), 3 for one that reads more, None when the
-    shape is not known: a candidate's ``dims``, which the ranking's filter
-    takes ("2d"), as the browser's (web/src/finetune/modes.ts readsOneSlice).
-    The cellmap exports' metadata says ``spatial_dims`` 3 for their 2D models
-    too (setup-53-2d's input is 1 x 556 x 556), so the shape is what tells;
-    some put batch and channel first (fly_organelles' copies under
-    /nrs/cellmap/models/saalfeldlab: 1 x 1 x 178 x 178 x 178)."""
-    try:
-        return 2 if int(input_shape[-3]) == 1 else 3
-    except (TypeError, ValueError, IndexError):
-        return None
-
-
 def _finetunes_in_more_ways(copy, kept):
     """Whether ``copy`` (a candidate's fields) can be finetuned in every way
     ``kept`` can and in more (its ``finetune_modes``)."""
     return set(copy.get("finetune_modes") or ()) > set(kept.get("finetune_modes") or ())
-
-
-def _folder_input_shape(folder):
-    """A cellmap export folder's ``input_shape`` (metadata.json), or None."""
-    import json
-    import os
-
-    try:
-        with open(os.path.join(folder, "metadata.json")) as f:
-            return json.load(f).get("input_shape")
-    except (OSError, ValueError):
-        return None
 
 
 def _candidate(name, group, served, volume, **fields):
@@ -164,8 +144,9 @@ def _candidate(name, group, served, volume, **fields):
 
 def _running_facts(config, hf):
     """What the model lists show of a running model (models/hf_catalog.py
-    FACTS): its repo's, as the Hugging Face list cached them (``hf``), or its
-    export folder's; nothing for a model of any other kind."""
+    FACTS, and what its metadata says it is, what_it_is): its repo's, as
+    the Hugging Face list cached them (``hf``), or its export folder's;
+    nothing for a model of any other kind."""
     from cellmap_flow.models.hf_catalog import facts_of, folder_facts
 
     repo = getattr(config, "repo", None)
@@ -205,10 +186,10 @@ def _refused(message, status=400, **extra):
 
 @finetune_bp.route("/api/finetune/rank/candidates", methods=["GET"])
 def rank_candidates():
-    from cellmap_flow.dashboard.services.launch import bioimage_model_entry, huggingface_job_name
+    from cellmap_flow.dashboard.services.launch import bioimage_model_entry, huggingface_job_names
     from cellmap_flow.models.bioimage_catalog import cached_bioimage_models
     from cellmap_flow.models.configs.finetune import FinetuneModelConfig
-    from cellmap_flow.models.hf_catalog import cached_huggingface_models, facts_of, folder_facts, listed_entry
+    from cellmap_flow.models.hf_catalog import cached_huggingface_models, facts_of, folder_facts, listed_entry, what_it_is
 
     session = get_session()
     volume_id, volume = session_store().session_volume()
@@ -238,26 +219,35 @@ def rank_candidates():
         # The server's read shape (nm) over its input voxel size: its input in voxels.
         read, voxel = info.get("read_shape"), info.get("input_voxel_size")
         shape = [r / v for r, v in zip(read, voxel)] if read and voxel else None
+        # What its server says it is, as it runs (its channels, and the
+        # voxel sizes it runs at), over what its listing said of it.
+        served = what_it_is({"channels_names": info.get("channels"), "input_shape": shape,
+                             "output_voxel_size": info.get("output_voxel_size"), "input_voxel_size": voxel})
+        # What its output is, by the rule training tells it by (a target or
+        # offsets it declares, before its channels' names); a model that
+        # cannot say is left as its channels' names read, as a new volume's
+        # labels are (common.annotation_dtype_for): the list is still shown.
+        try:
+            target, _ = model_target(config, lambda: served.get("channels"))
+        except Exception as e:
+            logger.info(f"Could not tell what {name} trains on ({e}): listed by its channels' names")
+            target = None
+        if target:
+            served["output_type"] = target
         add(name, RUNNING, task=getattr(type(config), "cli_name", None),
-            finetuned=isinstance(config, FinetuneModelConfig), channels=list(info.get("channels") or []),
-            voxel_size_nm=list(info.get("output_voxel_size") or []), dims=_dims(shape), **_running_facts(config, hf))
+            finetuned=isinstance(config, FinetuneModelConfig), **{**_running_facts(config, hf), **served})
     # Before the lists, so one added by hand keeps its group and its tick
     # when a list has it too.
     for name, fields in session.rank_added.items():
         add(name, ADDED, ticked=True, **fields)
     for group, models in (session.model_catalog or {}).items():
         for name, folder in models.items():
-            add(name, group, task=group, source=folder, dims=_dims(_folder_input_shape(folder)),
+            add(name, group, task=group, source=folder,
                 entry={"type": "cellmap", "folder_path": folder, "name": name}, **folder_facts(folder))
-    hf_names = set()
-    for repo, meta in (hf or {}).items():
-        # Named as the Models tab's Submit names it, a second organization's
-        # repo of the same name with its organization (huggingface_job_name).
-        name = huggingface_job_name(repo, hf_names)
-        hf_names.add(name)
-        add(name, HUGGING_FACE, task="huggingface", source=repo, channels=list(meta.get("channels_names") or []),
-            voxel_size_nm=list(meta.get("output_voxel_size") or []), dims=_dims(meta.get("input_shape")),
-            entry=listed_entry(repo, meta, name), **facts_of(meta))
+    # Named as the Models tab's list names them and its Submit runs them, a
+    # second organization's repo of the same name with its organization.
+    for repo, name in huggingface_job_names(hf or {}).items():
+        add(name, HUGGING_FACE, task="huggingface", source=repo, entry=listed_entry(repo, hf[repo], name), **facts_of(hf[repo]))
     zoo = cached_bioimage_models()
     for model in (zoo or {}).get("models", []):
         # Built as the Models tab's Submit builds it with its voxel size
@@ -327,6 +317,10 @@ def rank_score():
     name = str(data.get("name") or "").strip()
     if not name:
         return _refused("name is required")
+    as_served, channel = bool(data.get("as_served")), data.get("select_channel")
+    refused = channel_refusal(channel)
+    if refused:
+        return refused
     session = get_session()
     if not session.dataset_path:
         return _refused("No dataset is open: open one first; the volume is painted on it.")
@@ -337,6 +331,9 @@ def rank_score():
     chunks = _painted_chunks(volume)
     if not chunks:
         return _refused(f"Nothing is painted in {volume_id} yet: paint background (1) and objects (2 and up) first.")
+    # As served: a model not running is not started for it.
+    if as_served and not running_job_host(name):
+        return _refused(f"{name} is not running")
     started = time.time()
     try:
         config = _model_config(name, data.get("entry"))
@@ -348,6 +345,17 @@ def rank_score():
         output_type, offsets = autodetect_output_type(config, None, None)
         offsets = None if output_type != "affinities" else _offsets(offsets)
         boxes = [box for box in map(lambda index: _painted_box(volume, index), rank.spread(chunks, rank.RANK_BLOCKS)) if box]
+        nothing = rank.nothing_to_score(name, bool(offsets))
+        if as_served:
+            # The model as its layer shows it, through the session's input
+            # normalization, on the channel asked for: the score alone.
+            score, _ = _score(host, name, volume, boxes, info, offsets, only=channel)
+            if not score:
+                return _refused(nothing)
+            logger.info(f"Scored {name} as served on {score['scored_voxels']} painted voxels of {volume_id}: "
+                        f"objects found {_share(score['objects_found'])}, background left alone "
+                        f"{_share(score['background_right'])}, at cut-off {score['cutoff']}")
+            return jsonify({"success": True, "name": name, **score, "seconds": time.time() - started})
         # Through the model's own input normalization and the session's, the
         # better kept (portable/rank.py norm_tries, best_try).
         tries = _norm_tries(config, session)
@@ -365,9 +373,7 @@ def rank_score():
         alt = _score(host, name, volume, boxes, info, offsets, stretched)[0] if base and stretched else None
         score = rank.score_row(base, alt, norm, raw, norm_from, others)
         if not score:
-            return _refused(f"The paint gives {name} nothing to score: "
-                            + ("an affinity is between two painted neighbours, so paint strokes, not single voxels." if offsets
-                               else "only the edges between object and background strokes are painted, and those are not counted."))
+            return _refused(nothing)
         notes = [
             *([f"scored under {rank.RANK_BLOCKS} of the {len(chunks)} painted chunks, spread over them"] if len(chunks) > rank.RANK_BLOCKS else []),
             *([f"{outside} of the painted chunks scored lie past its output, and were not scored"] if outside else []),
@@ -694,10 +700,16 @@ def _painted_box(volume, index):
     return np.array([l + a for l, a in zip(lo, box_lo)]), np.array([l + b for l, b in zip(lo, box_hi)]), labels
 
 
-def _score(host, name, volume, boxes, info, offsets, input_norm=None):
+def _share(value):
+    """A share of the paint as the log says it: "91%", or "–" for a class not painted."""
+    return "–" if value is None else f"{value:.0%}"
+
+
+def _score(host, name, volume, boxes, info, offsets, input_norm=None, only=None):
     """``(score, outside)``: the model's score on ``boxes`` (portable/rank.py
-    rank_score), read through ``input_norm`` (the dashboard's when None),
-    and how many boxes lie past what its server covers."""
+    rank_score; on its channel ``only`` when one is given, else its best),
+    read through ``input_norm`` (the dashboard's when None), and how many
+    boxes lie past what its server covers."""
     import torch
 
     from cellmap_flow.dashboard.routes.finetune.view_labels import _Refused, probability, read_prediction
@@ -719,7 +731,7 @@ def _score(host, name, volume, boxes, info, offsets, input_norm=None):
         target, mask = (np.broadcast_to(t[0].numpy(), logits.shape) for t in transform(annotation))
         tallies = tallies or rank.empty_tallies(n)
         rank.tally(tallies, target, mask, logits, None if offsets else rank.paint_edges(labels))
-    return (rank.rank_score(tallies, channels, bool(offsets)) if tallies else None), outside
+    return (rank.rank_score(tallies, channels, bool(offsets), only) if tallies else None), outside
 
 
 def _raw_window(volume, boxes):

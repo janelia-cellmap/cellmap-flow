@@ -10,11 +10,13 @@
 // for Neuroglancer's iframe alike. This module is the user's side of it:
 //
 // - openLocalFolder(): the handle's read permission (asked for in the user's
-//   click when it is not granted; a dropped folder comes with it), a key for
-//   the handle, and the local URL put in the connect panel's field with
-//   Connect pressed, so connect.js's own status messages, error path and
-//   reload serve unchanged and /api/set-data opens the folder as it opens
-//   any URL (the route takes this page's http(s) URL).
+//   click when it is not granted; a dropped folder comes with it), the image
+//   the folder means (find-image.ts: the folder itself, or the one image in
+//   the folders under it, or the one the person picks of several), a key for
+//   the handle, and the image's local URL put in the connect panel's field
+//   with Connect pressed, so connect.js's own status messages, error path
+//   and reload serve unchanged and /api/set-data opens the folder as it
+//   opens any URL (the route takes this page's http(s) URL).
 // - restoreLocalFolder(): the boot step before the viewer and the engine
 //   open the session's dataset again. Chrome drops a stored handle's read
 //   permission when the page reloads (unless the user chose "allow on every
@@ -29,6 +31,7 @@
 import type { SessionStore } from "../contracts";
 import { message } from "../shared/message";
 import { getHandle, putHandle } from "../state/local-store";
+import { type BrowsableDirectory, findImages, MAX_DEPTH } from "./find-image";
 import { connectPanel, type LocalPanel } from "./panel";
 
 /** What this module needs of a FileSystemDirectoryHandle: its name and the
@@ -40,6 +43,10 @@ export interface PickedDirectory {
   queryPermission(descriptor: { mode: "read" | "readwrite" }): Promise<PermissionState>;
   requestPermission(descriptor: { mode: "read" | "readwrite" }): Promise<PermissionState>;
 }
+
+/** A folder picked to open as the volume: its files are looked through for
+ * the image it means (find-image.ts). */
+export type VolumeFolder = PickedDirectory & BrowsableDirectory;
 
 /** Where picked handles are kept: local-store.ts's IndexedDB store, or a fake. */
 export interface HandleStore<T = PickedDirectory> {
@@ -78,9 +85,13 @@ interface LocalOptions {
  * folders at (src/sw.ts matches it anywhere in the path). */
 export const LOCAL_PREFIX = "local/";
 
-/** The dataset URL for the folder stored under `key`: `<the page's directory>local/<key>/`. */
-export function localUrl(key: string, base: string = document.baseURI): string {
-  return new URL(`${LOCAL_PREFIX}${key}/`, base).href;
+/** The dataset URL for the folder stored under `key`: `<the page's
+ * directory>local/<key>/`; or for the folder at `path` within it ("a/b",
+ * find-image.ts's), `local/<key>/a/b/`, each name escaped as a URL's path
+ * segment (the service worker reads it back: src/sw.ts serveLocal). */
+export function localUrl(key: string, base: string = document.baseURI, path = ""): string {
+  const within = path.split("/").filter(Boolean).map((name) => `${encodeURIComponent(name)}/`).join("");
+  return new URL(`${LOCAL_PREFIX}${key}/${within}`, base).href;
 }
 
 /** The key of a local URL of this page (`local/<key>/`, or any path under
@@ -137,26 +148,51 @@ function randomChars(count: number): string {
 
 // ------------------------------------------------------------------ picking a folder
 
+/** What the panel says of a folder with no image in it: what was looked
+ * for, and what to pick instead. `stopped`: the search ended at its bounds
+ * (find-image.ts) before it had looked everywhere. */
+function noImageMessage(name: string, stopped: boolean): string {
+  const looked = stopped
+    ? `No image was found in ${name}, but it holds more folders than this page looks through (${MAX_DEPTH} folders deep): pick a folder closer to the image.`
+    : `No image was found in ${name} or in the folders inside it.`;
+  return `${looked} This page reads zarr and N5 images, which are folders whose names usually end in .zarr or .n5: pick that folder. `
+    + "Other kinds of file, such as TIFF, are not read: save the image as OME-Zarr first.";
+}
+
 /** Open `handle`'s directory as the dataset: read permission (asked for if
- * it is not granted; the caller is in the user's gesture), the handle
- * stored under a fresh key, and its local URL put in the connect panel and
- * Connect pressed, from where connect.js and /api/set-data take it as they
- * take any URL. What goes wrong is said on the panel's status line, as
- * connect.js says its own failures. */
-export async function openLocalFolder(handle: PickedDirectory, opts: LocalOptions): Promise<void> {
+ * it is not granted; the caller is in the user's gesture), the image the
+ * folder means (itself, the one image under it, or the one the person picks
+ * of several on the panel), the handle stored under a fresh key, and the
+ * image's local URL put in the connect panel and Connect pressed, from
+ * where connect.js and /api/set-data take it as they take any URL. What
+ * goes wrong is said on the panel's status line, as connect.js says its own
+ * failures. */
+export async function openLocalFolder(handle: VolumeFolder, opts: LocalOptions): Promise<void> {
   const panel = opts.panel ?? connectPanel();
   const handles = opts.handles ?? indexedDbHandles();
   try {
     const permission = await ensurePermission(handle, "read");
     if (permission !== "granted") {
-      panel.status(`Reading ${handle.name} was not allowed, so it cannot be opened.`, "error");
+      panel.status(`The browser did not let this page read ${handle.name}, so it was not opened. Pick the folder again and allow it when the browser asks; the page only reads it, on this computer.`, "error");
       opts.log(`reading ${handle.name} on this machine was not allowed (${permission})`);
+      return;
+    }
+    panel.status(`Looking for the image in ${handle.name}…`, "info");
+    const found = await findImages(handle);
+    if (!found.paths.length) {
+      panel.status(noImageMessage(handle.name, found.stopped), "error");
+      opts.log(`no zarr or N5 image in ${handle.name} on this machine${found.stopped ? " (the search stopped at its bounds)" : ""}`);
+      return;
+    }
+    const path = found.paths.length === 1 ? found.paths[0] : await panel.chooseImage(handle.name, found.paths, found.stopped);
+    if (path === null) {
+      panel.status(`${handle.name} was not opened.`, "info");
       return;
     }
     const key = localKeyFor(handle.name);
     await handles.put(key, handle);
-    const url = localUrl(key, opts.base);
-    opts.log(`${handle.name} on this machine is ${url}`);
+    const url = localUrl(key, opts.base, path);
+    opts.log(`${[handle.name, path].filter(Boolean).join("/")} on this machine is ${url}`);
     panel.connect(url);
   } catch (e) {
     // IndexedDB refusing the handle (a private window, say), or the
@@ -198,7 +234,7 @@ export function supportsLocalFolders(win: PickerWindow = window as unknown as Pi
 }
 
 /** What the connect panel says in place of the button where there is no picker. */
-export const UNSUPPORTED_NOTE = "Opening a folder on this machine needs Chrome or Edge (the File System Access API).";
+export const UNSUPPORTED_NOTE = "Opening a folder on this computer needs Chrome or Edge. In this browser, open a volume by its web address above.";
 
 /** The connect panel's "Browse local folder…" button and its drop target,
  * wired; or, without the picker, both hidden behind a note. Call it once
@@ -212,7 +248,7 @@ export function installLocalFolderUi(opts: LocalOptions & { pick?: Picker; suppo
     return;
   }
   panel.onBrowse(async () => {
-    const handle = await pickDirectory(PICKER_OPTIONS, opts.pick).catch((e: unknown) => {
+    const handle = await pickDirectory<VolumeFolder>(PICKER_OPTIONS, opts.pick).catch((e: unknown) => {
       panel.status(`Could not pick a folder: ${message(e)}`, "error");
       return null;
     });
@@ -259,7 +295,7 @@ export async function restoreLocalFolder(opts: LocalOptions & { session: Session
     const name = folderNameOf(key);
     await forget();
     panel.status(
-      `${name} is a folder on a machine this browser has no access to (a link to a local folder works only in the browser that picked it). Pick the folder again, or open another volume.`,
+      `${name} is a folder on a computer this browser has no access to (a link to a folder on a computer works only in the browser that picked it). Pick the folder again, or open another volume.`,
       "error",
     );
     log(`the session's dataset was the local folder ${name}, whose handle is gone; forgetting it`);

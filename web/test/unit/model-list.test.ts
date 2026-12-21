@@ -200,12 +200,12 @@ it("keeps a ticked model in view when its section's search hides it, and filters
   expect(shown("Running")).toEqual(["mito_16nm (painted for)"]);
 
   // The zoo's rows are the Models tab's zoo rows, its EM only ticked to start.
-  expect(shown("BioImage Zoo")).toEqual(["Neurons in EM"]);
+  expect(shown("BioImage Zoo")).toEqual(["Neurons in EM (impartial_shrimp)"]);
   const emOnly = page.getElementById("rankZooEmOnly");
   emOnly.checked = false;
   emOnly.dispatchEvent({ type: "change" });
-  expect(shown("BioImage Zoo")).toEqual(["Neurons in EM", "Nuclei in light"]);
-  expect(rowsOf("BioImage Zoo")["Neurons in EM"].querySelectorAll(".zoo-tag").map((tag) => tag.textContent)).toEqual(["3D", "pytorch"]);
+  expect(shown("BioImage Zoo")).toEqual(["Neurons in EM (impartial_shrimp)", "Nuclei in light (affable_shark)"]);
+  expect(rowsOf("BioImage Zoo")["Neurons in EM (impartial_shrimp)"].querySelectorAll(".zoo-tag").map((tag) => tag.textContent)).toEqual(["3D", "pytorch"]);
 });
 
 it("gives the browser's Hugging Face list, cellmap's repo, the search bar, and lists no zoo", async () => {
@@ -326,6 +326,75 @@ it("shows on a server every Hugging Face model, or with Runs in the browser thos
   expect(onTab()).toEqual(["setup-54-2d", "setup-54", "jrc-livers", "unknown"]);
   change("rankHfSort", (select) => { select.value = "size"; });
   expect(inRanking()).toEqual(["setup-54-2d", "setup-54", "jrc-livers", "fly-organelles", "unknown"]);
+  // And the other way round, the largest first; the one of no size still last.
+  change("rankHfSort", (select) => { select.value = "sizeDown"; });
+  expect(inRanking()).toEqual(["fly-organelles", "jrc-livers", "setup-54", "setup-54-2d", "unknown"]);
+});
+
+it("shows a model under the name it runs as on both tabs, with what it finds and whether its output separates objects", async () => {
+  // As a server lists them (routes/models.py _listed, rank_routes.py): the
+  // repo mito-aff runs as mito_aff, its layer's name.
+  const aff = { channels: ["mito_aff_z", "mito_aff_y", "mito_aff_x"], output_type: "affinities", voxel_size_nm: [16, 16, 16], input_voxel_size_nm: [16, 16, 16], dims: 3 };
+  const nuc = { channels: ["nuc"], output_type: "binary", voxel_size_nm: [8, 8, 8], input_voxel_size_nm: [16, 16, 16], dims: 2 };
+  const hf = { "cellmap/mito-aff": { name: "mito_aff", ...aff }, "cellmap/nuc-model": { name: "nuc_model", ...nuc }, "cellmap/bare": {} };
+  const candidates = {
+    ...CANDIDATES,
+    candidates: [
+      { name: "mito_aff", group: "Hugging Face", ticked: false, ...aff },
+      { name: "nuc_model", group: "Hugging Face", ticked: false, ...nuc },
+      { name: "bare", group: "Hugging Face", ticked: false },
+    ],
+  };
+  setUp("server", candidates, hf);
+  const { rowsOf } = await bothTabs();
+  const tabRows = Object.fromEntries(page.querySelectorAll("#hfModelAccordion .hf-model-item").map((row) => [nameOf(row), row]));
+  // What a row says beside its name, and its tags.
+  const summary = (row: FakeElement) => row.querySelector("small")?.textContent ?? null;
+  const tags = (row: FakeElement) => row.querySelectorAll(".zoo-tag").map((tag) => tag.textContent);
+
+  // One name on both tabs; a listing that gives none, its repo's.
+  expect(Object.keys(tabRows).sort()).toEqual(["bare", "mito_aff", "nuc_model"]);
+  expect(Object.keys(rowsOf("Hugging Face")).sort()).toEqual(["bare", "mito_aff", "nuc_model"]);
+  for (const rows of [tabRows, rowsOf("Hugging Face")]) {
+    // An affinity model finds what its channels are named for (mito, not
+    // mito_aff); its output's voxel size is said only when it is not the
+    // one the model reads (nuc_model's 8 nm).
+    expect(summary(rows.mito_aff)).toMatch(/\bmito\b/);
+    expect(summary(rows.mito_aff)).not.toContain("mito_aff");
+    expect([rows.mito_aff, rows.nuc_model].map((row) => /\b8 nm/.test(summary(row) ?? ""))).toEqual([false, true]);
+    // One tag each for what the output is, affinities told apart from scores.
+    const [affTags, nucTags] = [tags(rows.mito_aff), tags(rows.nuc_model)];
+    expect([affTags.length, nucTags.length]).toEqual([1, 1]);
+    expect(affTags[0]).not.toEqual(nucTags[0]);
+    // Nothing is said of a model whose listing says nothing.
+    expect([summary(rows.bare), tags(rows.bare)]).toEqual([null, []]);
+  }
+});
+
+it("lists the models with the page where there is no Local Catalog, the first section open; else when a section opens", async () => {
+  const asked: string[] = [];
+  const listing = () => vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url);
+    return { ok: true, status: 200, json: async () => HF };
+  });
+  const start = async () => {
+    const huggingface = await import(/* @vite-ignore */ module("dashboard/models/huggingface.js"));
+    huggingface.init();
+    await settled();
+    return page.querySelectorAll("#hfModelAccordion .hf-model-item").length;
+  };
+  const open = () => page.getElementById("collapse_hf").className.split(" ").includes("show");
+
+  // The browser's page: nothing else to pick from, so no click is needed.
+  setUp("browser", { success: true, volume: null, candidates: [] }, HF, [], { groups: [], ticked: [] });
+  listing();
+  expect([await start(), open(), asked]).toEqual([2, true, ["/api/huggingface-models"]]);
+
+  // A server with a Local Catalog starts as before: closed, nothing asked.
+  asked.length = 0;
+  setUp("server", CANDIDATES);
+  listing();
+  expect([await start(), open(), asked]).toEqual([0, false, []]);
 });
 
 // The Models tab with mito_16nm running at 32 nm from the catalog, where it is

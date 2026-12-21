@@ -57,6 +57,30 @@ def test_every_op_rebuilds_from_its_own_to_dict(op, data):
         np.testing.assert_allclose(rebuilt(data), op(data))
 
 
+def test_every_step_is_listed_with_a_plain_name_and_what_it_does():
+    """The Processing tab shows a step by its display name and description,
+    and a parameter by its label; the class name stays what identifies it."""
+    from cellmap_flow.dashboard.routes.index_page import chain_items
+    from cellmap_flow.norm.input_normalize import get_input_normalizers
+    from cellmap_flow.post.postprocessors import PostProcessor, get_postprocessors_list
+
+    ours = {
+        cls.__name__ for base in (InputNormalizer, PostProcessor) for cls in base.__subclasses__()
+        if cls.__module__.startswith("cellmap_flow.")  # not a step another test defined for itself
+    }
+    listed = [op for op in get_input_normalizers() + get_postprocessors_list() if op["name"] in ours]
+    assert {op["name"] for op in listed} == ours
+    for op in listed:
+        assert op["display_name"] and op["display_name"] != op["name"], op["name"]
+        assert op["description"], op["name"]
+        assert set(op["param_labels"]) <= set(op["params"]), op["name"]
+
+    # A row carries the texts beside the identifier, which a rebuilt step still answers to.
+    (row,) = [r for r in chain_items(get_postprocessors_list(), [ChannelSelection(channels="0,2")]) if r["checked"]]
+    assert row["name"] == "ChannelSelection" == ChannelSelection(channels="0,2").to_dict()["name"]
+    assert row["display_name"] != row["name"] and row["description"] and "channels" in row["param_labels"]
+
+
 def test_euclidean_distance_honours_its_parameters():
     mask = np.zeros((9, 9, 9), np.uint8)
     mask[2:7, 2:7, 2:7] = 1

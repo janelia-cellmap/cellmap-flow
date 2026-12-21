@@ -98,7 +98,7 @@ export async function prepareFolder(
 ): Promise<{ ready: true; removed: string[] } | { ready: false; reason: string; refused: boolean }> {
   try {
     if ((await ensurePermission(folder, "readwrite")) !== "granted") {
-      return { ready: false, refused: true, reason: `Writing to ${folder.name} was not allowed, so nothing was run. Click Run to be asked again, or choose another folder.` };
+      return { ready: false, refused: true, reason: `The browser did not let this page write to ${folder.name}, so nothing was saved. Click Save to be asked again, or choose another folder.` };
     }
   } catch (e) {
     return { ready: false, refused: false, reason: `Could not ask to write to ${folder.name}: ${message(e)}` };
@@ -106,7 +106,7 @@ export async function prepareFolder(
   try {
     const existing = await existingOutputs(folder, models);
     if (existing.length && !ask(overwriteQuestion(folder.name, existing))) {
-      return { ready: false, refused: true, reason: `Nothing was run; ${folder.name} is as it was.` };
+      return { ready: false, refused: true, reason: `Nothing was saved; ${folder.name} is as it was.` };
     }
     await clearOutputs(folder, existing);
     return { ready: true, removed: existing };

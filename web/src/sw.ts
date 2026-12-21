@@ -166,15 +166,17 @@ function localStore(handleKey: string): Promise<FileSystemStore | null> {
  * held here, and the worker crawled; the head of a streamed response comes
  * back before its body, which is the read's own time, not a stall. 404
  * when the handle is gone or the file is not there (a missing chunk, which
- * zarr readers take as the fill value). Permission must have been granted
+ * zarr readers take as the fill value). The path's names come escaped, as
+ * a URL's path does (a folder named "my data" as my%20data), and are read
+ * back here. Permission must have been granted
  * on the page: a service worker cannot ask. A viewer cancels the chunk
  * requests it no longer needs as the view moves (`signal`); their reads
  * are not started, or the ones in flight would hold up the ones it still
  * wants. */
 async function serveLocal(rest: string, signal: AbortSignal): Promise<Response> {
   const [handleKey, ...parts] = rest.split("/");
-  const path = parts.join("/");
   try {
+    const path = parts.map(decodeURIComponent).join("/");
     const store = await localStore(handleKey);
     if (!store) {
       localStores.delete(handleKey);  // a handle stored after this is found next time

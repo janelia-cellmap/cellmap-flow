@@ -35,7 +35,13 @@
 // postprocessing its layer needs to show a good prediction
 // (rank.needed_postprocess: the sigmoid its output needs, a second one
 // taken away, and a threshold at the row's, an affinity model's too), or
-// null.
+// null. With as_served (and select_channel?) the model is scored as it is
+// served and nothing else: through the session's steps alone, on that
+// channel when one is given, and only if it is served; the answer is the
+// score itself (rank_score's), and nothing is served, stretched or
+// remembered. The Training Status card asks it of the model a finetune
+// started from and of the one it made, for its before and after
+// (dashboard/finetune/paint-score.js).
 // POST /api/finetune/rank/use {name, select_channel?, input_norm?,
 // postprocess?} makes the one picked the model to finetune, the row's
 // channel first made the one its layer shows (select_channel, the row's
@@ -70,12 +76,12 @@ import { inputBox } from "../../../chunkmirage/web/engine/src/stages";
 import { percentile } from "../../ai-annotate/mask";
 import type { AppContext, Chain, DatasetInfo, ModelEntry, PaintVolume, ServedModel, Step } from "../../contracts";
 import { FINETUNED_REPO } from "../../contracts";
-import { readsOneSlice } from "../../finetune/modes";
+import { hasAffinityChannels } from "../../finetune/modes";
 import type { PaintedChunk } from "../../finetune/types";
 import { targetTransformFor } from "../../finetune/target-call";
-import { hasAffinityChannels, paintedChunkIndices, plannedFor, planVolume, readPaintedChunk, readVolume } from "../../finetune/volume";
+import { paintedChunkIndices, plannedFor, planVolume, readPaintedChunk, readVolume } from "../../finetune/volume";
 import { RANK_BLOCKS } from "../../generated/cellmap-flow";
-import { chooseRawLevel, geometryOf, modelVoxelSizes, outputShape, ratio } from "../../infer/geometry";
+import { chooseRawLevel, geometryOf, outputShape, ratio } from "../../infer/geometry";
 import { selectedChannel } from "../../infer/norms";
 import { listedInTab } from "../../kept";
 import { place, type Placement, servedLevel } from "../../label-it/prediction";
@@ -150,6 +156,26 @@ export function rankRoutes(router: Router): void {
 
     const started = performance.now();
     const pct = (v: number | null) => (v === null ? "–" : `${Math.round(v * 100)}%`);
+    // Why a score counted nothing, in the words the server refuses it with
+    // too (portable/rank.py nothing_to_score): asked for only then.
+    const nothing = () => ctx.infer.python<string>(`${PORTABLE}:nothing_to_score`, { name, affinity: hasAffinityChannels(entry) });
+    if (body.as_served === true) {
+      // The model as its layer shows it, through the session's steps, on
+      // the channel asked for: the score alone, of a model served already.
+      const pick = readSelectChannel(body.select_channel);
+      if ("error" in pick) return badRequest(pick.error);
+      const served = ctx.infer.served().find((s) => s.entry.id === entry.id);
+      if (!served) return badRequest(`${name} is not running`);
+      try {
+        const { score } = await scorePaint(ctx, dataset, volume, indices, served, pick.channel);
+        if (!score) return badRequest(await nothing());
+        const seconds = (performance.now() - started) / 1000;
+        ctx.log(`Scored ${name} as served on ${score.scored_voxels} painted voxels of ${volume.id}: objects found ${pct(score.objects_found)}, background left alone ${pct(score.background_right)}, at cut-off ${score.cutoff}, ${seconds.toFixed(1)} s`);
+        return json(200, { success: true, name, ...score, seconds });
+      } catch (e) {
+        return json(400, { success: false, error: `${name} could not be scored: ${message(e)}` });
+      }
+    }
     try {
       // The paint scored through each input normalization the model is
       // tried with (rank.norm_tries: its own first, the session's when that
@@ -180,11 +206,7 @@ export function rankRoutes(router: Router): void {
       }
       const best = await ctx.infer.python<number | null>(`${PORTABLE}:best_try`, { scores: reads.map((r) => r.score) });
       const kept = best === null ? null : reads[best];
-      if (best === null || !kept?.score) {
-        return badRequest(hasAffinityChannels(entry)
-          ? `The paint gives ${name} nothing to score: an affinity is between two painted neighbours, so paint strokes, not single voxels.`
-          : `The paint gives ${name} nothing to score: only the edges between object and background strokes are painted, and those are not counted.`);
-      }
+      if (best === null || !kept?.score) return badRequest(await nothing());
       // The raw stretched to its own range, when it is narrow, through the
       // steps kept, and the row from the two scores (portable/rank.py).
       const norm = stepsOf(best);
@@ -395,8 +417,9 @@ function through(from: string): string {
  * many painted chunks lie past its output. */
 interface PaintScore { score: RankScore | null; blocks: number; read: { lo: number[]; hi: number[] }[]; outside: number }
 
-/** `served`'s score on the paint of `volume`'s chunks `indices` (PaintScore). */
-async function scorePaint(ctx: AppContext, dataset: DatasetInfo, volume: PaintVolume, indices: number[][], served: ServedModel): Promise<PaintScore> {
+/** `served`'s score on the paint of `volume`'s chunks `indices` (PaintScore),
+ * on its channel `only` when one is given, else its best (rank_score's `only`). */
+async function scorePaint(ctx: AppContext, dataset: DatasetInfo, volume: PaintVolume, indices: number[][], served: ServedModel, only: number | null = null): Promise<PaintScore> {
   const entry = served.entry;
   const level = servedLevel(dataset, entry), block = outputShape(geometryOf(entry));
   const transform = targetTransformFor(entry, ctx.infer), affinity = hasAffinityChannels(entry);
@@ -447,7 +470,7 @@ async function scorePaint(ctx: AppContext, dataset: DatasetInfo, volume: PaintVo
       { tallies, shape: chunk.shape, channels: C, labels_dtype: chunk.labels instanceof Uint16Array ? "uint16" : "uint8", affinity },
       [bytesOf(chunk.labels), bytesOf(target), bytesOf(mask), bytesOf(logits)]);
   }
-  const score = tallies ? await ctx.infer.python<RankScore | null>(`${PORTABLE}:rank_score`, { tallies, channels, affinity }) : null;
+  const score = tallies ? await ctx.infer.python<RankScore | null>(`${PORTABLE}:rank_score`, { tallies, channels, affinity, only }) : null;
   return { score, blocks: keys.length, read: [...read.values()].map(({ lo, hi }) => ({ lo, hi })), outside };
 }
 
@@ -598,23 +621,19 @@ function paintedBox(chunk: PaintedChunk): { lo: number[]; hi: number[] } | null 
 const GROUPS = ["Running", "cellmap", "Added", "Finetuned"] as const;
 type Group = (typeof GROUPS)[number];
 
-/** A model of the ranking's list, as rank.js shows and filters it: what it
- * predicts, at what voxel size, in 2D or 3D (dims, by the slices it reads),
- * the group it is listed under, whether it is served and whether the
- * session's volume is painted for it, and what the Models tab's listing
- * tags and sorts it by (ListFacts). It starts ticked, as the server's
+/** A model of the ranking's list, as rank.js shows and filters it: what the
+ * Models tab's listing names, describes, tags and sorts it by (ListFacts:
+ * its name, what it finds, at what voxel size, in 2D or 3D), the group it
+ * is listed under, whether it is served and whether the session's volume
+ * is painted for it. It starts ticked, as the server's
  * ranking ticks its own, only when it is served or was added by hand: those
  * are the models someone chose to look at. Ticking all the others would
  * have Rank download and score every model the catalog has, the cellmap
  * ones and those finetuned here, for one paint. */
 interface Candidate extends ListFacts {
-  name: string;
   repo: string;
   folder: string;
   task: string;
-  channels: string[];
-  voxel_size_nm: number[];
-  dims: 2 | 3;
   group: Group;
   finetuned: boolean;
   served: boolean;
@@ -635,8 +654,7 @@ function listingOf(ctx: AppContext, volume: PaintVolume | null): (entry: ModelEn
     return catalogGroup(e);
   };
   return (e) => ({
-    name: e.name, repo: e.repo, folder: e.folder, task: e.manifest.task, channels: e.manifest.channels,
-    voxel_size_nm: modelVoxelSizes(e).output, dims: readsOneSlice(e) ? 2 : 3, group: group(e),
+    repo: e.repo, folder: e.folder, task: e.manifest.task, group: group(e),
     finetuned: e.repo === FINETUNED_REPO, served: served.has(e.id), ticked: served.has(e.id) || added.has(e.id),
     volume_model: volume ? plannedFor(volume, e) : false, ...listFacts(e),
   });

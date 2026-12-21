@@ -8,10 +8,13 @@
   what replaces it and then runs it.
 - ``resample_option``: ``--resample``, of ``infer <type>`` and ``serve``.
 - ``dataset_path``: the dataset a person gave as ``-d``, checked.
+- ``StartupProblem`` and ``plain_failures``: what stops a command, said in
+  plain words as the last lines of its output.
 - ``agree_to_install``: whether to install the pixi environments the models
   to serve need, asked at a terminal.
 """
 
+import functools
 import logging
 import os
 import sys
@@ -76,22 +79,56 @@ def dataset_path(text: str) -> str:
     ``add --run``, as cellmap-flow reads it (``portable.pasted.pasted_path``:
     a path copied from Neuroglancer without the format it names).
 
-    A local path that is not there is a usage error that says so, before
-    anything starts: otherwise it surfaces as worldarray's list of the
-    metadata files it did not find, at the bottom of a traceback, which reads
-    as if the data were there but malformed. A URL is left to the reader.
+    One that cannot be shown (``io.check.check_dataset``: not there, or a
+    folder that is not an image, such as one a level too high) stops here,
+    before anything starts, saying what to give instead.
     """
-    from cellmap_flow.io.paths import normalize_path
+    from cellmap_flow.io.check import DatasetProblem, check_dataset
     from cellmap_flow.portable.pasted import pasted_path
 
     path = pasted_path(text)
-    if "://" not in path and not os.path.exists(normalize_path(path)):
-        raise click.BadParameter(
-            f"{path} does not exist. Give a zarr or N5 directory, or an http(s), s3 or gs URL "
-            "(https://janelia-cellmap.github.io/cellmap-flow/data_paths.html).",
-            param_hint="'-d'",
-        )
+    try:
+        check_dataset(path)
+    except DatasetProblem as e:
+        raise StartupProblem(f"The dataset cannot be opened. {e}")
     return path
+
+
+class StartupProblem(click.ClickException):
+    """cellmap-flow cannot start, or had to stop; ``message`` says what is
+    wrong and what to do, in plain words.
+
+    Shown as the last lines of the command's output, set apart from the log
+    above them: a Fileglancer app's job shows its output and nothing else
+    when it ends before the dashboard's page exists, so those lines are all
+    the person who started it has to go by.
+    """
+
+    def show(self, file=None):
+        click.echo(f"\n{'=' * 80}\nCellMap Flow stopped.\n\n{self.format_message()}\n{'=' * 80}", err=True)
+
+
+def plain_failures(command):
+    """Wrap a command's function so that whatever stops it ends its output
+    with a StartupProblem's lines: one it raises itself is shown as it is,
+    and anything else (a bug, a library's error) is logged with its
+    traceback, for whoever is asked for help, and then said in a sentence.
+    """
+
+    @functools.wraps(command)
+    def run(*args, **kwargs):
+        try:
+            return command(*args, **kwargs)
+        except (click.ClickException, click.exceptions.Exit, click.Abort):
+            raise
+        except Exception as e:
+            logging.getLogger(command.__module__).exception("Stopped by an error")
+            raise StartupProblem(
+                f"Something went wrong that CellMap Flow has no explanation for: {e}\n"
+                "The lines above this box say where; send them to whoever looks after CellMap Flow."
+            )
+
+    return run
 
 
 class ModelTypeGroup(click.Group):
