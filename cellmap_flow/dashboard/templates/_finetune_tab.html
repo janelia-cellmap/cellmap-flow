@@ -614,12 +614,15 @@
        model sets it to the channel that matched the paint best, and Rank,
        Fit to Paint and Train fill that in only when nothing is picked: Train
        scores the model on the paint first (job-monitor.js). Left unpicked
-       still, the submit route refuses, saying so. #}
+       still, Train submits nothing and opens these settings, where
+       trainChannelAsk asks for a channel until one is picked
+       (training-form.js askForChannel); the submit routes refuse it too. #}
     <div class="mb-3" id="trainChannelGroup" hidden>
       <label for="trainChannel" class="form-label" title="This model has several output channels, and trains one at a time on your paint: the one your paint is for. Left on the best match, Train (and Rank, and Fit to Paint) picks the channel that matches your paint best and says which. That channel learns the paint; every other channel is held to what the model predicted before, so the channels that were already good stay as they were. Seed from Prediction reads the channel picked too.">Channel</label>
       <select id="trainChannel" class="form-select">
         <option value="" selected>Best match for your paint</option>
       </select>
+      <div id="trainChannelAsk" class="text-danger mt-1" style="font-size: 0.85rem;" role="alert" hidden>Pick the channel to train.</div>
       <div class="form-text text-muted d-block">The channel picked learns your paint. <details class="more"><summary aria-label="More">i</summary><span class="more-body">The others are held to what the model predicted.</span></details></div>
     </div>
     {% if mode == "browser" %}
@@ -826,24 +829,20 @@
                of voxels from every painted chunk is not (routes/finetune.ts
                refuseLoss). training-form.js keeps the browser's choice
                under its own key, so a margin saved while the field was
-               hidden does not come back as the browser's loss. #}
-            {% if mode == "browser" %}
-            <option value="bce" selected>BCE (Default)</option>
-            <option value="mse">MSE</option>
-            <option value="margin">Margin (for scribbles)</option>
-            {% else %}
-            <option value="margin" selected>Margin (for scribbles)</option>
-            <option value="mse">MSE</option>
+               hidden does not come back as the browser's loss.
+               Auto, the default in both modes, is the loss that goes with
+               the model picked; the line under the field says which and why
+               (training-form.js autoLoss). #}
+            <option value="auto" selected>Auto</option>
             <option value="bce">BCE</option>
+            <option value="mse">MSE</option>
+            <option value="margin">Margin</option>
+            {% if mode != "browser" %}
             <option value="dice">Dice</option>
             <option value="combined">Combined (Dice + BCE)</option>
             {% endif %}
           </select>
-          {% if mode == "browser" %}
-          <small class="text-muted">BCE as before; MSE and margin as on the server.</small>
-          {% else %}
-          <small class="text-muted">Margin suits scribbles.</small>
-          {% endif %}
+          <small class="text-muted" id="lossTypeHint"></small>
         </div>
         <div class="mb-3 rare" id="marginGroup">
           <label for="marginValue" class="form-label" title="Smaller = stricter, more learning signal. Predictions outside [margin, 1 - margin] get no gradient.">

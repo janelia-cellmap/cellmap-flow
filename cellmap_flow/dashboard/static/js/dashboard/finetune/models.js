@@ -5,7 +5,7 @@ import { listen, MODELS_CHANGED_EVENT } from "../../lib/events.js";
 import { isBrowserMode } from "../../lib/page-data.js";
 import { poll } from "../../lib/poll.js";
 import { getAnswer } from "./requests.js";
-import { applyModelDefaults, setBrowserTraining, setChannelChoice } from "./training-form.js";
+import { applyModelDefaults, setBrowserTraining, setChannelChoice, setLossModel } from "./training-form.js";
 
 // Models only appear in g.models_config once a pipeline has been submitted
 // on the main tab. The finetune tab is usually opened first, so a single
@@ -50,6 +50,7 @@ function holdNewVolume(model) {
 function displayModelInfo(model) {
   holdNewVolume(model);
   setChannelChoice(model);
+  setLossModel(model);
   if (!model) {
     document.getElementById("modelInfo").style.display = "none";
     document.getElementById("modelInfoContent").replaceChildren();
@@ -108,6 +109,11 @@ function applyFinetuneModes(modes, refusal) {
   // The recommended rank is the template's selected option.
   const preset = Array.from(rank.options).find((option) => option.defaultSelected)?.value;
   if (offered.length) rank.value = offered.includes(picked) ? picked : offered.includes(preset) ? preset : offered[0];
+  // The line under Train follows the form's input events (train-review.js):
+  // without one it kept the rank of the model picked before ("LoRA 64" for
+  // a model that trains in full only). Not a change event, which is the
+  // user's pick (training-form.js pickRank).
+  rank.dispatchEvent(new Event("input", { bubbles: true }));
   rank.disabled = !lora && !full;
   if (!lora && !full) {
     setHint(note, "This model cannot be finetuned.", refusal || "Its weights are in a format that cannot be trained.");

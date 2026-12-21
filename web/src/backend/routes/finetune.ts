@@ -224,6 +224,7 @@ export function finetuneRoutes(router: Router, deps: Partial<FinetuneDeps> = {})
         output_voxel_size: s.info.output_voxel_size,
         output_channels: s.info.output_channels,
         channels: s.entry.manifest.channels.length ? [...s.entry.manifest.channels] : null,
+        output_type: outputTypeOf(s.entry),
         channel_choice: channelChoice(s.entry),
         finetune_modes: modes,
         ...(modes.includes("full") ? { full_training: await fullTraining(s.entry) } : {}),
@@ -706,7 +707,7 @@ async function showAnnotatedRegions(ctx: AppContext): Promise<number> {
  * voxels are not, and "interval" and "flow" need targets the browser does
  * not make (a distance model's bounds, Cellpose's flows). */
 function refuseLoss(loss: unknown): string | null {
-  if (loss === undefined || loss === null || loss === "" || HEAD_LOSSES.includes(loss as HeadLoss)) return null;
+  if (loss === undefined || loss === null || loss === "" || loss === "auto" || HEAD_LOSSES.includes(loss as HeadLoss)) return null;
   const why = loss === "dice" || loss === "combined"
     ? "Dice is an overlap over each training patch as a whole, and the browser trains the head on voxels drawn from every painted chunk at once, not on patches"
     : "the browser makes only the binary and affinity targets";
@@ -871,7 +872,9 @@ type LossFields = Pick<FinetuneOptions, "lossType" | "margin" | "balanceClasses"
  * its margin, label smoothing (0 with the margin loss), class balance and
  * the distillation term's λ and scope. */
 function readLoss(body: Record<string, unknown>): { options: LossFields; params: Record<string, unknown> } | { error: string } {
-  const lossType = body.loss_type === undefined || body.loss_type === null || body.loss_type === "" ? DEFAULT_OPTIONS.lossType : (body.loss_type as HeadLoss);
+  // "auto", the server's default (its form's Auto), is the browser's own default here.
+  const lossType = body.loss_type === undefined || body.loss_type === null || body.loss_type === "" || body.loss_type === "auto"
+    ? DEFAULT_OPTIONS.lossType : (body.loss_type as HeadLoss);
   if (!HEAD_LOSSES.includes(lossType)) return { error: refuseLoss(lossType)! };
   const margin = numberOr(body.margin, DEFAULT_OPTIONS.margin);
   if (!(margin >= 0 && margin <= 0.5)) return { error: "margin: expected a number from 0 to 0.5" };

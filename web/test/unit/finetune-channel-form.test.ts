@@ -7,7 +7,9 @@
 // while the Channel still holds the old model's channels; and Use this
 // model's pick for a model not picked yet (pickChannel) is its Channel once
 // it is, where Fit to Paint's (fillChannel) only fills a Channel nothing is
-// picked in. A wrong channel here trains the wrong one without a word. And
+// picked in. A wrong channel here trains the wrong one without a word. The
+// line asking for a channel (askForChannel, when Train found none) goes once
+// one is picked or the Channel is another model's. And
 // its Learning Rate, typed rather than picked from presets: sent as typed,
 // put back as typed when the page loads again, and refused, saying why,
 // when it is not a number above 0; its Ease down box, sent as the schedule
@@ -28,6 +30,7 @@ interface TrainingForm {
   setChannelChoice: (model: Record<string, unknown> | null) => void;
   pickChannel: (name: string, index: number) => void;
   fillChannel: (name: string, index: number) => boolean;
+  askForChannel: (ask?: boolean) => void;
 }
 
 class FakeOption {
@@ -129,6 +132,20 @@ it("sends the Channel picked for the model picked, kept per model", async () => 
   channel.value = "";
   expect(module.fillChannel("run07", 1)).toBe(true);
   expect(form.trainingParams().select_channel).toBe(1);
+
+  // Train found nothing picked and no best match: the Channel asks for one
+  // until one is picked, and never for another model.
+  const asking = () => !element("trainChannelAsk").hidden;
+  channel.value = "";
+  module.askForChannel();
+  expect(asking()).toBe(true);
+  module.pickChannel("run08", 2);  // the Channel is run07's: still asking
+  expect(asking()).toBe(true);
+  module.pickChannel("run07", 1);
+  expect(asking()).toBe(false);
+  module.askForChannel();
+  pick(run08);
+  expect(asking()).toBe(false);
 
   pick({ name: "affinities", channel_choice: false, output_channels: 3 });
   expect(element("trainChannelGroup").hidden).toBe(true);
