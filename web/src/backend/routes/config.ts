@@ -1,7 +1,7 @@
 // The dashboard's settings routes: the LSF server config and GPU queues
 // (routes/models.py; there is no cluster in the browser, so these answer
 // what the page needs to show nothing wrong), the inference jobs' logs
-// (none: the browser's log is the console), the exported YAML config, and
+// (none: the page's own log is the log bar), the exported YAML config, and
 // the finetune tab's user preferences (routes/finetune/annotation_core.py),
 // kept in the session.
 import type { AppContext, ModelEntry, Step } from "../../contracts";

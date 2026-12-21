@@ -706,7 +706,6 @@ describe("everything else under /api/", () => {
       ["POST", "/api/finetune/load-crops"],
       ["GET", "/api/review/status"],
       ["POST", "/api/blockwise/validate"],
-      ["GET", "/api/logs/stream"],
     ]) {
       const res = await backend.handle(request(method, path));
       expect(res.status).toBe(503);

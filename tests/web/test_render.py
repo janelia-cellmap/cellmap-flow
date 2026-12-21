@@ -46,7 +46,8 @@ def test_the_page_renders_in_both_modes(page, dashboard):
     assert 'href="./static/css/dark.css"' in page
     assert not re.search(r"\burl_for\(|{[{%#]", page), "Jinja left in the page"
     assert "serverConfigModal" not in page, "the LSF first-run dialog is not on the page"
-    assert 'id="log-panel"' not in page, "no server logs: its stream is a route the browser cannot answer"
+    assert 'id="log-panel"' in page and "js/shared/log-panel.js" not in page, \
+        "the page's own log, its script loaded by the entry once the backend answers its stream"
     # What only a server can serve is marked for browser.css to hide: the
     # Pipeline Builder, and the Local Catalog of cluster paths, say.
     assert re.search(r'<a class="[^"]*server-only[^"]*" href="/pipeline-builder"', page)
