@@ -103,6 +103,23 @@ def chain_items(available, configured):
     return items
 
 
+def step_labels(*listings):
+    """What the page's scripts call each step and its parameters
+    (static/js/shared/step-labels.js), where a step reaches them by its class
+    name alone (the model advice, the Processing tab's notices, the ranking's
+    rows): ``{class name: {"display_name", "param_labels"}}``, from the same
+    registry entries (input_normalize.op_listing) as the Processing tab's rows
+    (chain_items), so a step is named the same everywhere.
+
+    ``listings`` are get_input_normalizers() and get_postprocessors_list().
+    """
+    return {
+        op["name"]: {"display_name": op["display_name"], "param_labels": op["param_labels"]}
+        for listing in listings
+        for op in listing
+    }
+
+
 def cellpose_panel_data(models_config, running_job_names):
     """What the Models tab's Cellpose panel is built from (js/dashboard/models/cellpose.js):
     each model it lists, and the settings of those running, which start
@@ -139,8 +156,9 @@ def cellpose_panel_names(models_config):
 def index():
     # Render the main page with tabs
     session = get_session()
-    input_norm_items = chain_items(get_input_normalizers(), session.input_norms)
-    postprocess_items = chain_items(get_postprocessors_list(), session.postprocess)
+    input_normalizers, postprocessors = get_input_normalizers(), get_postprocessors_list()
+    input_norm_items = chain_items(input_normalizers, session.input_norms)
+    postprocess_items = chain_items(postprocessors, session.postprocess)
     # A copy: the "User" group lists this session's running models for the
     # Models tab only. Written into the session's catalog it outlived the request,
     # and everything else that walks the catalog (update_run_models, the
@@ -173,6 +191,9 @@ def index():
         neuroglancer_url=viewer_url_for(session.neuroglancer_url, request.headers, request.scheme),
         input_norm_items=input_norm_items,
         postprocess_items=postprocess_items,
+        # What each step and its parameters are called on those rows, for the
+        # scripts that get a step by its class name alone (the page's data).
+        step_labels=step_labels(input_normalizers, postprocessors),
         # The Local Catalog's groups for the Models tab's script to list
         # (js/dashboard/models/catalog.js), each with its models' names, in
         # order: lists, as tojson sorts a mapping's keys; and what each

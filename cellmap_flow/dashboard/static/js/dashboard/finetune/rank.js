@@ -54,6 +54,7 @@ import { isBrowserMode } from "../../lib/page-data.js";
 import { searchText } from "../../lib/search.js";
 import { readJSON, writeJSON } from "../../lib/stored.js";
 import { addModelField, displayName, factWords, listControls, modelRow, modelSection, neededField, notice, zooRow } from "../../shared/model-list.js";
+import { stepLabel } from "../../shared/step-labels.js";
 import { sessionVolumeChanged } from "./crops.js";
 import { pickModel } from "./models.js";
 import { getAnswer, offerNewVolume, postAnswer } from "./requests.js";
@@ -182,12 +183,12 @@ function runnersUp(row) {
 
 // Normalizer steps in a few words each: a MinMaxNormalizer as the raw's
 // range it reads as 0 to 1, a LambdaNormalizer as its expression, any other
-// by its name.
+// by the name the Processing tab's list shows it by.
 function stepsText(steps) {
   return steps.map((step) => {
     if (step.name === "MinMaxNormalizer") return `${levels([Number(step.min_value ?? 0), Number(step.max_value ?? 255)])} to 0–1`;
     if (step.name === "LambdaNormalizer") return step.expression;
-    return step.name.replace(/Normalizer$/, "");
+    return stepLabel(step.name);
   }).join(" → ");
 }
 
