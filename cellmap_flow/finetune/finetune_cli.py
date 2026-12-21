@@ -40,6 +40,7 @@ def main():
     # postprocessing worker the job's server starts imports again
     # (serving/post_pool.py). With torch imported above, each worker took
     # 24 s and 0.5 GB to start, and an affinity layer waited for them.
+    from cellmap_flow.finetune import startup
     from cellmap_flow.finetune.adaptation import FullStrategy, LoraStrategy
     from cellmap_flow.finetune.cli import model_config_from_args, options_of, parse_args
     from cellmap_flow.finetune.model_loading import load_trainable_model
@@ -63,6 +64,12 @@ def main():
             "The last layer (--mode head) is trained in the browser; a training job trains "
             "a LoRA adapter (--mode lora) or every weight (--mode full)."
         )
+    if options.mode == "lora":
+        # The adapters' library takes a minute to import from an environment
+        # on network storage, which was a third of a short job: it starts
+        # now, to load while the model does (finetune/startup.py).
+        startup.cache_packages_distributions()
+        startup.import_in_background("peft")
 
     # Print configuration
     logger.info("=" * 60)
