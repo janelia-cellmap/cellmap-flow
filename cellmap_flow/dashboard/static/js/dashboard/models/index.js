@@ -68,15 +68,15 @@ export function initModelsTab() {
                        ...(data.bioimage_models || []).map((m) => m.id),
                        ...(data.cellpose_models || []).map((m) => m.model + " (" + m.output + ")")];
       const installing = (data.installing || []).map((env) => `"${env}"`);
+      // Loaded models says "starting" in both modes until each is up; Job
+      // Logs, what the jobs print, is the server's only.
+      const see = isBrowserMode() ? "Loaded models, above" : "Loaded models, above, and Job Logs, below";
       log(!started.length
         ? "Submitted: no model selected; any running ones are stopped"
         : installing.length
           ? `Submitted ${started.join(", ")}: installing the pixi environment ${installing.join(", ")} first ` +
             "(once; several minutes), then starting (see Job Logs)"
-          // The browser answers once the models are served, and has no Job Logs.
-          : isBrowserMode()
-            ? `Submitted ${started.join(", ")}: Loaded models, above, says how each is doing`
-            : `Submitted ${started.join(", ")}: starting (see Job Logs)`);
+          : `Submitted ${started.join(", ")}: starting (see ${see})`);
       if (started.length) logs.watchStartingJobs();
       announce(MODELS_CHANGED_EVENT);
     })

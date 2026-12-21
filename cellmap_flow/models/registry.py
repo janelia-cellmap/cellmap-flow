@@ -325,8 +325,13 @@ def missing_files(model) -> list:
     For a launcher to refuse the model before its job is submitted
     (``cellmap_flow yaml``): the constructors of these types do not open the
     file, so a mistyped path used to cost a wait for a GPU, and then showed
-    only in that job's log. A URL, and a path that is not absolute (a
-    Hugging Face file's name), are not looked for.
+    only in that job's log.
+
+    Each of these names a local file (a Hugging Face file's name is in
+    ``file``, which is not looked at), so a relative path is looked for too:
+    from the working directory, where the model's job starts as well. One of
+    the type's ``config_relative_paths`` is by then the YAML's folder's
+    (``build_model`` joined it on). A URL is not looked for.
     """
     names = {name for name in vars(model) if name.endswith("_path") and not name.startswith("_")}
     names.update(getattr(type(model), "config_relative_paths", ()))
@@ -336,7 +341,7 @@ def missing_files(model) -> list:
         if not isinstance(value, (str, os.PathLike)) or not str(value) or "://" in str(value):
             continue
         path = os.path.expanduser(str(value))
-        if os.path.isabs(path) and not os.path.exists(path):
+        if not os.path.exists(path):
             missing.append((name, path))
     return missing
 
